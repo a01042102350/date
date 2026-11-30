@@ -70,6 +70,9 @@ $prevSum = [decimal]0; foreach ($x in $prevY) { $prevSum += Num $x.매출원화 
 
 # ── 확인 기다리는 것 / 다음에 할 것 (글을 바꾸려면 여기서)
 $WAIT = @(
+  @('남은 에러', '1월 Bergen DSM2601-R02 · R03 (1/31 출고)', '1월 회계 파일에는 없고, 2월 회계 파일에 녹색(지난달 출고분)으로 있어요 → 2월 매출이 맞아 보여요. 1월 회계 파일에 회색(다음 달) 줄이 없어서 에러로 남았어요. 2월 매출로 보고 정상 처리할지 정해 주세요.'),
+  @('남은 에러', '7월 Allison 7/31 29538848 48개 10,446,432원', 'MES 출고Lot에 "DSM2606-AL03, 6월 25일 출하분"이라고 적혀 있어요. 6월 청구서(DSM2606-AL03, 6월 회계에 있음)로 이미 매출이 된 물건을 MES에 7월에 늦게 넣은 것으로 보여요. 6월 청구서에 이 품번이 들어 있는지 해외영업에 확인해 주세요.'),
+  @('남은 에러', '9월 알멕 3,698,520원', '일별마감에는 9월 매출이 있는데 MES에 출고 입력이 없어요. MES에 넣어 달라고 하거나, MES에 안 넣는 매출(외주가공비 = 기타매출)인지 정해 주세요.'),
   @('해외영업', 'Allison 4/30 출고 31개 번호표', 'MES 출고Lot에 적힌 수량 합이 33개라 출고 31개와 안 맞아요. 지금은 회계 기준(AL4TA 3 · AL5TA 2 · AL6TA 6 · AL8TA 4 · AL10TA 8 · AL11TA 8)으로 나눠 두었어요. 답이 오면 출고나눔_지정.csv만 고치면 돼요.'),
   @('해외영업', 'EMERSON 번호 EM09T / EM01T', '회계 파일은 EM09T, 해외 라인 파일은 EM01T예요. 금액 · 달러 · 환율 · BL날짜는 같아요. 어느 번호가 맞는지 정해 주세요.'),
   @('해외영업', '3월라인 DSM2603-MCT01 1,509,314원', '해외 라인 파일에는 있는데 회계 파일에는 없어요.'),
@@ -133,7 +136,7 @@ W "<nav class=`"jump`" aria-label=`"바로가기`"><div><a href=`"#sum`">한눈�
 # 한눈에
 W "<h2 id=`"sum`">한눈에</h2><div class=`"stats`">"
 W "<div class=`"stat`"><b>$(Won $totRep)</b><span>대표님 보고 매출 $($first)~$($last)월 (해외 제품 + 해외 기타 + 아트라스)</span></div>"
-W "<div class=`"stat$(if ($chkN -and $okN -eq $chkN) { ' ok' } else { ' bad' })`"><b>$okN / $chkN달</b><span>회계 파일 당월과 1원까지 같은 달</span></div>"
+W "<div class=`"stat$(if ($chkN -and $okN -eq $chkN) { ' ok' } else { ' bad' })`"><b>$($okN) / $($chkN)달</b><span>회계 파일 당월과 1원까지 같은 달</span></div>"
 W "<div class=`"stat`"><b>$(Won $totProd)</b><span>해외 제품매출</span></div>"
 W "<div class=`"stat`"><b>$(Won $totEtc)</b><span>해외 기타매출 (관세 · 툴링 · PPAP · 선급 · 기타)</span></div>"
 W "<div class=`"stat$(if ($totErr) { ' bad' } else { ' ok' })`"><b>$($totErr)건</b><span>남은 에러 (사람이 봐야 할 것)</span></div>"

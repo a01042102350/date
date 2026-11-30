@@ -371,6 +371,8 @@ try {
   $v = $ws.Range($ws.Cells(1,1), $ws.Cells($last,$nc)).Value2
   # 메모에 Replacement = 무상 교체품 → 금액·달러·기초자료달러 0이 정상, 에러 아님 (작업 13)
   $repl = @{}; if ($C['메모']) { for ($r = 2; $r -le $last; $r++) { if ("$($v[$r,$C['메모']])" -match 'replacement') { $repl[$r] = $true } } }
+  # MES 메모 '재무팀 요청으로 매출 제외로 수정'이고 금액이 빈 줄(7월 금형 PPAP 발송·8월 Bergen RSM1 불량대체) → 매출이 아니라 회계에 없어도 정상 (2026-11-30)
+  $noSale = @{}; if ($C['메모']) { for ($r = 2; $r -le $last; $r++) { if ("$($v[$r,$C['메모']])" -match '매출\s*제외' -and -not [double](Num $v[$r,$C['금액']])) { $noSale[$r] = $true } } }
   # 국내 MES 금액이 빈 행(Replacement 아님) = 불량대체 → 정상 (국내 영업팀 확인 2026-10-30). 전자세금계산서 금액 칸에 '불량대체'
   $bulD = @{}; for ($r = 2; $r -le $last; $r++) { if ("$($v[$r,$C['구분']])".Trim() -eq '국내' -and -not $repl[$r] -and -not (Num $v[$r,$C['금액']])) { $bulD[$r] = $true } }
 
@@ -1090,6 +1092,7 @@ try {
     # Replacement 행(메모)만 가리키는 달러·라인구분 항목은 0이 정상 → 목록에서 제외
     $rn0 = @([regex]::Matches("$($e[1])", '\d+') | % { [int]$_.Value })
     if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $repl[$_] }).Count -eq 0 -and $e[0] -in '달러', '라인구분') { $nRepl++; continue }
+    if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $noSale[$_] }).Count -eq 0) { $why = "$why / MES에서 '매출 제외'로 고친 줄(금액 없음)이라 회계에 없어도 정상 (참고)" }
     if ($e[0] -eq '수출면장' -and "$($e[3])" -match '-AT\d' -and $why -notmatch '전자세금계산서') { $why = "$why (Atlas는 전자세금계산서 거래라 면장 없음)" }
     $why = $why -replace '\s*\([^()]*시트 참고\)', '' -replace ',\s*[^,()]*시트 참고', ''   # 지금은 없는 옛 시트 안내 제거
     $cls = if ($why -match '\(알림\)') { '알림' } elseif ($why -match '이월') { '이월' }
