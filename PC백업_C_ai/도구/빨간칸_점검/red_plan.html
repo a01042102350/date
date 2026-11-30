@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>MES 빨간 칸 정리 방안</title>
+<style>
+@page { size: A4; margin: 10mm 9mm 11mm 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Malgun Gothic"; color: #777; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 9.4pt; color: #1e2a2a; margin: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
+.sub { color: #555; font-size: 8.4pt; margin: 0 0 6px; }
+.box { border: 1.5px solid #0f3d3e; border-radius: 7px; padding: 6px 10px; background: #f6faf9; margin-bottom: 6px; break-inside: avoid; }
+.box p { margin: 2px 0; }
+.big { font-size: 12.5pt; font-weight: 700; color: #1b6e2a; text-align: center; background: #fff; border: 1px dashed #2e8b3e; border-radius: 5px; padding: 4px; margin: 2px 0 4px; }
+.sec { font-weight: 700; font-size: 11pt; padding: 4px 9px; border-radius: 5px; margin: 9px 0 5px; border-left: 7px solid; break-after: avoid; }
+.sec small { font-weight: 400; font-size: 8.6pt; }
+.s1 { background: #e8f5e9; color: #1b6e2a; border-color: #2e8b3e; }
+.s2 { background: #e7f0fb; color: #1d4f91; border-color: #2f6fc0; }
+.s3 { background: #fff3e0; color: #a35200; border-color: #d97b00; }
+.s4 { background: #f0f0f0; color: #333; border-color: #777; }
+.card { border: 1px solid #c9d3d2; border-left: 6px solid #999; border-radius: 6px; padding: 5px 8px 6px; margin-bottom: 6px; break-inside: avoid; }
+.c1 { border-left-color: #2e8b3e; } .c2 { border-left-color: #2f6fc0; } .c3 { border-left-color: #d97b00; } .c4 { border-left-color: #777; }
+.card h3 { margin: 0 0 3px; font-size: 10pt; color: #0f3d3e; }
+.rec { display: inline-block; background: #2e8b3e; color: #fff; font-size: 8pt; border-radius: 9px; padding: 0 7px; margin-left: 4px; vertical-align: 1px; }
+.easy { margin-top: 4px; background: #fffbe6; border-radius: 4px; padding: 3px 7px; font-size: 9pt; }
+.easy b { color: #7a5a00; }
+.small { font-size: 8pt; color: #555; }
+table.mini { width: 100%; border-collapse: collapse; margin-top: 3px; font-size: 8.4pt; }
+table.mini th { background: #e9efee; color: #0f3d3e; border: 1px solid #c3cccb; padding: 2px 4px; font-size: 8pt; }
+table.mini td { border: 1px solid #c3cccb; padding: 2px 4px; vertical-align: top; }
+table.mini td.n { text-align: right; white-space: nowrap; }
+table.mini td.c { text-align: center; white-space: nowrap; }
+table.mini tr.tot td { background: #f3f6f6; font-weight: 700; }
+.ok { color: #1b6e2a; font-weight: 700; } .ng { color: #c0231d; font-weight: 700; } .wa { color: #b35c00; font-weight: 700; }
+.chip { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 8.4pt; font-weight: 700; }
+.red { background: #fdecea; color: #c0231d; border: 1px solid #e7a19b; } .org { background: #fff1dc; color: #a35200; border: 1px solid #f0c27a; } .gry { background: #eef1f1; color: #5b6b6a; border: 1px solid #c9d3d2; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grid2 .card { margin-bottom: 0; }
+ul.l { margin: 2px 0; padding-left: 17px; } ul.l li { margin: 1px 0; }
+.mock { font-family: Consolas, "Malgun Gothic", monospace; font-size: 7.9pt; background: #fafafa; border: 1px solid #ddd; border-radius: 4px; padding: 3px 6px; margin: 3px 0; white-space: pre; line-height: 1.35; }
+</style></head><body>
+
+<h1>MES 출고 데이터 빨간 칸 — 진짜 에러만 빨갛게 하려면</h1>
+<p class="sub">11월 30일 · 1~10월 결과 페이지 'MES 출고 데이터' 탭의 빨간 칸을 이유별로 나눔 · 방안을 정해 주시면 도구에 넣어요</p>
+
+<div class="box">
+  <div class="big">빨간 칸 5,433칸(2,411줄) 중 &nbsp;진짜 에러 0칸</div>
+  <p>지금 도구는 MES 값이 회계 · 해외 라인 파일과 <b>조금이라도 다르면</b> 빨갛게 칠해요. 그래서 <b>이유가 있어서 다른 정상</b>도 다 빨개요. 오류목록의 '에러'는 1~10월 0건이에요.</p>
+  <div class="easy"><b>쉽게 말하면</b> 지금 빨간 칸은 "회계와 다르다"는 표시일 뿐 "틀렸다"는 뜻이 아니에요. 다른 사람이 보면 전부 에러처럼 보이는 게 문제예요.</div>
+</div>
+
+<div class="sec s1">① 왜 빨간지 — 7가지 이유 <small>(1~10월 합계)</small></div>
+<div class="card c1">
+<table class="mini">
+  <thead><tr><th style="width:3%">#</th><th style="width:19%">이유</th><th style="width:17%">빨간 칸</th><th style="width:10%">칸 수</th><th>쉽게 말하면</th><th style="width:9%">판정</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td><b>다음 달 매출(이월)</b></td><td>인보이스 · 기초자료 환율 · 달러 · 면장 · 환율</td><td class="n">2,240<br><span class="small">(783줄)</span></td><td>BL이 다음 달이라 이번 달 라인 파일에 번호가 없고 면장도 아직 안 나옴. 이월매출 탭에 따로 있음</td><td class="c ok">정상</td></tr>
+    <tr><td class="c">2</td><td><b>MES 내부 환율 차이</b></td><td>달러</td><td class="n">2,129</td><td>MES 금액은 회사 고정 환율(1,350원), 회계는 BL일 환율 → 달러로 바꾸면 회계 달러와 다름. 출하금액변동 탭에 모아 둠</td><td class="c ok">정상</td></tr>
+    <tr><td class="c">3</td><td><b>BL날짜 미확정</b></td><td>환율 · 달러</td><td class="n">657</td><td>라인 파일에 BL날짜가 없어 회계 BL날짜의 환율을 씀 (회계 기준이라 맞음)</td><td class="c ok">정상</td></tr>
+    <tr><td class="c">4</td><td><b>원화 거래</b> (Bergen 등)</td><td>환율</td><td class="n">155</td><td>원화로 정한 거래라 환율이 원래 없음</td><td class="c ok">정상</td></tr>
+    <tr><td class="c">5</td><td><b>환율이 없어 달러 계산 안 함</b></td><td>달러</td><td class="n">147</td><td>신코 · 코마츠 다음 달 건, 1월 Bergen (이월 건)</td><td class="c ok">정상</td></tr>
+    <tr><td class="c">6</td><td><b>기초자료에 번호 없음</b></td><td>BL · 인보이스 · 면장</td><td class="n">103<br><span class="small">(23줄)</span></td><td>오늘 정한 것(1월 Bergen = 2월 매출, 7월 Allison = 6월 매출, PPAP · RSM1 = 매출 제외) + 아트라스(전자세금계산서라 마감 번호 없음)</td><td class="c ok">정상<br><span class="small">(정함)</span></td></tr>
+    <tr><td class="c">7</td><td><b>매출 없음</b></td><td>달러</td><td class="n">2</td><td>불량대체 · '매출 제외'라 금액 0원</td><td class="c ok">정상</td></tr>
+    <tr class="tot"><td></td><td>진짜 에러</td><td colspan="2">면장 번호 다름 · BL 달이 다름 · 회계 환율 확인</td><td>1~10월에는 없음</td><td class="c ng">0칸</td></tr>
+  </tbody>
+</table></div>
+
+<div class="sec s2">② 기준점 — 빨간 칸을 3단계로 나누기 <small>(이 기준으로 도구가 칠함)</small></div>
+<div class="card c2">
+<table class="mini">
+  <thead><tr><th style="width:15%">단계</th><th style="width:30%">뜻</th><th>들어가는 것</th></tr></thead>
+  <tbody>
+    <tr><td class="c"><span class="chip red">에러</span></td><td>고쳐야 함 (오류목록 '에러'와 같음)</td><td>면장 번호가 다름 · BL 달이 달라 매출 달이 바뀜 · MES 출고가 빠짐 · 금액이 다름</td></tr>
+    <tr><td class="c"><span class="chip org">확인</span></td><td>사람이 한 번 봐야 함</td><td>회계 환율 ≠ 매매기준율 · 라인 · 마감 파일에 번호가 없는데 아직 안 정한 것</td></tr>
+    <tr><td class="c"><span class="chip gry">정상</span></td><td>다르지만 이유가 있어 맞음</td><td>① 표의 1~7 (이월 · 내부 환율 · BL 미확정 · 원화 거래 · 매출 없음) + 확인완료.csv에 적은 것</td></tr>
+  </tbody>
+</table>
+<div class="easy"><b>쉽게 말하면</b> 빨강이 보이면 "진짜 고칠 것"만, 주황은 "한 번 볼 것", 나머지는 "이유 있는 정상"이에요. 지금 1~10월에 이 기준을 넣으면 <b>빨강 0 · 주황 0</b>이 돼요.</div>
+</div>
+
+<div class="sec s3">③ 방안 4가지 <small>(같이 써도 돼요)</small></div>
+<div class="grid2">
+<div class="card c1"><h3>A. 색 3가지로 나누기<span class="rec">추천</span></h3>
+<div class="mock">달러        환율     인보이스
+[회색]12.3  [회색]   [회색] ← 정상(이월)
+[빨강]45.6  1,350    DSM…   ← 에러</div>
+<ul class="l"><li>에러만 빨강, 확인은 주황, 정상은 연한 회색. 페이지 위에 색 설명</li>
+<li><b>좋은 점</b> 한눈에 진짜 에러만 보임. 다르다는 표시는 남음</li>
+<li><b>아쉬운 점</b> 색이 하나 늘어 처음에 설명 필요</li></ul></div>
+<div class="card c2"><h3>B. 정상은 색 빼고 말풍선만</h3>
+<div class="mock">달러        환율     인보이스
+12.3(메모)  1,350    DSM…   ← 칸에 올리면 이유
+[빨강]45.6  1,350    DSM…   ← 에러</div>
+<ul class="l"><li>정상 칸은 흰색, 엑셀은 메모 · 웹은 말풍선으로 이유</li>
+<li><b>좋은 점</b> 표가 가장 깨끗함</li>
+<li><b>아쉬운 점</b> 다른 줄인지 모르고 지나칠 수 있음</li></ul></div>
+<div class="card c1"><h3>C. '판정' 칸 추가 + 필터<span class="rec">A와 같이 추천</span></h3>
+<div class="mock">판정  이유         출고일   고객사 …
+정상  이월(2월)    01-31   Bergen
+정상  내부 환율    01-15   Mercury
+에러  면장 다름    …</div>
+<ul class="l"><li>MES 표 맨 앞에 '판정'(정상 · 확인 · 에러)과 '이유' 칸</li>
+<li><b>좋은 점</b> 방금 만든 필터로 '에러만' · '이월만' 바로 걸러짐. 엑셀 필터도 됨</li>
+<li><b>아쉬운 점</b> 칸이 2개 늘어남</li></ul></div>
+<div class="card c4"><h3>D. 지금 색 그대로 + 사람이 '확인' 체크</h3>
+<ul class="l"><li>빨간 줄마다 확인 체크 → 회색, 확인완료.csv에 남음</li>
+<li><b>좋은 점</b> 사람이 직접 본 것만 정상</li>
+<li><b>아쉬운 점</b> 1~10월 2,411줄을 하나씩 체크해야 해서 현실적으로 어려움. 주황(확인) 줄에만 쓰면 좋음</li></ul></div>
+</div>
+
+<div class="sec s4">④ 정해 주실 것</div>
+<div class="card c4">
+<ul class="l">
+  <li><b>방안</b>: A · B · C · D 중 (추천: <b>A + C</b>, 주황 줄은 D처럼 체크)</li>
+  <li><b>정상 칸 색</b>: 연한 회색 / 색 없음</li>
+  <li><b>주황(확인)에 더 넣을 것</b>이 있는지 (지금: 회계 환율 ≠ 매매기준율, 라인 · 마감 파일 번호 없음)</li>
+  <li><b>해외매출 · 국내매출 탭</b>의 빨간 칸도 같은 기준으로 할지 (지금은 MES 탭만 이 문제가 큼)</li>
+</ul>
+<p class="small" style="margin:3px 0 0">근거: 1~10월 mes○월.xls 숨은 시트 '오류원본'의 사유를 빨간 칸마다 붙여 나눔 (빨간 칸 5,433 = 1번 2,240 + 2번 2,129 + 3번 657 + 4번 155 + 5번 147 + 6번 103 + 7번 2)</p>
+</div>
+</body></html>
