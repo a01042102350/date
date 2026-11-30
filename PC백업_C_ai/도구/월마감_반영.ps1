@@ -606,6 +606,16 @@ try {
     # 회계 원화 0원(무상 견품 등, 4월 DSM2604-AL3TA '무상견품') → 매출이 없으니 MES 짝이 없어도 정상 (2026-11-30)
     $free0 = (-not $ek) -and (-not $mesMj[$t.Mj]) -and ($t.Krw -eq $null -or [double]$t.Krw -eq 0)
     if ($free0) { $noMes = "회계 원화 0원(무상 견품 등, 매출 없음)이라 MES 출고와 짝이 없어도 정상(참고)" }
+    # 신코·코마츠 매출내역서 엑셀 엔화에 소수점(예: 9월 SK03 9,339,379.52엔)이 있어 원화가 몇 원 다르면 → 회계 금액(엔화 반올림)으로 맞춤. 차이는 가장 큰 라인 칸에 넣음 (사용자 2026-11-30)
+    $skFix = $null
+    if ($p -and -not $p.FromAcc -and $t.Krw) {
+      $al0 = @($skAlert | ? { $_.Inv -eq $t.Inv })[0]; $dK = [double]$t.Krw - [double]$p.Krw
+      if ($al0 -and [math]::Abs($dK) -ge 0.5 -and [math]::Abs($dK) -le [math]::Max(2, [double]$al0.Rate)) {
+        $kMax = @($cats | sort { [double]$p.Split[$_] } -Descending)[0]; $p.Split[$kMax] = [double]$p.Split[$kMax] + $dK; $oldK = [double]$p.Krw; $p.Krw = [double]$t.Krw
+        $skFix = "매출내역서 엑셀 엔화가 {0:N2}엔(소수점)이라 원화 {1:N0}원 → 회계 금액 {2:N0}원(엔화 {3:N0}엔)으로 고침, 차이 {4:+#,##0;-#,##0}원은 {5} 칸에 넣음 (참고)" -f $al0.Raw, $oldK, [double]$t.Krw, $al0.Fc, $dK, $kMax
+        $note += $skFix
+      }
+    }
     if ($p -and -not $p.FromAcc) {
       $cmp = [pscustomobject]@{ N = $p.File; Bl = $p.BlN; Rate = $p.Rate; Fc = $p.Fc; Krw = $p.Krw; Mj = $p.Mj }
       $k0 = 13; foreach ($k in $cats) { $vv = [double]$p.Split[$k]; if ($vv) { $gs.Cells($row, $k0).Value2 = $vv }; $k0++ }
