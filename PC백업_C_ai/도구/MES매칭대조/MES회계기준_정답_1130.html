@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>MES·회계 기준 정답 (11/30 새 MES)</title>
+<style>
+@page { size: A4; margin: 10mm 9mm 11mm 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Malgun Gothic"; color: #777; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 9.4pt; color: #1e2a2a; margin: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
+.sub { color: #555; font-size: 8.4pt; margin: 0 0 6px; }
+.box { border: 1.5px solid #0f3d3e; border-radius: 7px; padding: 6px 10px; background: #f6faf9; margin-bottom: 6px; }
+.box h2 { font-size: 10.5pt; margin: 0 0 3px; color: #0f3d3e; }
+.box p { margin: 2px 0; }
+.box ul { margin: 2px 0; padding-left: 17px; } .box li { margin: 1px 0; }
+.rule { font-size: 10.5pt; font-weight: 700; color: #a51d18; background: #fff; border: 1px dashed #c0231d; border-radius: 5px; padding: 3px 8px; margin: 4px 0; text-align: center; }
+.cnt { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 5px 0 2px; }
+.cnt div { border-radius: 5px; padding: 3px 4px; font-size: 7.9pt; text-align: center; line-height: 1.25; }
+.cnt b { display: block; font-size: 14pt; }
+.words { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px; font-size: 8.5pt; }
+.words div { padding: 1px 0; border-bottom: 1px dotted #ccd; }
+.words b { color: #0f3d3e; }
+.sec { font-weight: 700; font-size: 11pt; padding: 4px 9px; border-radius: 5px; margin: 9px 0 5px; border-left: 7px solid; break-after: avoid; }
+.sec small { font-weight: 400; font-size: 8.6pt; }
+.s1 { background: #fdecea; color: #a51d18; border-color: #c0231d; }
+.s2 { background: #e8f5e9; color: #1b6e2a; border-color: #2e8b3e; }
+.s3 { background: #e7f0fb; color: #1d4f91; border-color: #2f6fc0; }
+.s4 { background: #fff9d6; color: #7a6000; border-color: #d4b000; }
+.s5 { background: #fff3e0; color: #a35200; border-color: #d97b00; }
+.s6 { background: #f0f0f0; color: #444; border-color: #8a8a8a; }
+.card { border: 1px solid #c9d3d2; border-left: 6px solid #999; border-radius: 6px; padding: 5px 8px 6px; margin-bottom: 6px; break-inside: avoid; }
+.c1 { border-left-color: #c0231d; } .c2 { border-left-color: #2e8b3e; } .c3 { border-left-color: #2f6fc0; } .c4 { border-left-color: #d4b000; } .c5 { border-left-color: #d97b00; } .c6 { border-left-color: #8a8a8a; }
+.card h3 { font-size: 10.4pt; margin: 0 0 4px; }
+.new { display: inline-block; background: #2f6fc0; color: #fff; font-size: 7.6pt; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+.g3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 4px; }
+.g3 > div { border-radius: 4px; padding: 3px 6px; font-size: 8.7pt; }
+.g3 .lb { display: block; font-size: 7.7pt; font-weight: 700; margin-bottom: 1px; }
+.ans { background: #eef6ea; } .ans .lb { color: #3c5a2e; }
+.me { background: #eef4fc; } .me .lb { color: #1d4f91; }
+.th { background: #f6f0fb; } .th .lb { color: #6a3d8f; }
+.ok { font-weight: 700; color: #1b6e2a; } .ng { font-weight: 700; color: #c0231d; }
+.easy { margin-top: 4px; background: #fffbe6; border-radius: 4px; padding: 3px 7px; font-size: 9pt; }
+.easy b { color: #7a5a00; }
+.todo { margin-top: 3px; font-size: 8.9pt; }
+.todo b { color: #a51d18; }
+.num { font-weight: 700; white-space: nowrap; }
+.neg { color: #c0231d; }
+.small { font-size: 8pt; color: #555; }
+.check { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 9.2pt; }
+.check div::before { content: "□ "; font-size: 11pt; }
+.pb { break-before: page; }
+</style></head><body>
+
+<h1>MES·회계 기준 정답 — 내 파일 vs 그쪽 파일</h1>
+<p class="sub">2026년 1~10월 · 11월 30일 새로 받은 MES 반영 · 내 파일 = 내가 만든 월마감(기초자료 1~10월) · 그쪽 파일 = 국내·해외영업 MES매칭 통합(2026-01~10).xlsx</p>
+
+<div class="box">
+  <h2>이 종이 보는 법</h2>
+  <p>매출 장부 두 개(<b>내 파일</b>, <b>그쪽 파일</b>)를 서로 맞춰 봤어요. 둘이 다를 때 누가 맞는지는 <b>답안지 두 개</b>로 정했어요.</p>
+  <ul>
+    <li><b>답안지 ① MES</b> — 공장 출고 기록이에요. 물건이 <b>언제, 몇 개, 어떤 번호표(Lot)</b>로 나갔는지 적혀 있어요.</li>
+    <li><b>답안지 ② 회계 파일</b> — 해외 매출이 <b>몇 월에 얼마</b>인지 적혀 있어요. 내가 최근에 고친 파일(기초자료 각 달 '회계 2026년 수출')로 봤어요.</li>
+  </ul>
+  <div class="rule">규칙은 하나예요. 물건이 한 번 나가면 매출도 한 번이에요. 빠뜨려도 안 되고, 두 번 세어도 안 돼요.</div>
+  <p><b>11월 30일 새 MES</b>: 1~11월 파일 11개를 받았어요. 파일끼리 겹치는 줄은 <b>없어요</b>. 예전 MES와 비교해 보니 영업팀이 고친 줄은 해외 12줄과 국내 17줄이에요. 9월 고객사 이름만 바뀐 9줄(Applied Materials → MARKETECH)은 금액이 같아서 뺐어요.
+  그래서 예전 정답 21건은 <b>그대로</b>이고, 새 MES로 알게 된 것 <b>7건</b>(<span class="new">새</span> 표시)을 더했어요.</p>
+  <div class="cnt">
+    <div style="background:#fdecea"><b style="color:#c0231d">12</b>그쪽이 맞음<br>내 파일 고칠 것</div>
+    <div style="background:#e8f5e9"><b style="color:#2e8b3e">3</b>내 파일이 맞음<br>그쪽에 알릴 것</div>
+    <div style="background:#e7f0fb"><b style="color:#2f6fc0">3</b>새 MES로 바뀜<br>둘 다 고칠 것</div>
+    <div style="background:#fff9d6"><b style="color:#a88a00">3</b>답안지끼리 안 맞음<br>확인할 것</div>
+    <div style="background:#fff3e0"><b style="color:#d97b00">3</b>MES에 없는 돈<br>넣을지 정할 것</div>
+    <div style="background:#f0f0f0"><b style="color:#666">4</b>둘 다 맞음<br>적는 방법만 다름</div>
+  </div>
+</div>
+
+<div class="box" style="background:#fff">
+  <h2>낱말 풀이</h2>
+  <div class="words">
+    <div><b>출고</b> = 물건이 공장 밖으로 나간 것</div>
+    <div><b>매출</b> = "이만큼 팔았다"고 장부에 적는 것</div>
+    <div><b>이월</b> = 물건은 이번 달에 나갔는데 매출은 다음 달로 넘기는 것</div>
+    <div><b>Lot(번호표)</b> = 출고할 때 붙이는 번호예요. 해외는 인보이스 번호와 같게 적어요</div>
+    <div><b>인보이스</b> = 해외 거래처에 보내는 청구서 번호 (예: DSM2608-AL02)</div>
+    <div><b>면장</b> = 세관에 낸 수출 신고서 번호</div>
+    <div><b>BL날짜</b> = 배(비행기)에 실은 날. 해외 매출 달은 이 날로 정해요</div>
+    <div><b>일별마감</b> = 국내영업이 날마다 적는 출하·매출 목록</div>
+    <div><b>회계 파일 색깔</b> = 녹색은 지난달에 나간 물건, 회색은 다음 달로 넘김, 베이지는 면장 없는 줄</div>
+    <div><b>관세·툴링비</b> = 수출 세금을 거래처에 청구한 돈, 금형(틀)값을 청구한 돈</div>
+  </div>
+</div>
+
+<div class="sec s1">① 그쪽이 맞음 — 내 파일을 고칠 것 <small>(12건)</small></div>
+
+<div class="card c1"><h3>1. 아트라스콥코 1~5월</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>회계에 매달 아트라스 줄이 있어요. MES 출고: 1월 86,105,600 · 2월 21,526,400 · 3월 64,579,200 · 4월 43,052,800 · 5월 43,052,800</div>
+  <div class="me"><span class="lb">내 파일</span>1~5월 국내매출 표에 <span class="ng">없음 (0원)</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>1월 87,806,291 · 2월 21,526,400 · 3월 64,579,200 · 4월 43,052,800 · 5월 64,579,200 <span class="ok">있음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건도 나갔고 회계에도 있는데, 내 표에서만 빠졌어요.</div>
+<div class="todo"><b>할 일</b> 도구를 고쳐서 1~5월 국내매출에 넣기</div></div>
+
+<div class="card c1"><h3>2. 회계 파일의 '면장 없는 줄' (관세·툴링비·중자비·선급비)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>회계 파일에 <b>매출로 적혀 있어요</b>(베이지색 줄). 물건이 나간 게 아니라서 MES에는 없어요.<br>예) 1월 Allison 관세 138,615,489 · 8월 Allison 툴링비 58,260,072</div>
+  <div class="me"><span class="lb">내 파일</span><span class="ng">빠짐</span> — 도구가 면장 번호 없는 줄을 버려요</div>
+  <div class="th"><span class="lb">그쪽 파일</span>'기타매출'로 넣음. Allison 관세 <span class="num">3,982,432,527</span> · 툴링비 531,435,580 / MERCURY 220,789,488 / POLARIS 42,674,312 / EMERSON 9,815,975 / BERGEN 4,000,000 / MEPPI 34,115,054 / 신코 68,604,942</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건값은 아니지만 거래처에 청구한 돈이니까 매출이 맞아요.</div>
+<div class="todo"><b>할 일</b> 도구가 이 줄들도 '기타' 칸에 넣게 고치기</div></div>
+
+<div class="card c1"><h3>3. SAM 2월 (인보이스 DSM2601-SM01)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>MES: 1월에 40개 출고.<br>회계 2월: 녹색 줄(지난달에 나간 물건)로 <span class="num">57,200,724</span>, 2/4 배 출발</div>
+  <div class="me"><span class="lb">내 파일</span>1월 이월에만 있고 <span class="ng">2월 매출에 없음</span> → 2월 SAM 28,772,082</div>
+  <div class="th"><span class="lb">그쪽 파일</span>2월 SAM 85,972,806 = 28,772,082 + <b>57,200,724</b> <span class="ok">있음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 1월에 나가서 2월로 넘긴 물건인데, 2월 매출에 적는 걸 빠뜨렸어요.</div>
+<div class="todo"><b>할 일</b> 도구에서 왜 빠졌는지 확인하고 2월 다시 만들기</div></div>
+
+<div class="card c1"><h3>4. 맥시스 · 영창이엔지 3월</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>3월에 <b>한 번</b> 출고: 맥시스 166개 <span class="num">91,300,000</span> · 영창 37개 4,810,000 (세금계산서는 4·5월)</div>
+  <div class="me"><span class="lb">내 파일</span>3월 매출에 넣고, 4월에도 같은 물건을 <span class="ng">또</span> 매출로 넣음 (영창도 두 번)</div>
+  <div class="th"><span class="lb">그쪽 파일</span>맥시스 4월 69,300,000 + 5월 22,000,000 / 영창 4월 4,810,000 → <span class="ok">한 번</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 한 번 나간 물건을 두 번 팔았다고 적었어요.</div>
+<div class="todo"><b>할 일</b> 3월 일별마감의 맥시스·영창 줄에 '이월' 표시하기</div></div>
+
+<div class="card c1"><h3>5. 벽진 2월</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>2월에 10개 <span class="num">5,369,600</span> <b>한 번</b> 출고 (세금계산서는 3월)</div>
+  <div class="me"><span class="lb">내 파일</span>2월 매출에 넣고, 3월에 '전월 출하분'으로 <span class="ng">또</span> 넣음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>3월에 <span class="ok">한 번</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 같은 물건을 2월에도 3월에도 셌어요.</div>
+<div class="todo"><b>할 일</b> 2월 일별마감의 벽진 줄에 '이월' 표시하기</div></div>
+
+<div class="card c1"><h3>6. 피에스텍 1월</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>1월에 20개 <span class="num">11,579,400</span> <b>한 번</b> 출고 (세금계산서는 2월·3월에 나눠서)</div>
+  <div class="me"><span class="lb">내 파일</span>1월 매출에 넣고, 2월·3월에도 <span class="ng">또</span> 넣음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>2월 17개, 3월 3개로 <span class="ok">한 번</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 같은 물건을 두 번 셌어요.</div>
+<div class="todo"><b>할 일</b> 1월 일별마감의 피에스텍 줄에 '이월' 표시하기</div></div>
+
+<div class="card c1"><h3>7. 현대로템 1월 140,621,090원</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>1월 출고는 방산 30개 23,343,700 + 철차 665개 300,289,000. <b>140,621,090원짜리 출고는 없어요</b></div>
+  <div class="me"><span class="lb">내 파일</span>449,304,114 — MES에 없는 <span class="ng">140,621,090</span>을 '단가 소급'으로 넣음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>327,185,800 — MES 출고와 짝지은 것만 넣음</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 출고 기록이 없는 돈이라 '물건 판 돈'으로 볼 수 없어요. 무슨 돈인지 알아봐야 해요.</div>
+<div class="todo"><b>할 일</b> 국내영업에 140,621,090원이 무슨 돈인지 물어보기</div></div>
+
+<div class="card c1"><h3>8. 신코 10월말 이월 (Lot DSM2610-SK02)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>MES: 10/30에 97개 195,842,853 출고. 회계 10월에는 없음 → 11월 매출</div>
+  <div class="me"><span class="lb">내 파일</span>MES 시트에 '이월' 글자만 있고 <span class="ng">이월매출 표에 없음</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>10월말 이월 193,090,760 <span class="ok">있음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 11월로 넘어가는 물건인데 '넘어가는 목록'에 안 적었어요.</div>
+<div class="todo"><b>할 일</b> 도구가 회계에 아직 없는 MES 이월도 이월표에 넣게 고치기</div></div>
+
+<div class="card c1"><h3>9. 내 8월 MES 시트의 신코 8/31 줄 (손으로 넣은 12줄)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>8/31 신코 출고(SK05)가 MES에 <b>이미 있어요</b></div>
+  <div class="me"><span class="lb">내 파일</span>예전에 12줄 94,571,286을 손으로 <span class="ng">한 번 더</span> 넣음 (수량 2배)</div>
+  <div class="th"><span class="lb">그쪽 파일</span>MES대로 <span class="ok">한 번</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> MES 시트에 같은 물건을 두 번 적었어요. 매출 금액은 회계에서 가져와서 매출은 틀리지 않았어요.</div>
+<div class="todo"><b>할 일</b> 새 MES로 다시 만들면 자동으로 없어져요</div></div>
+
+<div class="card c1"><h3>10. Allison 7월 — 출고와 청구서 짝 <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES 번호표: 7/3 16개 = <b>DSM2606-AL9TA</b>, 7/10 2개 = <b>DSM2607-AL1TA</b><br>회계 7월: AL09TA 110,707,618 (7/8 배) · AL1TA 13,419,941 (7/13 배)</div>
+  <div class="me"><span class="lb">내 파일</span>7/3 16개를 <span class="ng">AL1TA에 붙임</span>, 7/10 2개는 짝 없음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>7/3 → AL09TA, 7/10 → AL1TA <span class="ok">맞음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 예전 MES에 번호표가 잘못 붙어 있어서, 내 도구가 엉뚱한 청구서에 짝지었어요. 영업팀이 번호표를 고쳐서 이제 맞게 돼요.</div>
+<div class="todo"><b>할 일</b> 새 MES로 다시 만들면 자동으로 고쳐져요</div></div>
+
+<div class="card c1"><h3>11. Allison 8월 40개 (품번 29571893) <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES: 8/21 출고, 번호표 <b>DSM2608-AL02</b> (예전엔 8/30, AL01)<br>회계 8월: AL01 = 다른 품번 2개 12,830,602 / AL02 = 65,277,090</div>
+  <div class="me"><span class="lb">내 파일</span>예전 번호표대로 <span class="ng">AL01에 붙임</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>AL02에 붙임 <span class="ok">맞음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 번호표가 틀려서 다른 물건의 청구서에 붙었었어요. 새 MES로 고쳐졌어요.</div>
+<div class="todo"><b>할 일</b> 새 MES로 다시 만들면 자동으로 고쳐져요</div></div>
+
+<div class="card c1"><h3>12. 번호표가 비어 있던 출고 — SAM 3월 3건, Allison 4/30 · 5/30 <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES에 번호표가 적혔어요.<br>SAM 3/6·3/13·3/20 → SM01·SM02·SM03<br>Allison 5/30 32개 → AL1TA 4 + AL2TA 6 + AL4TA 4 + AL5TA 18 (회계 5월과 맞음)<br>Allison 4/30 31개 → ④의 21번 확인</div>
+  <div class="me"><span class="lb">내 파일</span>번호표가 없어서 <span class="ng">청구서를 못 붙임</span> (빈칸). 매출 금액은 회계에서 가져와서 합계는 같아요</div>
+  <div class="th"><span class="lb">그쪽 파일</span>영업 자료를 보고 청구서를 붙임. <span class="ok">한 출고를 청구서 여러 장으로 나눔</span> (예: 5/30 32개 → 4장)</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 한 번 나간 물건이 청구서 여러 장으로 나뉜 거예요. 앞으로 내 파일은 '접어 두기(+ 누르면 펼쳐짐)'로 보여 줄게요.</div>
+<div class="todo"><b>할 일</b> 다시 만들 때 '접어 두기'로 넣기</div></div>
+
+<div class="sec s2">② 내 파일이 맞음 — 그쪽 파일 담당자에게 알릴 것 <small>(3건)</small></div>
+
+<div class="card c2"><h3>13. 신코 4월 SK02 · SK03</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>회계 4월: SK02 = <span class="num">159,661,605</span> / SK03 = 58,838,348<br>MES: SK02 = 92개, SK03 = 16개</div>
+  <div class="me"><span class="lb">내 파일</span>SK02 159,661,605 · SK03 58,838,348 <span class="ok">답안지와 같음</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>SK02 58,838,348 · SK03 159,661,605 <span class="ng">서로 바뀜</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 그쪽이 두 청구서의 금액을 바꿔서 적었어요.</div>
+<div class="todo"><b>할 일</b> 그쪽에 SK02·SK03을 바꿔 달라고 알리기</div></div>
+
+<div class="card c2"><h3>14. 청구서 번호 글자</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (회계)</span>DSM2608-<b>AL01</b> · DSM<b>2608</b>-JS01·02 · DSM<b>2609</b>-JS01·02</div>
+  <div class="me"><span class="lb">내 파일</span><span class="ok">회계와 같음</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>DSM2608-AL1 · DSM<span class="ng">25</span>08-JS01·02 · DSM<span class="ng">25</span>09-JS01·02</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 금액은 같고 번호 글자만 달라요. 그쪽은 연도를 25로 잘못 적었어요.</div>
+<div class="todo"><b>할 일</b> 그쪽에 번호 알리기</div></div>
+
+<div class="card c2"><h3>15. Allison 6/12 출고 8개</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>6/12 품번 29540412 8개 <span class="num">48,084,192</span> (번호표 DSM2606-03TA) 있음. 새 MES에도 그대로 있어요</div>
+  <div class="me"><span class="lb">내 파일</span><span class="ok">있음</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>MES 시트에 <span class="ng">없음</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 그쪽 MES 목록에서 한 줄이 빠졌어요. 매출 금액은 회계 기준이라 매출은 틀리지 않았어요.</div>
+<div class="todo"><b>할 일</b> 그쪽에 MES 자료 확인해 달라고 알리기</div></div>
+
+<div class="sec s3">③ 새 MES로 바뀜 — 둘 다 예전 MES를 봐서 둘 다 고칠 것 <small>(3건)</small></div>
+
+<div class="card c3"><h3>16. Allison AL07 200개 — 출고일 8/28 → 7/31 <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES: <b>7/31 출고</b> (21,340,800)<br>회계 8월: <b>녹색 줄</b>(지난달에 나간 물건) 22,780,908, 8/1 배 → 새 MES와 맞아요</div>
+  <div class="me"><span class="lb">내 파일</span>8/28 출고로 봄 (배 날짜 8/1이 출고보다 빨라서 이상했던 줄)</div>
+  <div class="th"><span class="lb">그쪽 파일</span>8/28 출고로 봄</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건은 7월에 나갔고, 매출은 그대로 8월이에요. 7월말 '넘어가는 목록'에 하나가 더 생겨요.</div>
+<div class="todo"><b>할 일</b> 내 파일은 다시 만들면 자동. 그쪽에도 알리기</div></div>
+
+<div class="card c3"><h3>17. Allison AL6 22개 — 출고일 9/1 → 8/31 <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES: <b>8/31 출고</b>. MES 금액은 135,853,454 → 129,724,848로 바뀌었어요(다른 달과 같은 1개 값으로 맞춤)<br>회계: 8월·9월 <b>회색</b>(넘김) → 10월 녹색 <span class="num">133,171,841</span></div>
+  <div class="me"><span class="lb">내 파일</span>9/1 출고로 봄 (8월 MES에 없음)</div>
+  <div class="th"><span class="lb">그쪽 파일</span>9/1 출고로 봄</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건은 8월에 나갔고, 8월·9월을 넘겨서 10월에 매출이 돼요. 매출 금액(10월)은 그대로예요.</div>
+<div class="todo"><b>할 일</b> 내 파일은 다시 만들면 자동. 그쪽에도 알리기</div></div>
+
+<div class="card c3"><h3>18. SNT다이내믹스 (국내, 품번 60357979-1) 1~7월 17줄 — 라인 <span class="new">새</span></h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES)</span>라인이 '빈칸·가공3' → <b>'사형·소재'</b>로 바뀌었어요. 금액은 그대로예요 (10월은 원래 사형)</div>
+  <div class="me"><span class="lb">내 파일</span>가공3(3공장) 칸에 넣음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>가공3 칸에 넣음</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 매출 금액은 같고, '어느 공장 일인지'만 3공장 가공에서 사형으로 바뀌어요.</div>
+<div class="todo"><b>할 일</b> 내 파일은 다시 만들면 자동. 그쪽에도 알리기</div></div>
+
+<p class="small">참고: Allison PPAP 5개(395,145)와 Bergen 불량대체 1개(100,378)는 새 MES에서 금액이 0이 됐어요(매출 아님). 두 파일 모두 원래 매출에 넣지 않았으니 바뀌는 건 없어요.</p>
+
+<div class="sec s4">④ 답안지끼리 안 맞음 — 확인할 것 <small>(3건)</small></div>
+
+<div class="card c4"><h3>19. EMERSON (인보이스 DSM2603-EM04)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES·회계)</span>MES: 3월에 2개 <b>한 번</b> 출고<br>회계: 3월(988,729)에도, 4월에도 녹색으로 <b>또</b> 있음(1,004,681). 면장 번호가 같음</div>
+  <div class="me"><span class="lb">내 파일</span>회계대로 3월·4월 <span class="ng">두 번</span></div>
+  <div class="th"><span class="lb">그쪽 파일</span>3월 988,729 <span class="ok">한 번</span></div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건은 한 번 나갔는데 회계 파일에 두 번 적혀 있어요. 회계 4월 줄이 중복으로 보여요.</div>
+<div class="todo"><b>할 일</b> 회계 4월 EM04 줄 확인하고 지우기 → 4월 다시 만들기</div></div>
+
+<div class="card c4"><h3>20. 현대로템 3월 · 8월 반품</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지</span>MES: 반품 기록 없음 (출고만 있음)<br>세금계산서: 반품 <span class="neg">-18,502,775</span> (3월·8월)</div>
+  <div class="me"><span class="lb">내 파일</span>반품을 뺌 → 3월 174,479,825 · 8월 419,917,625</div>
+  <div class="th"><span class="lb">그쪽 파일</span>반품 안 뺌 → 3월 192,982,600 · 8월 438,420,400</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> MES만 보면 그쪽이 맞아요. 하지만 반품 세금계산서가 진짜라면 빼는 게 맞아요.</div>
+<div class="todo"><b>할 일</b> 반품 세금계산서(수정세금계산서)가 맞는지 확인하기</div></div>
+
+<div class="card c4"><h3>21. Allison 4/30 출고 31개 — 번호표 수량이 안 맞음 <span class="new">새</span> · 영업팀 답 기다리는 중</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (새 MES·회계)</span>새 MES 번호표: AL1TA 9 + AL2TA 6 + AL5TA 2 + AL4TA 3 + AL6TA 6 + AL7TA 3 + AL8TA 4 = <span class="ng">33개</span> (출고는 31개)<br>회계 4월: AL1TA $1,702 · AL2TA $4,405 · AL7TA $935 → 이 물건은 1개에 $4,332라서 9개·6개·3개 값이 될 수 없어요. AL10TA·AL11TA(각 8개)는 안 적혔어요</div>
+  <div class="me"><span class="lb">내 파일</span>번호표가 없어서 청구서를 못 붙임</div>
+  <div class="th"><span class="lb">그쪽 파일</span>AL4TA 3 + AL5TA 2 + AL6TA 6 + AL8TA 4 + AL10TA 8 + AL11TA 8 = <span class="ok">31개</span> (회계 금액과 맞음)</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 영업팀이 새로 적은 번호표가 출고 수량보다 2개 많고, 회계 청구서와도 안 맞아요. 지금은 그쪽 파일처럼 나누는 게 맞아 보여요.</div>
+<div class="todo"><b>할 일</b> 영업팀 답을 기다리기. 그동안은 회계 기준(31개)으로 넣고 '확인 필요'로 표시하기</div></div>
+
+<div class="sec s5">⑤ 출고는 둘 다 같음 — MES에 없는 돈을 넣을지 정할 것 <small>(3건)</small></div>
+
+<div class="card c5"><h3>22. LS엠트론 6월 불량환입</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>6월 출고분 35,204,571 + 4월 출고분 6,369,948 = <span class="num">41,574,519</span></div>
+  <div class="me"><span class="lb">내 파일</span>41,574,519</div>
+  <div class="th"><span class="lb">그쪽 파일</span>41,574,519 + 불량환입 <span class="neg">-2,166,183</span> = 39,408,336</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건 판 돈은 둘 다 같아요. 불량으로 돌려받은 돈(MES에 없음)을 6월 매출에서 뺄지만 정하면 돼요.</div>
+<div class="todo"><b>정할 것</b> 불량환입·단가 소급 같은 돈을 매출에 넣을지</div></div>
+
+<div class="card c5"><h3>23. 명화공업 6월 수정품</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>6월 출고 630개 → 둘 다 6월 매출로 봄</div>
+  <div class="me"><span class="lb">내 파일</span>36,448,880 — 수정품 24,967,800을 이월로 뺌</div>
+  <div class="th"><span class="lb">그쪽 파일</span>61,416,680 — 수정품 <b>24,967,800</b>(MES에 없음)을 6월에 넣음</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 다른 건 수정품 24,967,800원 하나뿐이에요. 이걸 6월 매출로 볼지 정하면 돼요.</div>
+<div class="todo"><b>정할 것</b> 수정품 24,967,800원을 6월에 넣을지</div></div>
+
+<div class="card c5"><h3>24. 라인별 금액 (사형 ~ 가공3) 나누는 방법</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (MES)</span>MES 줄마다 라인·가공 구분과 주조비·가공비가 있어요</div>
+  <div class="me"><span class="lb">내 파일</span>MES 금액(회사 안에서 쓰는 고정 환율, 약 1,350원)을 그대로 나눔 → 라인 합계 = MES 금액</div>
+  <div class="th"><span class="lb">그쪽 파일</span>회계 원화(실제 매출)를 MES 주조비·가공비 비율로 나눔 → 라인 합계 = 매출</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 둘 다 MES에서 나온 값이에요. '매출을 공장별로 나눠 보기'가 목적이면 그쪽 방법이 맞아요.</div>
+<div class="todo"><b>정할 것</b> 어느 방법으로 볼지</div></div>
+
+<div class="sec s6">⑥ 둘 다 맞음 — 같은 돈을 다르게 적었을 뿐 <small>(4건)</small></div>
+
+<div class="card c6"><h3>25. Allison TA · Mercury PPAP</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (회계)</span>면장 있는 매출 줄 (예: DSM2604-AL2TA 6,524,438 · DSM2610-24 44,210,601)</div>
+  <div class="me"><span class="lb">내 파일</span>해외매출(제품)로 넣음</div>
+  <div class="th"><span class="lb">그쪽 파일</span>기타매출(PPAP·샘플)로 넣음 — 금액 같음</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 같은 돈을 다른 칸에 적었을 뿐이에요.</div></div>
+
+<div class="card c6"><h3>26. 신코 불량대체 청구</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지 (회계)</span>청구서 금액 한 줄 (예: DSM2601-SK02 164,825,026)</div>
+  <div class="me"><span class="lb">내 파일</span>회계대로 한 줄</div>
+  <div class="th"><span class="lb">그쪽 파일</span>제품 162,796,050 + 불량청구 2,028,976으로 나눔 (1~10월 합 21,841,834)</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 한 줄을 두 줄로 나눠 적었을 뿐이에요. 더하면 같아요.</div></div>
+
+<div class="card c6"><h3>27. 제품이 아닌 매출 (스크랩·외주가공비 등)</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지</span>MES·회계 수출 파일에 없음</div>
+  <div class="me"><span class="lb">내 파일</span>이번 비교에서 뺌</div>
+  <div class="th"><span class="lb">그쪽 파일</span>신우텍 스크랩·AL재 1,812,183,900 · 알멕 외주가공비 150,488,590 · STX 1월 작년분 수정 420,000,000</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 물건 출고와 상관없는 매출이라 MES로 맞출 대상이 아니에요. 따로 보면 돼요.</div></div>
+
+<div class="card c6"><h3>28. 부서 나누기</h3>
+<div class="g3">
+  <div class="ans"><span class="lb">답안지</span>—</div>
+  <div class="me"><span class="lb">내 파일</span>신코·코마츠 = 해외 / 아트라스 = 국내</div>
+  <div class="th"><span class="lb">그쪽 파일</span>신코·코마츠 = 국내영업 / 아트라스 = 해외영업</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 어느 부서 칸에 넣었는지만 달라요. 거래처 합계는 같아요.</div></div>
+
+<div class="box" style="break-inside:avoid">
+  <h2>내가 정하거나 확인할 것 (체크해 가며 보세요)</h2>
+  <div class="check">
+    <div>①번 12건 — 도구를 고치고 새 MES로 1~10월 다시 만들어도 될지 (1·2·3·8번은 도구, 4·5·6번은 일별마감 이월 표시, 7번은 국내영업에 물어보기)</div>
+    <div>②번 3건 — 그쪽 파일 담당자에게 알리기</div>
+    <div>③번 3건 — 그쪽 파일 담당자에게 새 MES 내용 알리기</div>
+    <div>19번 — 회계 4월 EMERSON EM04 줄 지울지</div>
+    <div>20번 — 현대로템 반품 세금계산서가 맞는지</div>
+    <div>21번 — 영업팀 답 (Allison 4/30 번호표)</div>
+    <div>22·23·24번 — 불량환입, 수정품, 라인 나누는 방법을 어떻게 할지</div>
+  </div>
+  <p class="small" style="margin-top:4px">그 밖에 1~10월 거래처×월 293칸 중 239칸, 해외 청구서 676건 중 599건은 내 파일·그쪽 파일·회계가 똑같아요. 자세한 목록은 C:\ai\매월마감\MES매칭 통합 ↔ 내 월마감 대조(2026-01~10).xlsx</p>
+</div>
+
+</body></html>
