@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>기타매출 정리 2</title>
+<style>
+@page { size: A4; margin: 10mm 9mm 11mm 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Malgun Gothic"; color: #777; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 9.4pt; color: #1e2a2a; margin: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
+.sub { color: #555; font-size: 8.4pt; margin: 0 0 6px; }
+.box { border: 1.5px solid #0f3d3e; border-radius: 7px; padding: 6px 10px; background: #f6faf9; margin-bottom: 6px; break-inside: avoid; }
+.box h2 { font-size: 10.5pt; margin: 0 0 3px; color: #0f3d3e; }
+.box p { margin: 2px 0; }
+.box ul, .box ol { margin: 2px 0; padding-left: 18px; } .box li { margin: 2px 0; }
+.sec { font-weight: 700; font-size: 11pt; padding: 4px 9px; border-radius: 5px; margin: 9px 0 5px; border-left: 7px solid; break-after: avoid; }
+.sec small { font-weight: 400; font-size: 8.6pt; }
+.s1 { background: #e8f5e9; color: #1b6e2a; border-color: #2e8b3e; }
+.s2 { background: #e7f0fb; color: #1d4f91; border-color: #2f6fc0; }
+.s3 { background: #fff3e0; color: #a35200; border-color: #d97b00; }
+.s4 { background: #fff9d6; color: #7a6000; border-color: #d4b000; }
+.card { border: 1px solid #c9d3d2; border-left: 6px solid #999; border-radius: 6px; padding: 5px 8px 6px; margin-bottom: 6px; break-inside: avoid; }
+.c1 { border-left-color: #2e8b3e; } .c2 { border-left-color: #2f6fc0; } .c3 { border-left-color: #d97b00; } .c4 { border-left-color: #d4b000; } .c5 { border-left-color: #c0231d; }
+.card h3 { font-size: 10.4pt; margin: 0 0 4px; }
+.ok { font-weight: 700; color: #1b6e2a; } .ng { font-weight: 700; color: #c0231d; } .bl { font-weight: 700; color: #1d4f91; }
+.easy { margin-top: 4px; background: #fffbe6; border-radius: 4px; padding: 3px 7px; font-size: 9pt; }
+.easy b { color: #7a5a00; }
+.todo { margin-top: 3px; font-size: 8.9pt; } .todo b { color: #a51d18; }
+.small { font-size: 8pt; color: #555; }
+table.mini { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 8.5pt; }
+table.mini th { background: #e9efee; color: #0f3d3e; border: 1px solid #c3cccb; padding: 2px 5px; font-size: 8.1pt; }
+table.mini td { border: 1px solid #c3cccb; padding: 2px 5px; vertical-align: top; }
+table.mini td.n { text-align: right; white-space: nowrap; }
+table.mini tr.tot td { background: #f3f6f6; font-weight: 700; }
+table.mini tr.big td { font-size: 9.2pt; }
+.check { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 9.2pt; }
+.check div::before { content: "□ "; font-size: 11pt; }
+.flow { display: grid; grid-template-columns: 22px 1fr; gap: 2px 6px; font-size: 9pt; }
+.flow b.no { background: #0f3d3e; color: #fff; border-radius: 50%; width: 18px; height: 18px; text-align: center; font-size: 8.5pt; line-height: 18px; }
+</style></head><body>
+
+<h1>기타매출 정리 (2) — 정하신 것 반영 · 참고 28줄 · 대표님 보고 매출</h1>
+<p class="sub">11월 30일 · 회계 파일(기초자료 각 달) · 해외영업 라인 파일(N월라인.xlsx) · 그쪽 파일(국내·해외영업 MES매칭 통합)</p>
+
+<div class="sec s1">① 정하신 것 (지난 종이 ④번 11줄)</div>
+<div class="card c1">
+<table class="mini">
+  <thead><tr><th style="width:24%">무엇</th><th>청구서</th><th style="width:22%">이렇게 해요</th></tr></thead>
+  <tbody>
+    <tr><td>a. 회계에 '툴링비'라고 적힌 5줄</td><td>10월 Mercury DSM2610-24·25·27, MEPPI DSM2610-ME01, 7월 EMERSON DSM2607-EM01T</td><td class="ok">툴링 (금형·목형·툴링·패턴)</td></tr>
+    <tr><td>b. 면장은 있는데 MES 출고와 짝이 없는 줄</td><td>4월 Allison DSM2604-AL1TA · AL2TA · AL7TA, 6월 Mercury DSM2606-T01</td><td class="ok">툴링</td></tr>
+    <tr><td>c. Mercury 상품 판매 2줄</td><td>10월 DSM2610-09 63,744 · 3월 DSM2603-03 70,694</td><td class="ok">기타매출 — 기타</td></tr>
+  </tbody>
+</table>
+<div class="easy"><b>그래서 규칙을 하나 정했어요</b> 번호 끝이 <b>T · TA</b>인데 MES 출고와 짝이 없으면 → <b>툴링</b>. (면장이 있어도 툴링으로 봐요.) 이 규칙대로 하면 3월 Allison AL1TA 1,040,209 · 6월 AL5TA 6,423,065도 툴링이 돼요. 그쪽 파일은 이 둘을 PPAP로 봤어요. 둘 다 기타매출이라 합계는 같아요.</div>
+<div class="todo"><b>한 가지 알려 드릴 것</b> b의 4월 Allison 3줄은 해외영업 <b>4월라인 파일에서는 'ALLISON' 제품 시트</b>에 들어 있어요(툴링 시트가 아님). 영업팀이 새 MES 4/30 번호표에도 이 셋을 적었어요. 그래서 영업팀 답(4/30 번호표)이 오면 한 번 더 같이 보고, 그때까지는 말씀대로 <b>툴링 + '확인' 표시</b>로 둘게요.</div></div>
+
+<div class="sec s2">② 참고 28줄 — "번호 적는 법만 달라서 짝이 안 맞은 줄"이 무슨 뜻인가</div>
+<div class="box" style="background:#fff">
+  <p>제가 회계 파일 줄을 그쪽 파일과 맞출 때 <b>청구서 번호</b>로 짝을 찾았어요. 그런데 아래 28줄은 그쪽 파일에 <b>같은 금액, 같은 종류로 다 있는데</b> 번호를 다르게 적어서 짝을 못 찾았어요. 금액으로 다시 찾아보니 <b>28줄 모두 찾았어요.</b> 그래서 매출 금액이 틀린 건 없어요.</p>
+</div>
+<div class="card c2">
+<table class="mini">
+  <thead><tr><th style="width:15%">거래처 (줄)</th><th style="width:22%">회계 파일 (내 쪽)</th><th style="width:22%">그쪽 파일에 적힌 것</th><th style="width:17%">무엇이 다른가</th><th>고칠 곳</th></tr></thead>
+  <tbody>
+    <tr><td><b>코마츠</b> (4줄)</td><td>DSM2608-JS01 · JS02 / DSM2609-JS01 · JS02<br>합 254,115,809</td><td>DSM<b class="ng">25</b>08-JS01 · JS02 / DSM<b class="ng">25</b>09-JS01 · JS02</td><td>그쪽이 연도를 25로 잘못 적음</td><td><b>그쪽 파일</b> 번호를 26으로</td></tr>
+    <tr><td><b>Allison</b> (1줄)</td><td>DSM2608-AL<b>01</b> 12,830,602</td><td>DSM2608-AL<b class="ng">1</b></td><td>0이 빠짐</td><td><b>그쪽 파일</b> AL01로 (정답표 14번과 같은 건)</td></tr>
+    <tr><td><b>Allison</b> (2줄)</td><td>DSM2604-AL9TA 56,982,045<br>DSM2605-AL03TA 40,021,800</td><td>DSM2604-AL<b>09</b>TA<br>DSM2605-AL<b>3</b>TA</td><td>0이 붙거나 빠짐 — 같은 번호</td><td>고칠 것 없음 (도구가 0을 무시하고 맞춤)</td></tr>
+    <tr><td><b>EMERSON</b> (1줄)</td><td>DSM2604-EM<b>09</b>T 4,797,325</td><td>DSM2604-EM<b class="ng">01</b>T<br><span class="small">해외영업 4월라인 파일도 EM01T</span></td><td>번호 숫자가 다름 (09 / 01)</td><td class="ng">확인: 회계 파일 번호가 맞는지 (해외영업 자료는 EM01T)</td></tr>
+    <tr><td><b>신코</b> (16줄)</td><td>'DSM ABS 2606-SK01', 'DSM CCS G175K-16' 같은 선급검사비 줄<br>합 57,103,210</td><td>번호 칸은 비우고 내역 칸에 적음 (국내영업 쪽)</td><td>번호 칸이 비어 있음</td><td>고칠 것 없음 (합계 같음)</td></tr>
+    <tr><td><b>Mercury China</b> (2줄)</td><td>2월 DSM2602-PPAP2 188,393 · PPAP3 854,330 (회색 = 3월로 넘김)</td><td>3월 'DSM2602-MC02' 안에 PPAP 샘플로 넣음</td><td>번호를 따로 쓰지 않음</td><td>고칠 것 없음 (같은 돈)</td></tr>
+    <tr><td><b>아트라스</b> (2줄)</td><td>5월 DSM2605-AT03 · 6월 DSM2606-AT03 (각 21,526,400)</td><td>5월 'DSM2506-AT01'(작년 출고 번호) · 6월은 <b class="ng">AT02를 두 번</b> 적음</td><td>청구서마다 금액이 같아서 번호가 섞임</td><td><b>그쪽 파일</b> 6월 두 번째 AT02 → AT03</td></tr>
+    <tr class="tot"><td colspan="5">정리: <b>내 파일·회계 파일은 고칠 것이 거의 없어요</b> (EMERSON EM09T 번호만 확인). 그쪽 파일 번호 3곳(코마츠 연도, AL1, 아트라스 6월)은 그쪽 담당자에게 알리면 돼요. 도구는 앞으로 <b>번호 + 금액 + 달</b>로 짝을 찾게 고쳐서 28줄이 다 맞게 할게요.</td></tr>
+  </tbody>
+</table></div>
+
+<div class="sec s3">③ 대표님께 올리는 매출 — 세 자료가 같아야 해요 (10월로 확인)</div>
+<div class="card c3">
+<table class="mini">
+  <thead><tr><th>자료</th><th style="width:20%">10월 매출</th><th style="width:30%">같은가</th></tr></thead>
+  <tbody>
+    <tr class="big"><td>(가) <b>회계 파일</b> 10월 (다음 달로 넘긴 회색 줄 빼고)</td><td class="n"><b>5,720,933,181</b></td><td>기준</td></tr>
+    <tr class="big"><td>(나) <b>해외영업 10월라인 파일</b> 11개 시트 합계<br><span class="small">ALLISON 1,760,790,711 · ALLISON 관세 416,225,108 · 툴링비+PPAP 91,564,272 · MERCURY 1,834,518,810 · POLARIS · EMERSON · AMAT · SAM · ATLAS · BERGEN · DOMETIC</span></td><td class="n">5,369,979,527</td><td rowspan="2"><span class="ok">(나)+(다) = 5,720,933,181<br>→ 회계와 1원까지 같아요 ✔</span></td></tr>
+    <tr class="big"><td>(다) <b>신코 · 코마츠</b> (매출내역서 — 라인 파일엔 없음)</td><td class="n">350,953,654</td></tr>
+    <tr class="big"><td>(라) <b>내 월마감 결과 — 지금</b><br><span class="small">해외매출 5,196,175,109 + 국내매출 아트라스 64,579,200</span></td><td class="n">5,260,754,309</td><td><span class="ng">460,178,872 적어요</span><br><span class="small">= 관세 416,225,108 + 면장 없는 툴링비 43,953,764</span></td></tr>
+    <tr class="big"><td>(마) <b>내 월마감 결과 — 고친 뒤</b> (제품매출 + 기타매출)</td><td class="n"><b>5,720,933,181</b></td><td class="ok">회계·해외 자료와 같아져요 ✔</td></tr>
+  </tbody>
+</table>
+<div class="easy"><b>쉽게 말하면</b> 회계 파일과 해외영업 자료는 <b>이미 똑같아요</b> (맞춰서 주시니까요). "관세 빠짐"은 <b>제가 만든 월마감 결과</b>에서 빠져 있다는 뜻이었어요. 제 도구가 면장 번호가 없는 줄(관세 · 툴링비)을 버려서 그래요. 기타매출 칸을 만들면 제 결과도 똑같아져서, <b>대표님 보고 숫자 = 회계 = 해외 자료</b>가 돼요.</div></div>
+
+<div class="sec s4">④ 앞으로 제가 구분하는 방법 — 회계 파일을 주시면 이렇게 나눠요</div>
+<div class="card c4">
+<div class="flow">
+  <b class="no">1</b><div>해외영업 라인 파일의 <b>'ALLISON 관세' 시트</b>에 있는 청구서, 또는 회계에 '관세' 글자 → <b>관세</b></div>
+  <b class="no">2</b><div>라인 파일의 <b>'툴링비+PPAP' 시트</b>에 있는 청구서 → 글자에 PPAP · 샘플 · 개발이 있으면 <b>PPAP·샘플·개발품</b>, 아니면 <b>금형·목형·툴링·패턴</b></div>
+  <b class="no">3</b><div>회계 글자: 툴링비 · TOOLING · 중자비 → 툴링 / 선급비 · ABS · CCS → <b>선급검사비</b> / PPAP · SAMPLE · 개발 → PPAP·샘플·개발품</div>
+  <b class="no">4</b><div>번호 끝이 <b>T · TA</b>이고 MES 출고와 짝이 없음 → <b>툴링</b> (예: 폴라리스 2504T01 · 2608T01, Bergen R03T)</div>
+  <b class="no">5</b><div>면장 번호가 있고 MES 출고와 짝이 있음 → <b>제품매출</b> / 짝이 없으면 <b>'종류 확인'</b>으로 보여 드림</div>
+</div>
+<div class="easy"><b>쉽게 말하면</b> 회계 파일의 글자 · 색깔에 <b>해외영업 라인 파일의 시트 이름</b>까지 같이 봐서 나눠요. 앞으로 툴링 · PPAP · 개발품을 확실히 적어 주시면 더 정확해져요. 모르는 건 혼자 정하지 않고 '종류 확인'으로 보여 드릴게요.</div></div>
+
+<div class="card c5"><h3>라인 파일을 보다가 찾은 것 (확인해 주세요)</h3>
+<ul style="margin:0;padding-left:18px">
+  <li><b>1월라인</b> 파일의 '툴링비+PPAP' 시트에 <b>4월 청구서</b>(EM01T · AL09TA)가 들어 있어요. 회계 1월의 툴링 청구서 8줄(Allison DSM2512-AL02TA ~ AL06TA, Mercury DSM2510-16TA, Bergen R03T · R04T)은 없어요. → 예전 내용이 남은 것 같아요.</li>
+  <li><b>9월라인</b> 파일의 '툴링비+PPAP' 시트가 <b>8월 것과 똑같아요</b> (2608T01 · DSM2608-AL01TA ~ AL05TA). 9월 회계에는 툴링 줄이 없어요. → 예전 내용이 남은 것 같아요.</li>
+  <li><b>3월라인</b> 툴링 시트의 Mercury China <b>DSM2603-MCT01 1,509,314원</b>이 회계 3월 파일에 안 보여요. 그쪽 파일에도 없어요. → 회계에 빠졌는지 확인해 주세요.</li>
+</ul>
+<p class="small" style="margin:3px 0 0">그래서 라인 파일 시트는 <b>같은 달 · 같은 금액</b>이 회계에 있을 때만 근거로 쓸게요. (회계 파일이 기준이에요)</p></div>
+
+<div class="box">
+  <h2>정할 것 · 확인할 것 (체크)</h2>
+  <div class="check">
+    <div>EMERSON 4월 청구서 번호: 회계 'DSM2604-EM09T' / 해외영업 'EM01T' — 어느 쪽이 맞는지</div>
+    <div>3월 Mercury China DSM2603-MCT01 1,509,314원이 회계에 빠졌는지</div>
+    <div>그쪽 파일 담당자에게 번호 3곳 알리기 (코마츠 연도 25→26, AL1→AL01, 아트라스 6월 AT02 두 번)</div>
+    <div>이대로 도구를 고치고 새 MES로 1~10월 다시 만들지</div>
+  </div>
+</div>
+</body></html>
