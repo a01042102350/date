@@ -725,9 +725,13 @@ try {
     if (-not $dom.Contains($cu)) { $dom[$cu] = & $newG $cu (& $kNorm $cu) }
     [void]$dom[$cu].Rows.Add($r)
   }
-  foreach ($a in @($acc.Values | ? { $_.Mj -match '전자세금계산서' } | sort Inv)) {   # 국·해외: MES는 해외 출고지만 전자세금계산서 거래 → 세금계산서와 비교, 이번 달 매출 = 회계 원화
-    $gk = "$($a.Cust) (국·해외)"
-    if (-not $dom.Contains($gk)) { $dom[$gk] = & $newG $gk (& $kNorm $a.Cust); $dom[$gk] | Add-Member NoteProperty Acc (New-Object System.Collections.ArrayList) }
+  # 국·해외: MES는 해외 출고지만 전자세금계산서 거래 → 세금계산서와 비교, 이번 달 매출 = 회계 원화
+  # 아트라스(인보이스 DSM○○○○-AT○○)는 회계 면장 칸이 '-'·빈칸이어도 같음 — 회계(마감자료) 금액이 매출 (사용자 2026-11-30: 1~5월은 '전자세금계산서'를 안 적었음)
+  #   거래처 이름은 파일마다 오타가 있어(ATRAS COPCO·ATLASC COPCO·아틀라스 콥코·ATLAS COPCO (한국)) 번호로 알아보고 이름은 'ATLAS KOREA'로 통일
+  foreach ($a in @($acc.Values | ? { $_.Mj -match '전자세금계산서' -or $_.Inv -match '^DSM\s*\d{4}-AT\d' } | sort Inv)) {
+    $cuA = if ($a.Inv -match '^DSM\s*\d{4}-AT\d') { 'ATLAS KOREA' } else { $a.Cust }
+    $gk = "$cuA (국·해외)"
+    if (-not $dom.Contains($gk)) { $dom[$gk] = & $newG $gk (& $kNorm $cuA); $dom[$gk] | Add-Member NoteProperty Acc (New-Object System.Collections.ArrayList) }
     [void]$dom[$gk].Acc.Add($a); for ($r = 2; $r -le $last; $r++) { if ($lots[$r] -eq $a.Inv) { [void]$dom[$gk].Rows.Add($r) } }
   }
   # 일별마감 → 고객사: 이름이 하나와만 맞으면 그곳. 여러 곳과 비슷하면(예: 일별마감 '현대로템(주)' ↔ MES '현대로템㈜철차'·'현대로템㈜방산')

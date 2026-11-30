@@ -46,6 +46,11 @@ h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
 .check { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 9.2pt; }
 .check div::before { content: "□ "; font-size: 11pt; }
 .pb { break-before: page; }
+table.mini { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 8.4pt; }
+table.mini th { background: #e9efee; color: #0f3d3e; border: 1px solid #c3cccb; padding: 2px 4px; font-size: 8pt; }
+table.mini td { border: 1px solid #c3cccb; padding: 2px 4px; text-align: right; white-space: nowrap; }
+table.mini td:first-child { text-align: center; font-weight: 700; }
+table.mini tr.tot td { background: #f3f6f6; font-weight: 700; }
 </style></head><body>
 
 <h1>MES·회계 기준 정답 — 내 파일 vs 그쪽 파일</h1>
@@ -96,9 +101,24 @@ h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
   <div class="th"><span class="lb">그쪽 파일</span>1월 87,806,291 · 2월 21,526,400 · 3월 64,579,200 · 4월 43,052,800 · 5월 64,579,200 <span class="ok">있음</span></div>
 </div>
 <div class="easy"><b>쉽게 말하면</b> 회계 파일 1~5월 아트라스 줄은 면장 칸이 '-'예요. 6월부터는 '전자세금계산서'라고 적혀 있어요. 내 도구는 '전자세금계산서'라고 적힌 줄만 아트라스 매출로 넣어서, 1~5월만 빠졌어요.</div>
-<div class="todo"><b>할 일</b> 도구가 면장 칸이 '-'인 아트라스 줄도 국내매출(국·해외)에 넣게 고치기<br>
-· 1월: 그쪽 87,806,291은 MES 86,105,600 + <b>선급검사비 1,700,691</b>(SN2640, 2번과 같은 '물건 아닌 청구')예요<br>
-· 5월: 회계는 청구서 3장(64,579,200)인데 5월 MES 출고는 2번(43,052,800)이에요. 그쪽은 나머지 1장을 <b>작년 6/11 출고</b>(DSM2506-AT01)와 짝지었어요 → 맞는지 확인하기</div></div>
+<table class="mini">
+<thead><tr><th>달</th><th>세금계산서<br>(공급가액)</th><th>회계<br>(AT 청구서)</th><th>MES 출고</th><th>그쪽 파일</th><th>내 파일<br>지금</th><th>내 파일<br>고친 뒤</th></tr></thead>
+<tbody>
+<tr><td>1월</td><td>86,105,600<br><span class="small">+ 선급검사비 1,700,691</span></td><td>86,105,600</td><td>86,105,600</td><td>87,806,291</td><td class="ng">0</td><td>86,105,600 <span class="small">(+선급검사비는 2번에서)</span></td></tr>
+<tr><td>2월</td><td>21,526,400</td><td>21,526,400</td><td>21,526,400</td><td>21,526,400</td><td class="ng">0</td><td>21,526,400</td></tr>
+<tr><td>3월</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td><td class="ng">0</td><td>64,579,200</td></tr>
+<tr><td>4월</td><td>43,052,800</td><td>43,052,800</td><td>43,052,800</td><td>43,052,800</td><td class="ng">0</td><td>43,052,800</td></tr>
+<tr><td>5월</td><td>64,579,200 <span class="small">(3장)</span></td><td>64,579,200 <span class="small">(3장)</span></td><td class="ng">43,052,800 <span class="small">(2번)</span></td><td>64,579,200</td><td class="ng">0</td><td>64,579,200</td></tr>
+<tr><td>6~8월</td><td>172,211,200</td><td>172,211,200</td><td>172,211,200</td><td>172,211,200</td><td>172,211,200</td><td>172,211,200</td></tr>
+<tr><td>9월</td><td>43,052,800 <span class="small">(2장)</span></td><td>43,052,800</td><td class="ng">21,526,400 <span class="small">(1번)</span></td><td>43,052,800</td><td>43,052,800</td><td>43,052,800</td></tr>
+<tr><td>10월</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td><td>64,579,200</td></tr>
+<tr class="tot"><td>1~10월</td><td>561,387,091</td><td>559,686,400</td><td>516,633,600</td><td>561,387,091</td><td class="ng">279,843,200</td><td>559,686,400 <span class="small">+ 선급 1,700,691</span></td></tr>
+</tbody></table>
+<div class="todo"><b>한 일 (11/30)</b> 도구를 고쳤어요. 아트라스는 청구서 번호(DSM○○○○-AT○○)로 알아보고, 면장 칸이 '-'여도 회계 금액을 국내매출로 넣어요. 이름 오타(ATRAS COPCO 등)와도 상관없어요. 1~10월을 다시 만들 때 1~5월이 들어가요.<br>
+<b>확인할 것</b> 매출(세금계산서·회계·장부)은 매달 맞아요. 다만 MES 출고보다 청구서가 2장 많아요(43,052,800).<br>
+· 5/13 청구서(주문번호 45740754) — 그쪽은 <b>작년 6/11 출고</b>와 짝지음<br>
+· 9/1 청구서(주문번호 45792071-280,290) — 그쪽은 <b>작년 8/29 출고</b>와 짝지음<br>
+→ 작년에 나간 물건을 올해 청구한 것으로 보여요. 작년 매출에 이미 잡히지 않았는지만 확인하면 돼요</div></div>
 
 <div class="card c1"><h3>2. 회계 파일의 '면장 없는 줄' (관세·툴링비·중자비·선급비)</h3>
 <div class="g3">
