@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>기타매출 넣은 결과</title>
+<style>
+@page { size: A4; margin: 10mm 9mm 11mm 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Malgun Gothic"; color: #777; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 9.4pt; color: #1e2a2a; margin: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
+.sub { color: #555; font-size: 8.4pt; margin: 0 0 6px; }
+.box { border: 1.5px solid #0f3d3e; border-radius: 7px; padding: 6px 10px; background: #f6faf9; margin-bottom: 6px; break-inside: avoid; }
+.box h2 { font-size: 10.5pt; margin: 0 0 3px; color: #0f3d3e; }
+.box p { margin: 2px 0; }
+.big { font-size: 12pt; font-weight: 700; color: #1b6e2a; text-align: center; background: #fff; border: 1px dashed #2e8b3e; border-radius: 5px; padding: 4px; margin: 4px 0; }
+.sec { font-weight: 700; font-size: 11pt; padding: 4px 9px; border-radius: 5px; margin: 9px 0 5px; border-left: 7px solid; break-after: avoid; }
+.sec small { font-weight: 400; font-size: 8.6pt; }
+.s1 { background: #e8f5e9; color: #1b6e2a; border-color: #2e8b3e; }
+.s2 { background: #e7f0fb; color: #1d4f91; border-color: #2f6fc0; }
+.s3 { background: #fff3e0; color: #a35200; border-color: #d97b00; }
+.s4 { background: #f0f0f0; color: #333; border-color: #777; }
+.card { border: 1px solid #c9d3d2; border-left: 6px solid #999; border-radius: 6px; padding: 5px 8px 6px; margin-bottom: 6px; break-inside: avoid; }
+.c1 { border-left-color: #2e8b3e; } .c2 { border-left-color: #2f6fc0; } .c3 { border-left-color: #d97b00; } .c4 { border-left-color: #777; }
+.ok { font-weight: 700; color: #1b6e2a; } .ng { font-weight: 700; color: #c0231d; }
+.easy { margin-top: 4px; background: #fffbe6; border-radius: 4px; padding: 3px 7px; font-size: 9pt; }
+.easy b { color: #7a5a00; }
+.small { font-size: 8pt; color: #555; }
+table.mini { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 8.3pt; }
+table.mini th { background: #e9efee; color: #0f3d3e; border: 1px solid #c3cccb; padding: 2px 4px; font-size: 7.9pt; }
+table.mini td { border: 1px solid #c3cccb; padding: 2px 4px; vertical-align: top; }
+table.mini td.n { text-align: right; white-space: nowrap; }
+table.mini tr.tot td { background: #f3f6f6; font-weight: 700; }
+ul.l { margin: 2px 0; padding-left: 18px; } ul.l li { margin: 2px 0; }
+</style></head><body>
+
+<h1>기타매출 넣은 결과 — 1~10월 해외매출 = 회계 당월</h1>
+<p class="sub">11월 30일 · 월마감 도구에 기타매출 칸을 넣고 1~10월 다시 반영 · 결과: 기초자료 각 달 ekfmsrj.html (모아보기 index.html도 새로 만듦)</p>
+
+<div class="box">
+  <div class="big">1~10월 모두 &nbsp; 해외매출(제품 + 기타) + 아트라스(국내매출) = 회계 당월 &nbsp; → &nbsp; 차이 0원</div>
+  <p>면장 번호가 없는 회계 줄(관세 · 툴링비 · 중자비 · 선급비 등)을 해외매출 표에 <b>'기타매출'</b>로 넣었어요. 표 맨 끝 <b>'매출 종류'</b> 칸에 제품매출 / 기타매출 — 관세 · 툴링 · PPAP · 선급검사비 · 기타가 적혀요. 합계 줄에 종류별 금액도 나와요.</p>
+</div>
+
+<div class="sec s1">① 달별 결과</div>
+<div class="card c1">
+<table class="mini">
+  <thead><tr><th>달</th><th>회계 당월<br><span class="small">(회색 뺌)</span></th><th>아트라스<br><span class="small">(국내매출)</span></th><th>해외매출 합계</th><th>제품매출</th><th>관세</th><th>금형·툴링</th><th>PPAP·샘플</th><th>선급검사비</th><th>기타</th><th>차이</th></tr></thead>
+  <tbody>
+    <tr><td>1월</td><td class="n">3,531,064,468</td><td class="n">86,105,600</td><td class="n">3,444,958,868</td><td class="n">2,972,951,876</td><td class="n">138,615,489</td><td class="n">333,391,503</td><td></td><td></td><td></td><td class="n ok">0</td></tr>
+    <tr><td>2월</td><td class="n">4,928,921,158</td><td class="n">21,526,400</td><td class="n">4,907,394,758</td><td class="n">4,451,588,685</td><td class="n">414,499,300</td><td class="n">41,306,773</td><td></td><td></td><td></td><td class="n ok">0</td></tr>
+    <tr><td>3월</td><td class="n">6,649,808,355</td><td class="n">64,579,200</td><td class="n">6,585,229,155</td><td class="n">5,927,609,622</td><td class="n">580,182,246</td><td class="n">76,326,384</td><td></td><td></td><td class="n">1,110,903</td><td class="n ok">0</td></tr>
+    <tr><td>4월</td><td class="n">6,322,357,970</td><td class="n">43,052,800</td><td class="n">6,279,305,170</td><td class="n">5,933,352,920</td><td class="n">273,751,042</td><td class="n">61,779,370</td><td></td><td></td><td class="n">10,421,838</td><td class="n ok">0</td></tr>
+    <tr><td>5월</td><td class="n">7,667,156,853</td><td class="n">64,579,200</td><td class="n">7,602,577,653</td><td class="n">6,899,796,626</td><td class="n">602,557,855</td><td class="n">83,006,760</td><td></td><td class="n">17,216,412</td><td></td><td class="n ok">0</td></tr>
+    <tr><td>6월</td><td class="n">6,242,704,893</td><td class="n">64,579,200</td><td class="n">6,178,125,693</td><td class="n">5,726,631,938</td><td class="n">438,924,523</td><td class="n">5,018,650</td><td></td><td></td><td class="n">7,550,582</td><td class="n ok">0</td></tr>
+    <tr><td>7월</td><td class="n">5,426,223,318</td><td class="n">43,052,800</td><td class="n">5,383,170,518</td><td class="n">5,072,012,215</td><td class="n">305,564,941</td><td class="n">501,060</td><td class="n">5,092,302</td><td></td><td></td><td class="n ok">0</td></tr>
+    <tr><td>8월</td><td class="n">6,052,975,109</td><td class="n">64,579,200</td><td class="n">5,988,395,909</td><td class="n">5,311,262,362</td><td class="n">417,859,102</td><td class="n">219,387,647</td><td></td><td class="n">39,886,798</td><td></td><td class="n ok">0</td></tr>
+    <tr><td>9월</td><td class="n">5,491,986,841</td><td class="n">43,052,800</td><td class="n">5,448,934,041</td><td class="n">5,048,798,249</td><td class="n">400,135,792</td><td></td><td></td><td></td><td></td><td class="n ok">0</td></tr>
+    <tr><td>10월</td><td class="n">5,720,933,181</td><td class="n">64,579,200</td><td class="n">5,656,353,981</td><td class="n">5,148,500,857</td><td class="n">416,225,108</td><td class="n">43,953,764</td><td></td><td></td><td class="n">47,674,252</td><td class="n ok">0</td></tr>
+  </tbody>
+</table>
+<p class="small" style="margin:3px 0 0">기타: 3월 Allison AL1TA · Mercury 상품 판매 / 4월 Allison AL1TA · AL2TA · AL7TA / 6월 AL5TA · T01 / 10월 Mercury 툴링비(면장 있음) 24 · 27 · 상품 판매 09 — 정하신 대로 (C:\ai\매월마감\기타매출_지정.csv) · 2월 제품매출에 SAM SM01 57,200,724 들어감(면장 끝자리 5자리도 읽게 고침)</p></div>
+
+<div class="sec s2">② 두 번 세던 것 — 걸러서 정리했어요</div>
+<div class="card c2">
+<p style="margin:0">회계 4월 · 5월 파일은 다음 달로 넘긴 <b>회색 줄에 '당월' 칸도 채워져</b> 있어요. 도구는 <b>회색이면 다음 달 매출</b>로만 봐서 이번 달에서 빼요 (다음 달 파일에 녹색으로 다시 있음 → 그때 한 번만 셈).</p>
+<table class="mini">
+  <thead><tr><th style="width:8%">달</th><th style="width:22%">회계 파일 총계(당월매출)</th><th style="width:22%">도구가 본 당월 (회색 뺌)</th><th>뺀 것 (다음 달 매출로 넘김)</th></tr></thead>
+  <tbody>
+    <tr><td>4월</td><td class="n">7,266,612,470</td><td class="n"><b>6,322,357,970</b></td><td>944,254,500 — Allison AL03 · AL10TA · AL11TA, AMAT AM02 · AM03, SAM SM04 → 5월 매출</td></tr>
+    <tr><td>5월</td><td class="n">7,819,648,138</td><td class="n"><b>7,667,156,853</b></td><td>152,491,285 — Bergen R08 · R07 → 6월 매출</td></tr>
+  </tbody>
+</table>
+<div class="easy"><b>쉽게 말하면</b> 4월은 회색을 빼면 해외영업 4월라인 + 신코 · 코마츠와 1원까지 같아요. <b>대표님 보고 숫자는 회색을 뺀 금액</b>이 맞아요. 회계 파일 총계는 그대로 두셔도 도구가 알아서 걸러요.</div></div>
+
+<div class="sec s3">③ 에러 — 늘지 않았어요</div>
+<div class="card c3">
+<p style="margin:0">에러 수: 1월 2 · 2월 0 · <b>3월 12 → 9</b> · <b>4월 11 → 8</b> · 5월 10 · 6월 0 · 7월 4 · 8월 1 · 9월 1 · 10월 0 (참고 수는 그대로)</p>
+<p style="margin:3px 0 0">남은 에러는 대부분 <b>예전 MES</b> 때문이에요. 새로 받은 MES로 다시 만들면 풀려요.</p>
+<ul class="l">
+  <li>3월 SAM 3건 · 4월 Allison 4/30 · 5월 Allison 5/30 — 예전 MES에 번호표(Lot)가 비어 있음 → 새 MES엔 있음</li>
+  <li>7월 Allison 7/3 · 7/10 번호표, 금형 PPAP · 8월 Bergen 불량대체 금액 — 새 MES에서 고쳐짐</li>
+  <li>5월 아트라스 — 작년 6/11 출고분이라 정상 (MES 짝 쪽 표시만 남음)</li>
+  <li>그 밖: 1월 Bergen R02 · R03 환율 행별 차이, 9월 알멕 MES 출고 빠짐 (예전부터 있던 것)</li>
+</ul></div>
+
+<div class="sec s4">④ 아직 안 한 것 (다음 순서)</div>
+<div class="card c4">
+<ul class="l">
+  <li><b>새 MES로 1~10월 다시 만들기 + ② 접어 두기</b> (위 에러 대부분이 풀림)</li>
+  <li><b>국내 기타매출</b>: 신우텍 스크랩 · 알멕 외주가공비 · 아트라스 1월 선급검사비 1,700,691 / <b>STX 25년 수정 420,000,000 = 장부 맞추기용</b> / 단가소급 잘 보이게</li>
+  <li>확인 중인 것: EMERSON 번호 · MCT01 · 영업팀 4/30 답 · 1월 · 9월 라인 툴링 시트</li>
+</ul>
+<p class="small" style="margin:3px 0 0">백업: 각 달 백업\mes○월_백업_…_기타매출전.xls · ekfmsrj_…_기타매출전.html · 제출본_…_기타매출전 / 도구 백업: C:\ai\도구\백업\월마감_반영_기타매출전_20261130_1424.ps1</p></div>
+</body></html>
