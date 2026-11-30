@@ -782,7 +782,7 @@ try {
       $retroNo = $false
       if (-not ($d0 -is [double]) -and "$($dv[$i,2])|$($dv[$i,3])|$($dv[$i,4])|$($dv[$i,9])" -match '소급' -and [double](Num $dv[$i,8]) -ne 0 -and "$($dfm[$i,1])" -notmatch '^=\+?(SUM|SUBTOTAL)\(|^=\+?H\d+\s*[\+\-]') {
         $cU = if ($c0 -and $c0 -notmatch '소급') { $c0 } else { $u0 = ''; for ($j = $i - 1; $j -ge 2 -and -not $u0; $j--) { $t0 = "$($dv[$j,2])".Trim(); if ($t0 -and $t0 -notmatch '소급') { $u0 = $t0 } }; $u0 }
-        if ($cU) { $c0 = $cU; $retroNo = $true; if (-not $pn) { $pn = (@("$($dv[$i,3])".Trim(), "$($dv[$i,2])".Trim()) | ? { $_ })[0] } }
+        if ($cU) { $c0 = $cU; $retroNo = $true; if (-not $pn) { $pn = @(@("$($dv[$i,3])".Trim(), "$($dv[$i,2])".Trim()) | ? { $_ })[0] } }
       }
       if (-not $c0) { continue }
       if (-not $retroNo -and -not ($d0 -is [double]) -and -not $pn) { continue }   # 소계 줄
@@ -800,7 +800,7 @@ try {
              elseif ($subK[$k0] -and -not $covD[$i]) { if (-not $b0) { $b0 = '(비고 없음 · 일별마감 소계 범위 밖)' }; 'carry' } elseif ($b0 -match '소급') { 'retro' } elseif ($a0 -lt 0 -or $q0 -lt 0) { 'ret' } elseif ($ymD -eq $closeYM) { 'cur' } elseif ($ymD) { 'prev' } else { 'nodate' }
       # 불량대체: 일별마감 금액 칸(또는 비고)에 '불량대체', 원래 금액은 비고에 적힘 (예: 맥시스 금액 '불량대체' / 비고 9219000) → 매출 아님, MES와 차이 설명용
       $bd0 = if ("$($dv[$i,8])$b0" -match '불량\s*대체') { $n0 = Num ($b0 -replace '[^\d\.]', ''); if ($n0) { [double]$n0 } else { 0.0 } } else { $null }
-      $daily += [pscustomobject]@{ R = $i; Cust = $c0; Key = $k0; YM = $ymD; Cat = $cat; Q = $q0; A = $a0; B = $b0; BD = $bd0; Pn = $pn.ToUpper(); D0 = $(if ($d0 -is [double]) { [math]::Floor($d0) } else { $null }) }
+      $daily += [pscustomobject]@{ R = $i; Cust = $c0; Key = $k0; YM = $ymD; Cat = $cat; Q = $q0; A = $a0; B = $b0; BD = $bd0; Pn = "$pn".ToUpper(); D0 = $(if ($d0 -is [double]) { [math]::Floor($d0) } else { $null }) }
     }
   }
   # 고객사 묶기: MES · 일별마감 · 세금계산서를 거래처명으로 맞춤(㈜·(주)·주식회사·띄어쓰기 빼고 같으면 → 아니면 앞부분이 같은 곳이 하나뿐일 때)
@@ -1122,7 +1122,8 @@ try {
     # Replacement 행(메모)만 가리키는 달러·라인구분 항목은 0이 정상 → 목록에서 제외
     $rn0 = @([regex]::Matches("$($e[1])", '\d+') | % { [int]$_.Value })
     if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $repl[$_] }).Count -eq 0 -and $e[0] -in '달러', '라인구분') { $nRepl++; continue }
-    if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $noSale[$_] }).Count -eq 0) { $why = "$why / MES에서 '매출 제외'로 고친 줄(금액 없음)이라 회계에 없어도 정상 (참고)" }
+    $allNoSale = ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $noSale[$_] }).Count -eq 0)
+    if ($allNoSale) { $why = "$why / MES에서 '매출 제외'로 고친 줄(금액 없음)이라 회계에 없어도 정상 (참고)" }
     # 확인완료.csv 항목 '해외 다음 달 매출' / '해외 지난달 매출' (거래처 칸 = MES 출고Lot 번호): 이번 달 회계에 없는 MES 출고의 매출 달을 사용자가 정함 (2026-11-30, 1월 Bergen R02·R03 = 2월 매출, 7월 DSM2606-AL03 48개 = 6월 매출)
     $lotK = ("$($e[3])" -split ',')[0].Trim(); $okM = if ($lotK) { $okInv[$lotK] }
     if ($okM -and $okM.It -match '다음\s*달') { $why = "$why / $($okM.Why) (사용자 확인 $($okM.D)) → 다음 달 이월" }
@@ -1132,6 +1133,7 @@ try {
     $cls = if ($why -match '\(알림\)') { '알림' } elseif ($why -match '이월') { '이월' }
            elseif ($e[0] -eq '달러' -or $e[0] -eq '환율' -or $why -match '참고|차액 .*가공에 반영|전자세금계산서') { '참고' }
            else { '에러' }
+    if ($cls -eq '이월' -and ($allNoSale -or ($okM -and $okM.It -match '지난\s*달|전월'))) { $cls = '참고' }   # 매출 제외 · 지난달 매출로 정한 출고는 이월이 아님 (2026-11-30, 7월 PPAP · DSM2606-AL03 48개)
     # 라인 코드 줄임말(사/자/금) → 전체 이름으로 (사용자 요청)
     # 다른 사람이 봐도 바로 알 수 있게: 줄임말·셀 주소·축약 문구를 쉬운 말로 (사용자 요청)
     $baseT = "$($e[4])"; $cmpT = "$($e[5])"
