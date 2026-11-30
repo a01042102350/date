@@ -407,8 +407,12 @@ try {
   $atMes = [double](($atRows | % { [double](Num $v[$_,$C['금액']]) } | measure -Sum).Sum)
   $usedAt = @{}; foreach ($r in 2..$last) { if ($lots[$r] -match '-AT\d') { $usedAt[$lots[$r]] = $true } }
   $atAcc = [double](($accAtlas | ? { -not $usedAt[$_.Inv] } | % { [double]$_.Krw } | measure -Sum).Sum)
-  $atOk = $atRows.Count -and [math]::Abs($atMes - $atAcc) -lt 1
-  if ($atRows.Count) { "Atlas 출고Lot 빈칸 $($atRows.Count)줄: MES {0:N0}원 / 회계 Atlas {1:N0}원 → $(if ($atOk) { '같음(정상, 참고)' } else { '다름(에러)' })" -f $atMes, $atAcc }
+  # 회계 Atlas 청구서 중 작년 출고분(작년출고_올해매출.csv, 예: 5월 = 2025-06-11 출고 21,526,400원)은 이번 달 MES에 없음 → 빼고 비교 (2026-11-30)
+  $atPrev = 0.0; $atPrevT = ''; $pyF0 = 'C:\ai\매월마감\작년출고_올해매출.csv'
+  if (Test-Path $pyF0) { $atPy = @(Import-Csv $pyF0 -Encoding UTF8 | ? { [int]$_.매출월 -eq $closeYM -and $_.거래처 -match 'Atlas|ATLAS|아트라스' }); $atPrev = [double](($atPy | % { [double]$_.매출원화 } | measure -Sum).Sum); $atPrevT = (@($atPy | % { "$($_.출고일) 출고 {0:N0}원" -f [double]$_.매출원화 })) -join ', ' }
+  $atOk = $atRows.Count -and ([math]::Abs($atMes - $atAcc) -lt 1 -or ($atPrev -and [math]::Abs($atMes + $atPrev - $atAcc) -lt 1))
+  $atNote = if ($atOk -and [math]::Abs($atMes - $atAcc) -ge 1) { " (회계 중 작년 출고분 $atPrevT 포함 → 그만큼 빼면 같음)" } else { '' }
+  if ($atRows.Count) { "Atlas 출고Lot 빈칸 $($atRows.Count)줄: MES {0:N0}원 / 회계 Atlas {1:N0}원 → $(if ($atOk) { '같음(정상, 참고)' } else { '다름(에러)' })$atNote" -f $atMes, $atAcc }
   for ($r = 2; $r -le $last; $r++) {
     $lot = $lots[$r]; $kind = "$($v[$r,$C['구분']])".Trim(); $cust = "$($v[$r,$C['고객사']])".Trim()
     $bgI = $ws.Cells($r, $C['출고일']).Interior   # 원래 행 배경(SK05 추가행 주황 등) 유지
@@ -424,7 +428,7 @@ try {
     if ($pdf[$lot]) { $p = $pdf[$lot]; $src = [pscustomobject]@{ Name = $(if ($p.FromAcc) { '회계 파일(신코·코마츠)' } else { "$($p.File) 매출내역서" }); Bl = $p.BlN; Inv = $lot; Rate = $p.Rate; Fc = $p.Fc } ; $cnt.PDF++ }
     elseif ($kind -eq '해외' -and $atOk -and -not $lot -and $cust -match 'atlas') {
       $ws.Cells($r,$cBl).NumberFormat = "@"; $ws.Cells($r,$cBl).Value2 = '원화(Atlas)'
-      if ($r -eq $atRows[0]) { $blRows += ,@($r, $cust, '', $null, '회계 Atlas(전자세금계산서)', $null, ("MES 출고Lot 빈칸 $($atRows.Count)줄이지만 이번 달 Atlas MES 합계 {0:N0}원 = 회계 Atlas 합계 {1:N0}원이라 정상 (참고)" -f $atMes, $atAcc)) }
+      if ($r -eq $atRows[0]) { $blRows += ,@($r, $cust, '', $null, '회계 Atlas(전자세금계산서)', $null, $(if ($atNote) { "MES 출고Lot 빈칸 $($atRows.Count)줄이지만 이번 달 Atlas MES 합계 {0:N0}원 + 작년 출고분({2}) = 회계 Atlas 합계 {1:N0}원이라 정상 (참고)" -f $atMes, $atAcc, $atPrevT } else { "MES 출고Lot 빈칸 $($atRows.Count)줄이지만 이번 달 Atlas MES 합계 {0:N0}원 = 회계 Atlas 합계 {1:N0}원이라 정상 (참고)" -f $atMes, $atAcc })) }
       continue
     }
     elseif ($kind -eq '해외') {
@@ -597,6 +601,9 @@ try {
     # 면장은 있는데 라인 파일 '툴링비+PPAP' 건이고 MES 출고와 짝이 없음 → 기타매출 '기타' (사용자 2026-11-30: 3월 AL1TA·6월 AL5TA·T01 같은 샘플)
     if (-not $ek -and $isTool -and -not $mesMj[$t.Mj]) { $ek = '기타' }
     if ($ek) { $noMes = "기타매출($ek)이라 MES 출고와 짝짓지 않음(정상)" }
+    # 회계 원화 0원(무상 견품 등, 4월 DSM2604-AL3TA '무상견품') → 매출이 없으니 MES 짝이 없어도 정상 (2026-11-30)
+    $free0 = (-not $ek) -and (-not $mesMj[$t.Mj]) -and ($t.Krw -eq $null -or [double]$t.Krw -eq 0)
+    if ($free0) { $noMes = "회계 원화 0원(무상 견품 등, 매출 없음)이라 MES 출고와 짝이 없어도 정상(참고)" }
     if ($p -and -not $p.FromAcc) {
       $cmp = [pscustomobject]@{ N = $p.File; Bl = $p.BlN; Rate = $p.Rate; Fc = $p.Fc; Krw = $p.Krw; Mj = $p.Mj }
       $k0 = 13; foreach ($k in $cats) { $vv = [double]$p.Split[$k]; if ($vv) { $gs.Cells($row, $k0).Value2 = $vv }; $k0++ }
@@ -613,7 +620,8 @@ try {
         $k0 = 13; foreach ($k in $cats) { if ($l.Split[$k]) { $gs.Cells($row, $k0).Value2 = [double]$l.Split[$k] }; $k0++ }
         $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = 10092543; $gs.Cells($row, 21).Value2 = "$($lineName)(참고)"; $nRef++
         $note += $noMes
-      } else { $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = $RED; $note += "6칸 분해 자료 없음"; $note += $noMes }
+      } elseif ($free0) { $note += $noMes }
+      else { $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = $RED; $note += "6칸 분해 자료 없음"; $note += $noMes }
     }
     # 회계와 비교 → 다르면 해당 칸 빨간색
     if (-not $cmp -and $isTA) { $note += "$($lineName)는 관세를 합계로만 적어 인보이스별 비교 안 함(참고)" }
