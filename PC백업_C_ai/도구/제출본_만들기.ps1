@@ -23,7 +23,7 @@ function Close-MyExcel($app) {
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
 }
-$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
+$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false; . "$PSScriptRoot\엑셀_준비대기.ps1"; Wait-ExcelReady $xl   # 엑셀이 준비될 때까지 기다림·거부된 호출 다시 시도 (2026-11-30)
 try {
   $wb = $xl.Workbooks.Open($xlsOut); if ($wb.ReadOnly) { throw "제출본이 읽기 전용으로 열림" }
   $xl.ScreenUpdating = $false; $xl.Calculation = -4135

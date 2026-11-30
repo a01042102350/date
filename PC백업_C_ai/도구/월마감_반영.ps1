@@ -115,7 +115,7 @@ function Close-MyExcel($app) {
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
 }
-$xl = New-Object -ComObject Excel.Application
+$xl = New-Object -ComObject Excel.Application; . "$PSScriptRoot\엑셀_준비대기.ps1"; Wait-ExcelReady $xl   # 엑셀이 준비될 때까지 기다림·거부된 호출 다시 시도 (2026-11-30)
 $xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
   $skOut = @{}; $skAlert = @(); $skSrc = if ($pdf.Count) { 'PDF(눈으로 읽은 값)' } else { '없음' }

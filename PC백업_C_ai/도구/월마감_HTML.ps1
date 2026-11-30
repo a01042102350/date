@@ -84,7 +84,7 @@ function Close-MyExcel($app) {
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
 }
-$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
+$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false; . "$PSScriptRoot\엑셀_준비대기.ps1"; Wait-ExcelReady $xl   # 엑셀이 준비될 때까지 기다림·거부된 호출 다시 시도 (2026-11-30)
 # 종류별 보기 체크박스: 줄 내용으로 종류를 붙임 (불량대체·이월 등)
 $tagDefs = @(@('이월', '이월'), @('불량대체', '불량대체'), @('반품·불량', '반품·불량|반품'), @('단가 소급', '소급'), @('전월 출하', '전월 출하'), @('수정세금계산서', '수정세금계산서'), @('출하기준 금액변동', '출하기준 금액변동'))
 $tagOrder = @('에러', '빨간 칸', '알림', '참고') + @($tagDefs | % { $_[0] }); $tagCnt = @{}
