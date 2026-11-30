@@ -786,6 +786,10 @@ try {
   if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match 'MES 출고 없음' -and "$($o0.거래처)".Trim()) { $okList[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim() } } }; "사용자 확인 목록: $($okList.Count)곳 ($okF)" }
   # 사용자가 확인한 세금계산서 차이 (확인완료.csv 항목 '세금계산서 차이 -2,166,183'처럼 금액까지) → 차이가 그 금액 그대로면 빨간색 대신 연한 노랑 '확인함' (2026-11-26, 6월 엘에스엠트론 = 단가 소급, 일별마감이 맞음)
   $okTax = @{}; if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match '세금계산서' -and "$($o0.거래처)".Trim()) { $am0 = $null; if ("$($o0.항목)" -match '(-?[\d,]+)\s*원?\s*$') { $am0 = [double]($matches[1] -replace ',', '') }; $okTax[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim(); Amt = $am0 } } } }
+  # 작년 출고 → 올해 매출 목록 (C:\ai\매월마감\작년출고_올해매출.csv, 그쪽 '국내·해외영업 MES매칭 통합' 파일의 MES 매칭에서 뽑음)
+  #   이번 달 매출에 들어간 작년 출고분을 출고일과 함께 '정상'으로 적음. 원본(일별마감·회계·MES)은 고치지 않음 (사용자 2026-11-30)
+  $pyList = @(); $pyF = 'C:\ai\매월마감\작년출고_올해매출.csv'
+  if (Test-Path $pyF) { $pyList = @(Import-Csv $pyF -Encoding UTF8 | ? { [int]$_.매출월 -eq $closeYM } | % { $_ | Add-Member NoteProperty Key $(if ($_.거래처 -match 'Atlas|ATLAS|아트라스') { & $kNorm 'ATLAS KOREA' } else { & $kNorm $_.거래처 }) -PassThru }); "작년 출고분 목록: 이번 달 $($pyList.Count)줄 ($pyF)" }
   $sumCat = { param($xs, $cats0, $f) [double](($xs | ? { $cats0 -contains $_.Cat } | measure $f -Sum).Sum) }
   foreach ($g in @($dom.Values)) {
     $note = @(); $rowsG = @($g.Rows); $tx = @($g.Tax); $dy = @($g.Day)
@@ -823,6 +827,12 @@ try {
     if ($isKH) { $saleA = [double](($g.Acc | measure Krw -Sum).Sum); $ks.Cells($krow, 12).Value2 = $saleA
       $mesLots = @($rowsG | % { $lots[$_] }); $khMiss = [double](($g.Acc | ? { $mesLots -notcontains $_.Inv } | measure Krw -Sum).Sum)
       $note += "국·해외: MES는 해외 출고지만 전자세금계산서로 거래 → 회계 원화 {0:N0}원({1})을 {2} 매출로 봄" -f $saleA, ((@($g.Acc | % Inv)) -join ', '), $mLab }
+    $py = @($pyList | ? { $_.Key -eq $g.Key -and [double]$_.매출원화 -ne 0 })
+    if ($py.Count) {
+      $pyOld = @($py | ? { [int]$_.지난달수 -ge 2 })
+      $note += "작년 출고분 {0}건 {1:N0}원이 {2} 매출에 들어 있음 → 정상 ({3}){4} (출처: 국내·해외영업 MES매칭 통합)" -f $py.Count, [double](($py | % { [double]$_.매출원화 } | measure -Sum).Sum), $mLab,
+        ((@($py | group 출고일 | sort Name | % { "{0} 출고 {1:N0}원" -f $_.Name, [double](($_.Group | % { [double]$_.매출원화 } | measure -Sum).Sum) })) -join ', '),
+        $(if ($pyOld.Count) { " / 그중 두 달 넘게 지난 출고 {0}건 {1:N0}원" -f $pyOld.Count, [double](($pyOld | % { [double]$_.매출원화 } | measure -Sum).Sum) } else { '' }) }
     # ① MES 출고 vs 일별마감 출하 (반품·재출고로 MES 수량·금액이 바뀌었는지)
     if ($rowsG.Count -and $hasDay) {
       $dq = $shipQ - $qty; $da = $shipA - $amt

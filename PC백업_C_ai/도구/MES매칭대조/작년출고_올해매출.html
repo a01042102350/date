@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>작년 출고분 올해 매출</title>
+<style>
+@page { size: A4; margin: 11mm 10mm 12mm 10mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Malgun Gothic"; color: #777; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 9.5pt; color: #1e2a2a; margin: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 15pt; margin: 0 0 2px; color: #0f3d3e; }
+h2 { font-size: 11pt; margin: 10px 0 5px; padding: 3px 9px; border-left: 6px solid #0f3d3e; background: #eef4f3; }
+.sub { color: #555; font-size: 8.4pt; margin: 0 0 6px; }
+.box { border: 1.5px solid #0f3d3e; border-radius: 7px; padding: 6px 10px; background: #f6faf9; margin-bottom: 6px; }
+.box p { margin: 2px 0; }
+.cnt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 5px 0 2px; }
+.cnt div { border-radius: 5px; padding: 4px 6px; font-size: 8.4pt; text-align: center; line-height: 1.3; }
+.cnt b { display: block; font-size: 13pt; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { border: 1px solid #c3cccb; padding: 3px 5px; vertical-align: top; }
+th { background: #0f3d3e; color: #fff; font-size: 8.6pt; }
+td { font-size: 8.8pt; }
+td.n { text-align: right; white-space: nowrap; }
+tr { break-inside: avoid; }
+.ok { color: #1b6e2a; font-weight: 700; } .ng { color: #c0231d; font-weight: 700; }
+.easy { background: #fffbe6; border-radius: 4px; padding: 4px 8px; margin: 5px 0; }
+.easy b { color: #7a5a00; }
+.note { background: #f3f6f6; border: 1px dashed #9ab; border-radius: 5px; padding: 4px 8px; font-size: 8.8pt; margin: 4px 0; }
+.small { font-size: 8pt; color: #555; }
+</style></head><body>
+
+<h1>작년에 나간 물건이 올해 매출로 잡힌 것 (2026년 1~10월)</h1>
+<p class="sub">기준: 그쪽 파일 '국내·해외영업 MES매칭 통합'의 MES 매칭(출고일이 2025년 이전인 줄) + 내 월마감 결과·세금계산서로 맞춰 봄 · 11월 30일</p>
+
+<div class="box">
+  <p><b>무슨 얘기냐면</b> 물건은 작년에 나갔는데, 세금계산서(청구)는 올해 나간 경우가 있어요. 이럴 때 매출은 <b>올해 그 달</b>로 잡혀요(세금계산서·장부가 올해라서). 이건 틀린 게 아니에요. 다만 MES로 보면 "올해 이 달엔 출고가 없는데 매출이 있네?"처럼 보여서 헷갈려요.</p>
+  <div class="cnt">
+    <div style="background:#eef4f3"><b>133줄 · 1,233,503,831원</b>작년 이전 출고 → 올해 매출 (전부)</div>
+    <div style="background:#e8f5e9"><b style="color:#2e8b3e">83줄 · 947,943,735원</b>작년 12월 출고 → 1월 매출<br>(바로 다음 달 = 보통 이월)</div>
+    <div style="background:#fff3e0"><b style="color:#d97b00">50줄 · 285,560,096원</b>두 달 넘게 지나서 매출<br>(아래 표)</div>
+  </div>
+</div>
+
+<h2>두 달 넘게 지나서 매출이 된 것 (50줄)</h2>
+<table>
+<colgroup><col style="width:17%"><col style="width:9%"><col style="width:6%"><col style="width:13%"><col style="width:28%"><col style="width:27%"></colgroup>
+<thead><tr><th>거래처</th><th>매출 달</th><th>줄</th><th>매출 금액</th><th>실제 출고일 (MES)</th><th>내 파일에서는</th></tr></thead>
+<tbody>
+<tr><td><b>현대로템 철차</b></td><td>2026년 1월</td><td class="n">5</td><td class="n">60,636,400</td><td>2025-09-22 · 09-24 · 10-31</td><td><span class="ok">들어 있음</span> — '전월 출하분' 60,636,400과 같음</td></tr>
+<tr><td>현대로템 철차</td><td>2월</td><td class="n">1</td><td class="n">41,787,500</td><td>2025-09-29</td><td><span class="ok">들어 있음</span> — '전월 출하분' 안에</td></tr>
+<tr><td>현대로템 철차</td><td>4월</td><td class="n">5</td><td class="n">46,972,000</td><td>2025-10-02 · 11-04 · 11-28</td><td><span class="ok">들어 있음</span> — '전월 출하분' 안에</td></tr>
+<tr><td><b>브이텍스코리아</b></td><td>1월</td><td class="n">5</td><td class="n">38,129,900</td><td>2025-09-25 · 11-06 · 11-28</td><td><span class="ok">들어 있음</span> — '출하일 빈 줄(1월이월-마감)' 38,129,900과 같음</td></tr>
+<tr><td>브이텍스코리아</td><td>2월</td><td class="n">7</td><td class="n">16,351,100</td><td>2025-09-05 · 11-19 · 12-02 · 12-08 · 12-10 · 12-31</td><td><span class="ok">들어 있음</span> (매출 = 세금계산서)</td></tr>
+<tr><td>브이텍스코리아</td><td>3월</td><td class="n">8</td><td class="n">13,885,340</td><td><b>2023-11-27</b>(847,240) · 2025-12-02 · 12-10 · 12-12 · 12-26</td><td><span class="ok">들어 있음</span> (매출 = 세금계산서)</td></tr>
+<tr><td>브이텍스코리아</td><td>4월</td><td class="n">5</td><td class="n">9,571,400</td><td>2025-11-24 · 12-02 · 12-18</td><td><span class="ok">들어 있음</span> (매출 = 세금계산서)</td></tr>
+<tr><td>브이텍스코리아</td><td>5월</td><td class="n">4</td><td class="n">3,770,400</td><td><b>2025-01-17 · 04-23</b> · 12-02</td><td><span class="ok">들어 있음</span> — '출하일 빈 줄' 850,800 = 1/17 + 4/23 출고분</td></tr>
+<tr><td>브이텍스코리아</td><td>6월</td><td class="n">1</td><td class="n">6,571,440</td><td>2025-12-18</td><td><span class="ok">들어 있음</span> (매출 = 세금계산서)</td></tr>
+<tr><td>브이텍스코리아</td><td>9월</td><td class="n">5</td><td class="n">447,816</td><td>2025-10-29 · 11-24 · 12-02 (4줄은 불량대체, 금액 0)</td><td><span class="ok">들어 있음</span> — '출하일 빈 줄' 447,816과 같음</td></tr>
+<tr><td><b>STX엔진 제1사업장</b></td><td>3월</td><td class="n">2</td><td class="n">4,384,000</td><td>2025-12-30</td><td><span class="ok">들어 있음</span> (매출 = 세금계산서)</td></tr>
+<tr><td><b>아트라스콥코</b></td><td>5월</td><td class="n">1</td><td class="n">21,526,400</td><td>2025-06-11 → 2026-05-13 세금계산서</td><td><span class="ng">지금 없음</span> → 도구 고쳐서 다시 만들면 들어감</td></tr>
+<tr><td>아트라스콥코</td><td>9월</td><td class="n">1</td><td class="n">21,526,400</td><td>2025-08-29 → 2026-09-01 세금계산서</td><td><span class="ok">들어 있음</span> (회계 DSM2609-AT02)</td></tr>
+</tbody></table>
+<div class="easy"><b>쉽게 말하면</b> 이 50줄은 <b>내 파일에도 이미 매출로 들어가 있어요</b>(아트라스 5월만 빼고, 그건 고쳤어요). 다만 내 파일에는 '전월 출하분'이나 '출하일 빈 줄'이라고만 적혀 있어서, <b>작년 몇 월 며칠에 나간 물건인지</b>가 안 보였어요.</div>
+
+<h2>그래서 이렇게 정상화했어요</h2>
+<div class="note">
+  ① 목록 파일을 만들었어요: <b>C:\ai\매월마감\작년출고_올해매출.csv</b> (133줄: 매출 달 · 거래처 · 실제 출고일 · 품번 · 수량 · 금액)<br>
+  ② 월마감 도구가 이 목록을 보고, 국내매출 표 설명 칸에 이렇게 적어요. 일별마감·회계·MES 원본은 <b>건드리지 않아요</b>.<br>
+  <span class="small">예) 5월 아트라스: "작년 출고분 1건 21,526,400원이 5월 매출에 들어 있음 → <b>정상</b> (2025-06-11 출고 21,526,400원)"<br>
+  예) 1월 현대로템 철차: "작년 출고분 5건 60,636,400원이 1월 매출에 들어 있음 → <b>정상</b> (2025-09-22 출고 4,534,400원, 2025-09-24 출고 22,672,000원, 2025-10-31 출고 33,430,000원)"</span><br>
+  ③ 1~10월을 다시 만들 때 모든 달에 적용돼요.
+</div>
+
+<h2>참고로 볼 것</h2>
+<div class="note">
+  · <b>브이텍스 2023-11-27 출고</b> (GPF-00002-2-05, 2개, MES 3,812,580원) → 2026년 3월에 847,240원 매출. 2년 넘게 지난 출고예요. 일부 금액만 청구된 것 같아요.<br>
+  · <b>브이텍스 2025-01-17 · 04-23 출고</b> → 2026년 5월 매출 (168,300 · 682,500원). 1년 넘게 지난 출고예요.<br>
+  · 작년 매출(2025년)에 같은 출고가 이미 잡혔는지는 2025년 자료가 없어서 확인하지 못했어요. 지금은 <b>올해 세금계산서·장부에 있는 대로 올해 매출이 맞다</b>고 봤어요.
+</div>
+<p class="small">해외(MERCURY·POLARIS·SAM·Applied Materials·Bergen)와 국내 나머지 거래처는 모두 "작년 12월 출고 → 1월 매출"(보통 이월)뿐이에요. 내 파일에서는 회계 녹색 줄·일별마감 전월 출하분으로 이미 들어 있어요.</p>
+</body></html>
