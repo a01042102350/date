@@ -1256,6 +1256,25 @@ try {
   "국내매출: 고객사 $($nDom)줄, 세금계산서 " + $(if ($taxF) { "$($taxF.Name) 매출 $($tax.Count)매" } else { "파일 없음(기초자료에 '$($mLab)세금계산서.xlsx' 넣으면 자동 비교)" })
   "Replacement 행 $($repl.Count)개 → 오류에서 제외 $($nRepl)건 / 불량대체 행 $($bulD.Count)개(MES $((@($bulD.Keys | sort)) -join ', ')행) → 참고 / 출하금액변동 $($nShipInv)건(원래 행 $($nShip))"
   "원자료 $(@($recs).Count)행 → 이월매출 $($nCarry)건, 오류목록 $($rowsOut.Count)줄 (에러 $($errCnt.Count) / 참고 $(@($rowsOut | ? { $_[0] -eq '참고' }).Count))"
+  # ② 접어 두기 (사용자 2026-11-30): 출고 1번이 청구서 여러 장으로 나뉜 줄(메모 '[나눔 k/n]', 월마감_준비가 나눔) → 2번째 줄부터 첫 줄 아래로 묶고 접음. 왼쪽 + 누르면 펼침
+  $cMgS = ColOf '메모'; $lastGS = $ws.UsedRange.Row + $ws.UsedRange.Rows.Count - 1; $nGrpS = 0
+  if ($cMgS) {
+    try { $ws.Cells.ClearOutline() | Out-Null } catch {}
+    $ws.Outline.SummaryRow = 0   # 묶음의 대표 줄이 위
+    $gStS = 0; $gKS = 0
+    for ($r0 = 2; $r0 -le $lastGS; $r0++) {
+      $mgS = "$($ws.Cells($r0,$cMgS).Value2)"
+      if ($mgS -match '^\[나눔 (\d+)/(\d+)\]') {
+        $kS = [int]$matches[1]; $nS = [int]$matches[2]
+        if ($kS -eq 1) { $gStS = $r0; $gKS = 1 } elseif ($gStS -and $kS -eq $gKS + 1) { $gKS = $kS } else { $gStS = 0 }
+        if ($gStS -and $kS -eq $nS -and $nS -ge 2) {
+          $ws.Range("A$($gStS + 1):A$($r0)").EntireRow.Group() | Out-Null
+          $ws.Cells($gStS, $cMgS).Font.Bold = $true; $nGrpS++; $gStS = 0   # 바탕색은 그대로(빨강·노랑 표시 지키기)
+        }
+      } else { $gStS = 0 }
+    }
+    if ($nGrpS) { $ws.Outline.ShowLevels(1) | Out-Null; "② 접어 두기: 출고 1번 = 청구서 여러 장 $($nGrpS)건 → 첫 줄 아래로 접음 (왼쪽 + 누르면 펼침)" }
+  }
   $ws.Activate() | Out-Null
   $xl.Calculation = -4105; $xl.ScreenUpdating = $true
   $wb.Save(); $wb.Close($false)

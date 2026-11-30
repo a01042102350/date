@@ -108,6 +108,7 @@ try {
     $skipN = 0; $tagCnt[$s.Key] = @{}
     $guIdx = [array]::IndexOf($hd, '구분') + 1; $prevGu = $null; $guCnt = @{}   # MES 탭: 국내(위)·해외(아래) 제목 줄
     if ($s.Key -eq 'mes' -and $guIdx -gt 0) { for ($q = 2; $q -le $last; $q++) { $guCnt["$($v[$q,$guIdx])".Trim()]++ } }
+    $mIdx = if ($s.Key -eq 'mes') { [array]::IndexOf($hd, '메모') + 1 } else { 0 }; $spG = ''   # ② 접어 두기: 메모 '[나눔 k/n]' 줄 (2026-11-30)
     for ($i = 2; $i -le $last; $i++) {
       if ("$($v[$i,1])" -match '^\[(결과|안내)\]' -or ($s.Key -eq 'taxerr' -and -not ("$(@(1..$nc | % { $v[$i,$_] }) -join '')".Trim()))) { if ("$($v[$i,1])".Trim()) { $notes[$s.Key] += @("$($v[$i,1])".Trim()) }; $skipN++; continue }
       if ($s.Key -eq 'mes' -and $guIdx -gt 0) { $gu0 = "$($v[$i,$guIdx])".Trim(); if ($gu0 -ne $prevGu) { $prevGu = $gu0; [void]$t.Append("<tr class=`"sep`"><td colspan=`"$nc`">▼ $(HE $gu0) ($($guCnt[$gu0])줄 · 품번 → 출고일 순)</td></tr>") } }
@@ -121,6 +122,11 @@ try {
       if ($cls -eq 'need') { $tg += $(if ($s.Key -eq 'err') { '에러' } else { '빨간 칸' }) } elseif ($cls -eq 'warn') { $tg += '알림' }; if ($s.Key -eq 'err' -and "$($v[$i,1])" -eq '참고') { $tg += '참고' }
       foreach ($td0 in $tagDefs) { if ($rt -match $td0[1]) { $tg += $td0[0] } }
       $tg = @($tg | select -Unique); foreach ($x0 in $tg) { $tagCnt[$s.Key][$x0]++ }; $trA += ' data-tags="' + (HE ($tg -join ',')) + '"'
+      $spBtn = ''
+      if ($mIdx -gt 0 -and "$($v[$i,$mIdx])" -match '^\[나눔 (\d+)/(\d+)\]') {
+        if ($matches[1] -eq '1') { $spG = "g$i"; $spBtn = "<button type=`"button`" class=`"fold-btn`" data-g=`"$spG`" aria-expanded=`"false`">▶ 청구서 $($matches[2])장</button>"; $trA += " data-grp=`"$spG`"" }
+        elseif ($spG) { $trA += " data-kid=`"$spG`"" }
+      }
       if ($s.Key -eq 'err') {
         $rid = "$($v[$i,2])|$($v[$i,4])|$($v[$i,5])"   # 인보이스/Lot|항목|MES 행 → 삭제 기억용 키
         $trA += ' data-id="' + (HE $rid) + '"'
@@ -134,6 +140,7 @@ try {
         $ttl = ''   # 직접 수정한 단가·금액(연한 노랑) → 표시 + 원래 금액을 말풍선으로
         if ($s.Key -eq 'mes' -and $hn -in '단가', '금액' -and [int]$ws.Cells($i, $j).Interior.Color -eq 13434879) { $cc += 'edited'; try { $ttl = "$($ws.Cells($i, $j).Comment.Text())".Trim() } catch { $ttl = '수정됨' } }
         $tdA = if ($cc) { ' class="' + ($cc -join ' ') + '"' } else { '' }; if ($ttl) { $tdA += ' title="' + (HE $ttl) + '"' }
+        if ($j -eq 1 -and $spBtn) { [void]$t.Append("<td$tdA>$(HE $c) $spBtn</td>"); continue }
         [void]$t.Append("<td$tdA>$(HE $c)</td>")
       }
       [void]$t.Append("</tr>")
@@ -177,6 +184,7 @@ section[hidden]{display:none}td.ser{white-space:pre-line;font-size:12px;font-var
 .tagbar{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 10px;background:var(--tint);border-radius:8px}.tagbar label{white-space:nowrap;cursor:pointer}.tagn{color:var(--muted);font-size:12px}.taghint{color:var(--muted);font-size:12px}tbody tr.sep td{background:var(--head);color:var(--headfg);font-weight:700;padding:7px 10px;position:sticky;left:0}td.edited{background:#fff8cc;color:#5b4500;font-weight:700;cursor:help}td.edited::after{content:' ✎';font-weight:400}tbody tr.okd td{background:var(--carry);color:var(--muted)}tbody tr.okd td.st-bad{background:var(--carry)}input.ok,input.mk{width:16px;height:16px;cursor:pointer}.okcnt{color:var(--muted);font-size:12px}tbody tr.checked td{text-decoration:line-through;color:var(--muted)}tbody tr.checked td.st-bad{background:transparent}
 input.done{width:16px;height:16px;cursor:pointer}.gonecnt{color:var(--muted);font-size:12px}
 button.del{background:var(--bad);color:#fff;border-color:var(--bad)}button:disabled{opacity:.5;cursor:default}
+tbody tr[data-kid]:not(.open){display:none}tbody tr[data-kid] td:first-child{border-left:4px solid var(--head)}tbody tr[data-grp] td:first-child{border-left:4px solid var(--head);white-space:nowrap}button.fold-btn{font-size:11px;padding:1px 6px;margin-left:4px;border-radius:6px;cursor:pointer}
 @media print{nav.tabs,.tools{display:none}section[hidden]{display:block}.wrap{max-height:none;overflow:visible}}
 '@
 $js = @'
@@ -204,6 +212,8 @@ if(sv){sv.addEventListener('click',async()=>{
   try{if(window.showSaveFilePicker){const fh=await showSaveFilePicker({suggestedName:name,types:[{description:'체크 파일',accept:{'application/json':['.json']}}]});const w=await fh.createWritable();await w.write(txt);await w.close();msg.textContent=n+'칸 저장함. 이 파일이 '+sv.dataset.dir+' 폴더에 있으면 다음 반영 때 엑셀에 들어갑니다.';return}}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;a.click();
   msg.textContent=n+'칸 → 내려받기 폴더에 '+name+' 저장됨. '+sv.dataset.dir+' 폴더로 옮겨 주세요.'})}
+// ② 접어 두기: 출고 1번이 청구서 여러 장으로 나뉜 줄 → '▶ 청구서 N장'을 누르면 나머지 줄이 펼쳐짐
+document.querySelectorAll('button.fold-btn').forEach(b=>b.addEventListener('click',()=>{const op=b.getAttribute('aria-expanded')!=='true';document.querySelectorAll('tr[data-kid="'+b.dataset.g+'"]').forEach(r=>r.classList.toggle('open',op));b.setAttribute('aria-expanded',op?'true':'false');b.textContent=(op?'▼':'▶')+b.textContent.slice(1)}));
 const applies=[];
 document.querySelectorAll('.tools').forEach(tool=>{
   const tb=document.getElementById(tool.dataset.table),q=tool.querySelector('input[type=search]'),only=tool.querySelector('input.only'),out=tool.querySelector('.count'),hideok=tool.querySelector('input.hideok'),okc=tool.querySelector('.okcnt'),tagfs=[...tool.querySelectorAll('input.tagf')];

@@ -241,6 +241,38 @@ try {
   # MES 출고Lot에 숫자가 AL 앞에 온 번호('DSM2608-1AL') → MES 칸을 'DSM2608-AL01'로 고침 (사용자 지시 2026-11-25: 매번 AL01로)
   if ($HM['출고Lot']) { $cL0 = $HM['출고Lot']; $lv0 = $ws.Range($ws.Cells(1,$cL0), $ws.Cells($lastD,$cL0)).Value2
     for ($r = 2; $r -le $lastD; $r++) { $o0 = "$($lv0[$r,1])".Trim(); if ($o0 -match '^DSM(\d{4})-(\d{1,2})AL$') { $nw0 = 'DSM{0}-AL{1:00}' -f $matches[1], [int]$matches[2]; $ws.Cells($r,$cL0).NumberFormat = '@'; $ws.Cells($r,$cL0).Value2 = $nw0; "MES 출고Lot 고침: '$o0' → '$nw0' ($r행)" } } }
+  # ── 출고 1번 = 청구서 여러 장 (출고Lot 'DSM2605-AL1TA 4개, DSM2605-AL2TA 6개, …') → 청구서마다 줄을 나눔 (② 접어 두기, 사용자 2026-11-30)
+  #    수량·금액만 나누고 단가·주조비·가공비는 그대로. NO는 28-1, 28-2 …, 메모 앞에 [나눔 k/n]. 반영 때 첫 줄 아래로 접어 둠(+ 누르면 펼침)
+  #    MES 번호표 수량 합이 출고수량과 안 맞으면 C:\ai\매월마감\출고나눔_지정.csv(출고일,품번,나눔,사유)에 정한 나눔을 씀. 그것도 없으면 나누지 않고 알림
+  $spF = 'C:\ai\매월마감\출고나눔_지정.csv'; $spFix = @{}
+  if (Test-Path $spF) { foreach ($x0 in @(Import-Csv $spF -Encoding UTF8)) { $spFix["$(K $x0.출고일)|$((K $x0.품번).ToUpper())"] = $x0 } }
+  $spPat = '((?:DSM|\d{4}P)[\w-]+)\s*(\d+)\s*개'; $nSplit = 0
+  $cNoP = $HM['NO']; $cDtP = $HM['출고일']; $cPnP = $HM['품번']; $cQP = $HM['출고수량']; $cAP = $HM['금액']; $cLP = $HM['출고Lot']; $cMP = $HM['메모']; $cUP = $HM['단가']
+  for ($r = $lastD; $r -ge 2; $r--) {
+    $lotT = K $ws.Cells($r,$cLP).Value2; $dS = DS (ToOA $ws.Cells($r,$cDtP).Value2); $pnS = (K $ws.Cells($r,$cPnP).Value2).ToUpper()
+    $ms0 = @([regex]::Matches($lotT, $spPat)); $fx0 = $spFix["$dS|$pnS"]; $why = 'MES 출고Lot에 적힌 대로'
+    if ($fx0) { $ms0 = @([regex]::Matches(("$($fx0.나눔)" -replace '(\d+)\s*(?=,|$)', '$1개'), $spPat)); $why = "출고나눔_지정.csv: $($fx0.사유)" }
+    if ($ms0.Count -lt 2) { continue }
+    $q0 = [double](Num $ws.Cells($r,$cQP).Value2); $a0 = [double](Num $ws.Cells($r,$cAP).Value2); $u0 = if ($cUP) { Num $ws.Cells($r,$cUP).Value2 } else { $null }
+    $parts = @($ms0 | % { ,@($_.Groups[1].Value.ToUpper(), [double]$_.Groups[2].Value) }); $qs = 0.0; foreach ($p0 in $parts) { $qs += $p0[1] }
+    if ($qs -ne $q0) { "  (알림) $dS $pnS 출고 $($q0)개인데 출고Lot 번호표 수량 합이 $($qs)개 → 나누지 않음 ($r행). 맞는 나눔을 C:\ai\매월마감\출고나눔_지정.csv에 적으면 나눔"; continue }
+    $n0 = $parts.Count; $no0 = K $ws.Cells($r,$cNoP).Value2; $memo0 = K $ws.Cells($r,$cMP).Value2
+    $ws.Range($ws.Cells($r + 1, 1), $ws.Cells($r + $n0 - 1, 1)).EntireRow.Insert() | Out-Null
+    $ws.Rows($r).Copy($ws.Range($ws.Cells($r + 1, 1), $ws.Cells($r + $n0 - 1, 1)).EntireRow) | Out-Null
+    $byUnit = $u0 -and [math]::Abs([double]$u0 * $q0 - $a0) -lt 0.5; $accA = 0.0
+    for ($k = 0; $k -lt $n0; $k++) {
+      $rr = $r + $k; $qk = $parts[$k][1]
+      $ak = if ($k -eq $n0 - 1) { $a0 - $accA } elseif ($byUnit) { [math]::Round([double]$u0 * $qk) } else { [math]::Round($a0 * $qk / $q0) }; $accA += $ak
+      $ws.Cells($rr,$cNoP).NumberFormat = '@'; $ws.Cells($rr,$cNoP).Value2 = "$no0-$($k + 1)"
+      $ws.Cells($rr,$cQP).Value2 = [double]$qk; $ws.Cells($rr,$cAP).Value2 = [double]$ak
+      $ws.Cells($rr,$cLP).NumberFormat = '@'; $ws.Cells($rr,$cLP).Value2 = [string]$parts[$k][0]
+      $mk = "[나눔 $($k + 1)/$n0] $dS $pnS 출고 {0:N0}개 {1:N0}원 → 청구서 $($n0)장 ($why) / 원래 출고Lot: $lotT" -f $q0, $a0; if ($memo0) { $mk += " / $memo0" }
+      $ws.Cells($rr,$cMP).NumberFormat = '@'; $ws.Cells($rr,$cMP).Value2 = [string]$mk
+    }
+    $lastD += $n0 - 1; if ($tot) { $tot += $n0 - 1 }; $nSplit++
+    "출고 나눔: $dS $pnS $($q0)개 → " + ((@($parts | % { "$($_[0]) $($_[1])개" })) -join ', ') + " ($why)"
+  }
+  if ($nSplit) { "출고 1번 = 청구서 여러 장: $($nSplit)건 나눔 (반영 때 접어 둠)" }
   $v = $ws.Range($ws.Cells(1,1), $ws.Cells($lastD, $ncA)).Value2
 
   # ── 행 나누기·6칸 (MES 기준)
