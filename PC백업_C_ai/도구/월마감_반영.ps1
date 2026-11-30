@@ -161,7 +161,11 @@ try {
   $wb.Close($false)
 
   # 회계 YY.MM(NEW): A 거래처, C 인보이스, D 면장번호, F BL일자, G 환율, H 외화, I 원화 ('Invoice' 머리글 다음 줄부터 '총계' 줄 전까지)
-  $acc = @{}; $accList = @(); $accAtlas = @()
+  $acc = @{}; $accList = @(); $accAtlas = @(); $accEtc = @()
+  # 기타매출 후보 (사용자 2026-11-30): 면장 번호가 없는 회계 줄(관세·툴링비·중자비·선급비 등)도 매출 → 해외매출 표에 '기타매출'로 넣어 회계 당월과 같게 함
+  #   인보이스처럼 생긴 번호만(DSM…, 2504T01·2605P05 같은 숫자 4자리+영문), 아트라스(DSM…-AT…)는 국내매출(국·해외)로 가므로 뺌, 원화 0원 줄 뺌
+  $isEtcInv = { param($a0) "$($a0.Inv)" -match '^(DSM|\d{4}[A-Z])' -and "$($a0.Inv)" -notmatch '^DSM\s*\d{4}-AT\d' -and [double]$a0.Krw -ne 0 }
+  $mjPat = '^\d{5}-\d{2}-\d{5,6}X$'   # 면장번호 (끝자리 5자리도 있음: SAM 2월 '41129-26-10276X', 2026-11-30)
   $accF = @(Get-ChildItem $base -File | ? { $_.Name -match '^회계.*수출' -and $_.Name -match "\($yy\.$mm2\)" -and $_.Name -notmatch '^~\$' })[0]
   if (-not $accF) { throw "회계 수출 파일이 없음 (회계 ... ($yy.$mm2).xlsx)" }
   $accSheet = "$yy2.$mm2(NEW)"
@@ -182,7 +186,7 @@ try {
       # 옛 형식엔 '전월 출하' 녹색이 없음 → 인보이스 번호의 연월(DSM2512-…, 2512P…)이 마감월보다 앞이면 전월 출하로 봄 (대략)
       $gO = $false; if ($inv -match '^(?:DSM\s*)?(\d{2})(\d{2})') { $gO = ([int]$matches[1] * 100 + [int]$matches[2]) -lt ([int]$yy2 * 100 + $mm) }
       $a = [pscustomobject]@{ R = $ah0 + $i; Cust = $custO; Inv = $inv; Mj = ((K $v[$i,4]) -replace '-X$', 'X'); Bl = (Num $v[$i,6]); Rate = (Num $v[$i,7]); Fc = (Num $v[$i,8]); Krw = (Num $v[$i,9]); Gray = ([bool](Num $v[$i,11]) -and -not (Num $v[$i,10])); Green = $gO }
-      if ($a.Mj -match '^\d{5}-\d{2}-\d{6}X$') { $accList += $a }
+      if ($a.Mj -match $mjPat) { $accList += $a } elseif (& $isEtcInv $a) { $accEtc += $a }
       if ($inv -match '^DSM\s*\d{4}-AT\d') { $accAtlas += $a }
       if (-not $acc.ContainsKey($inv)) { $acc[$inv] = $a }
       continue
@@ -190,10 +194,13 @@ try {
     $inv = K $v[$i,3]; if (-not $inv) { continue }
     $a = [pscustomobject]@{ R = $ah0 + $i; Cust = (K $v[$i,1]); Inv = $inv; Mj = ((K $v[$i,4]) -replace '-X$', 'X'); Bl = (Num $v[$i,6]); Rate = (Num $v[$i,7]); Fc = (Num $v[$i,8]); Krw = (Num $v[$i,9]); Gray = $false; Green = $false }
     if ($inv -match '^DSM\s*\d{4}-AT\d') { $accAtlas += $a }   # Atlas 원화 거래 합계용 (같은 번호가 두 줄이어도 모두 더함)
-    if ($a.Mj -match '^\d{5}-\d{2}-\d{6}X$') {
+    $isMj = $a.Mj -match $mjPat
+    if ($isMj -or (& $isEtcInv $a)) {
       $c = [int]$sa.Range("D$($a.R)").DisplayFormat.Interior.Color; $rr = $c -band 255; $gg = ($c -shr 8) -band 255; $bb = ($c -shr 16) -band 255
       # 이월 = 면장번호 칸 회색, 또는 원화가 J열(당월) 없이 K열(이월)에만 있음 (2026-11-25: 5월 2605P05·8월 DSM2608-21은 회색 없이 K열만 → 마감 파일 '이월_면장' 시트에 있음)
-      $a.Gray = ($rr -eq $gg -and $gg -eq $bb -and $rr -lt 230) -or ([bool](Num $v[$i,11]) -and -not (Num $v[$i,10])); $a.Green = ($c -eq 10213316); $accList += $a
+      #   회색 줄에 J열(당월)까지 채워진 경우(4월·5월 회계 파일)도 회색이면 다음 달 매출 → 당월에서 뺌 (두 번 세지 않음, 2026-11-30)
+      $a.Gray = ($rr -eq $gg -and $gg -eq $bb -and $rr -lt 230) -or ([bool](Num $v[$i,11]) -and -not (Num $v[$i,10])); $a.Green = ($c -eq 10213316)
+      if ($isMj) { $accList += $a } else { $accEtc += $a }
     }
     if (-not $acc.ContainsKey($inv)) { $acc[$inv] = $a }
   }
@@ -541,7 +548,21 @@ try {
   $gs = $wb.Worksheets.Add([Type]::Missing, $ws); $gs.Name = "해외매출"   # 12) 면장별합계 → 해외매출
   $ColL = { param($c) ($ws.Cells(1,$c).Address($false,$false) -replace '\d','') }
   $mesName = "'$sheetName'"; $mjL = & $ColL $C['수출면장 번호']
-  $gh = @('수출면장 번호', '인보이스 번호', 'BL날짜', '고객사', '구분', '통화', '환율', '외화금액', '원화금액(회계)', 'MES 행 수', 'MES 출고수량', 'MES 금액') + $cats + @('스크랩(사형)', '스크랩(금형)', '출처 기준처', '에러내용')
+  $gh = @('수출면장 번호', '인보이스 번호', 'BL날짜', '고객사', '구분', '통화', '환율', '외화금액', '원화금액(회계)', 'MES 행 수', 'MES 출고수량', 'MES 금액') + $cats + @('스크랩(사형)', '스크랩(금형)', '출처 기준처', '에러내용', '매출 종류')
+  # 기타매출 종류 (사용자 2026-11-30 정한 규칙): 관세 / 금형·목형·툴링·패턴 / PPAP·샘플·개발품 / 선급검사비 / 기타
+  #   면장 없는 줄: 관세 글자 → 관세, 선급·ABS·CCS → 선급검사비, PPAP·샘플·개발 → PPAP·샘플·개발품, 툴링·TOOLING·중자 또는 번호 끝 T·TA → 툴링
+  #   면장 있는 줄: '툴링비' 글자 → 기타 / PPAP·샘플 글자 → PPAP·샘플·개발품 / 라인 파일 '툴링비+PPAP' 건인데 MES 짝 없음 → 기타 / 아래 지정 목록
+  $etcKind = { param($inv, $mj)
+    $u = "$inv".ToUpper(); $m0 = "$mj"; $u0 = $u -replace '\s*\(.*$', ''
+    if ($u -match '관세' -or $m0 -match '관세') { '관세' }
+    elseif ($u -match '선급|\bABS\b|\bCCS\b' -or $m0 -match '선급') { '선급검사비' }
+    elseif ($u -match 'PPAP|SAMPLE|SMPL|샘플|개발') { 'PPAP·샘플·개발품' }
+    elseif ($u -match 'TOOL|툴링|금형|목형|패턴|PATTERN|중자' -or $m0 -match 'TOOL|툴링|금형|목형|패턴|중자' -or $u0 -match '-SK\d+-\d+$' -or $u0 -match '(\d(T|TA)|-T\d+|\dT\d+)$') { '금형·목형·툴링·패턴' }
+    else { '' } }
+  # 사용자가 정한 기타매출 청구서 목록 (C:\ai\매월마감\기타매출_지정.csv: 인보이스,종류,사유,정한날)
+  $etcFix = @{}; $etcF = 'C:\ai\매월마감\기타매출_지정.csv'
+  if (Test-Path $etcF) { foreach ($o0 in @(Import-Csv $etcF -Encoding UTF8)) { $k0 = (("$($o0.인보이스)" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper(); if ($k0) { $etcFix[$k0] = [pscustomobject]@{ Kind = "$($o0.종류)".Trim(); Why = "$($o0.사유)".Trim() } } } }
+  $invKey = { param($x) (("$x" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper() }
   for ($j = 0; $j -lt $gh.Count; $j++) { $gs.Cells(1, $j + 1).Value2 = [string]$gh[$j] }
   $mesMj = @{}; for ($r = 2; $r -le $last; $r++) { $m0 = "$($ws.Cells($r,$C['수출면장 번호']).Value2)".Trim(); if ($m0) { $mesMj[$m0]++ } }
   $row = 2; $nPdf = 0; $nMes = 0; $nRef = 0; $nRed = 0; $gsNotes = @()
@@ -549,6 +570,9 @@ try {
   if (Test-Path $okF0) { foreach ($o0 in @(Import-Csv $okF0 -Encoding UTF8)) { if ("$($o0.항목)" -match '^해외' -and "$($o0.거래처)".Trim()) { $okInv["$($o0.거래처)".Trim()] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim() } } } }
   foreach ($t in @($accList | ? { -not $_.Gray })) {
     $note = @()
+    $ik = & $invKey $t.Inv
+    $ek = if ($etcFix.ContainsKey($ik)) { $etcFix[$ik].Kind } elseif ($t.Inv -match '툴링') { '기타' } elseif ("$($t.Inv)".ToUpper() -match 'PPAP|SAMPLE|SMPL|샘플|개발') { 'PPAP·샘플·개발품' } else { $null }   # 툴링비 글자인데 면장 있음 → 기타 (사용자 2026-11-30)
+    if ($ek -and $etcFix.ContainsKey($ik) -and $etcFix[$ik].Why) { $note += "기타매출로 정함: $($etcFix[$ik].Why)" }
     $gs.Cells($row, 1).NumberFormat = "@"; $gs.Cells($row, 1).Value2 = [string]$t.Mj
     $gs.Cells($row, 2).Value2 = [string]$t.Inv
     if ($t.Bl) { $gs.Cells($row, 3).Value2 = [double]$t.Bl; $gs.Cells($row, 3).NumberFormat = "yyyy-mm-dd" }
@@ -570,6 +594,9 @@ try {
     # 인보이스 번호의 연월이 마감월보다 앞(전월 출고분)인데 회계에 녹색 표시만 없는 경우 → 사용자 확인 방식(7월 DSM2606-JS02)대로 전월 출고분으로 봄 (2026-11-24)
     $prevInv = $false; if ($t.Inv -match '^(?:DSM\s*)?(\d{2})(\d{2})' -and [int]$matches[2] -ge 1 -and [int]$matches[2] -le 12) { $prevInv = ([int]$matches[1] * 100 + [int]$matches[2]) -lt ([int]$yy2 * 100 + $mm) }
     $noMes = if ($isTool) { $(if ($t.Inv -match '툴링') { "툴링비라 MES 출고 없음(정상)" } else { "라인 파일 '툴링비+PPAP' 건(툴링비·PPAP 샘플)이라 MES 출고 없음(정상)" }) } elseif ($isTA) { "관세 청구(TA)라 MES 출고 없음(정상)" } elseif ($t.Green) { "MES $mLab 출고에 없음(전월 출고분)" } elseif ($prevInv) { "MES $mLab 출고에 없음 → 인보이스 번호가 전월 이전 번호라 전월 출고분으로 봄(회계 녹색 표시만 없음, 참고)" } else { "MES $mLab 출고에 없음 → 회계는 이번 달 출하(녹색 아님)라 MES 출고 입력이 빠졌는지 확인해 주세요" }   # 2026-11-12
+    # 면장은 있는데 라인 파일 '툴링비+PPAP' 건이고 MES 출고와 짝이 없음 → 기타매출 '기타' (사용자 2026-11-30: 3월 AL1TA·6월 AL5TA·T01 같은 샘플)
+    if (-not $ek -and $isTool -and -not $mesMj[$t.Mj]) { $ek = '기타' }
+    if ($ek) { $noMes = "기타매출($ek)이라 MES 출고와 짝짓지 않음(정상)" }
     if ($p -and -not $p.FromAcc) {
       $cmp = [pscustomobject]@{ N = $p.File; Bl = $p.BlN; Rate = $p.Rate; Fc = $p.Fc; Krw = $p.Krw; Mj = $p.Mj }
       $k0 = 13; foreach ($k in $cats) { $vv = [double]$p.Split[$k]; if ($vv) { $gs.Cells($row, $k0).Value2 = $vv }; $k0++ }
@@ -608,14 +635,55 @@ try {
     $okI = $okInv[$t.Inv]; if ($okI) { $note = @($note | % { if ($_ -match '입력이 빠졌는지') { "MES $mLab 출고에 없음 → 사용자 확인: $($okI.Why) ($($okI.D))" } else { $_ } }) }
     if ($note | ? { $_ -match '≠|없음\(비교|금액 다름|입력이 빠졌는지' }) { $nRed++; $gsNotes += "  $($t.Inv)`t$($note -join ' / ')" }
     if ($note) { $gs.Cells($row, 22).Value2 = [string]($note -join ' / ') }
+    if ($ek) { $gs.Cells($row, 5).Value2 = '기타매출' }
+    $gs.Cells($row, 23).Value2 = [string]$(if ($ek) { "기타매출 — $ek" } else { '제품매출' })
     $row++
   }
-  $gs.Cells($row, 1).Value2 = "합계"; $gs.Range($gs.Cells($row,1), $gs.Cells($row,22)).Font.Bold = $true
+  # 면장 없는 회계 줄 = 기타매출 (관세·툴링비·중자비·선급비 등, 사용자 2026-11-30). 회색(다음 달 이월)은 빼고 → 이월매출 시트로
+  $nEtc = 0; $etcSum = [ordered]@{}
+  foreach ($t in @($accEtc | ? { -not $_.Gray })) {
+    $note = @(); $ik = & $invKey $t.Inv
+    $k1 = if ($etcFix.ContainsKey($ik)) { $etcFix[$ik].Kind } else { & $etcKind $t.Inv $t.Mj }
+    if (-not $k1) { $k1 = '기타(종류 확인)' }
+    $gs.Cells($row, 1).NumberFormat = "@"; $gs.Cells($row, 1).Value2 = [string]$t.Mj
+    $gs.Cells($row, 2).Value2 = [string]$t.Inv
+    if ($t.Bl) { $gs.Cells($row, 3).Value2 = [double]$t.Bl; $gs.Cells($row, 3).NumberFormat = "yyyy-mm-dd" }
+    $gs.Cells($row, 4).Value2 = [string]$t.Cust
+    $gs.Cells($row, 5).Value2 = '기타매출'
+    $gs.Cells($row, 6).Value2 = [string]$(if (-not $t.Rate) { 'KRW' } elseif ($t.Rate -lt 50) { 'JPY' } elseif ($t.Cust -match 'BERGEN') { 'KRW(1,350 고정)' } else { 'USD' })
+    if ($t.Rate) { $gs.Cells($row, 7).Value2 = [double]$t.Rate }; if ($t.Fc) { $gs.Cells($row, 8).Value2 = [double]$t.Fc }; if ($t.Krw) { $gs.Cells($row, 9).Value2 = [double]$t.Krw }
+    # 라인 파일 같은 번호(관세는 '관세' 시트에 있는 것만) → 6칸 참고·원화 비교
+    $l = $line[$t.Inv]; if (-not $l -and $k1 -ne '관세' -and $t.Inv -match '^(.+?)\s*\(') { $l = $line[$matches[1].Trim()] }
+    if ($l -and $k1 -eq '관세' -and "$($l.Where)" -notmatch '관세') { $l = $null }
+    if ($l) {
+      $k0 = 13; foreach ($k in $cats) { if ($l.Split[$k]) { $gs.Cells($row, $k0).Value2 = [double]$l.Split[$k] }; $k0++ }
+      $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = 10092543; $gs.Cells($row, 21).Value2 = "회계 파일 (기타매출) · $($lineName) 참고"
+      if ($l.Krw -and $t.Krw -and [math]::Abs($l.Krw - $t.Krw) -gt 0.5) { $note += "원화: {0} {1:N0}원 / 회계 {2:N0}원 (참고)" -f $lineName, $l.Krw, $t.Krw }
+    } else { $gs.Cells($row, 21).Value2 = '회계 파일 (기타매출)' }
+    $note = @("기타매출 — $($k1): 물건 출고가 아니라 MES와 짝짓지 않음(정상)") + $note
+    if ($etcFix.ContainsKey($ik) -and $etcFix[$ik].Why) { $note += "기타매출로 정함: $($etcFix[$ik].Why)" }
+    if ($k1 -eq '기타(종류 확인)') { $note += "회계에 관세·툴링·PPAP·선급 글자가 없어 종류를 정하지 못함 → 어떤 돈인지 알려 주세요 (참고)" }
+    $gs.Cells($row, 22).Value2 = [string]($note -join ' / ')
+    $gs.Cells($row, 23).Value2 = [string]"기타매출 — $k1"
+    $gs.Range($gs.Cells($row,1), $gs.Cells($row,9)).Interior.Color = 15923686   # 연한 하늘색 = 기타매출 줄
+    if (-not $etcSum.Contains($k1)) { $etcSum[$k1] = 0.0 }; $etcSum[$k1] += [double]$t.Krw
+    $row++; $nEtc++
+  }
+  if ($nEtc) { "해외매출: 기타매출(면장 없는 회계 줄) $nEtc 줄 — " + ((@($etcSum.Keys | % { '{0} {1:N0}원' -f $_, $etcSum[$_] })) -join ', ') }
+  $gs.Cells($row, 1).Value2 = "합계"; $gs.Range($gs.Cells($row,1), $gs.Cells($row,23)).Font.Bold = $true
   foreach ($cc in 9..20) { $cl = ($gs.Cells(1,$cc).Address($false,$false) -replace '\d',''); $gs.Cells($row, $cc).Formula = "=SUM(${cl}2:${cl}$($row-1))" }
+  # 합계 줄 설명: 제품매출 + 기타매출(종류별) = 회계 당월(회색 줄 뺌, 아트라스는 국내매출)
+  if ($row -gt 2) {
+    $kv = $gs.Range($gs.Cells(2,9), $gs.Cells($row - 1, 9)).Value2; $kk = $gs.Range($gs.Cells(2,23), $gs.Cells($row - 1, 23)).Value2; $bySum = [ordered]@{}
+    for ($i = 1; $i -le ($row - 2); $i++) { $k = if ($row -eq 3) { "$kk" } else { "$($kk[$i,1])" }; $x = if ($row -eq 3) { $kv } else { $kv[$i,1] }; if (-not $bySum.Contains($k)) { $bySum[$k] = 0.0 }; $bySum[$k] += [double](Num $x) }
+    $tot0 = [double](($bySum.Values | measure -Sum).Sum)
+    $gs.Cells($row, 22).Value2 = [string](("해외매출 {0:N0}원 = " -f $tot0) + ((@($bySum.Keys | sort { if ($_ -eq '제품매출') { 0 } else { 1 } }, { $_ } | % { '{0} {1:N0}' -f $_, $bySum[$_] })) -join ' + '))
+    $gs.Cells($row, 23).Value2 = [string]('기타매출 {0:N0}원' -f ($tot0 - [double]$bySum['제품매출']))
+  }
   $gs.Range("G2:G$row").NumberFormat = "#,##0.0000"; $gs.Range("H2:H$row").NumberFormat = "#,##0.00"; $gs.Range($gs.Cells(2,9), $gs.Cells($row,20)).NumberFormat = "#,##0"
-  $h1 = $gs.Range($gs.Cells(1,1), $gs.Cells(1,22)); $h1.Font.Bold = $true; $h1.Interior.Color = $HEAD; $h1.WrapText = $true
+  $h1 = $gs.Range($gs.Cells(1,1), $gs.Cells(1,23)); $h1.Font.Bold = $true; $h1.Interior.Color = $HEAD; $h1.WrapText = $true
   $gs.Columns(10).Delete() | Out-Null   # 'MES 행 수' 열 삭제 (사용자 지시 11)
-  $gs.Range($gs.Cells(1,1), $gs.Cells($row,21)).Columns.AutoFit() | Out-Null
+  $gs.Range($gs.Cells(1,1), $gs.Cells($row,22)).Columns.AutoFit() | Out-Null
   $gs.Activate() | Out-Null; $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.SplitColumn = 0; $xl.ActiveWindow.FreezePanes = $true
 
   # 15) 국내매출 시트: MES 국내 출고(신코·코마츠 PDF 건 제외) 고객사별 1줄 + 아마란스 전자세금계산서(매출) 공급가액 비교
@@ -1062,6 +1130,7 @@ try {
   $carry = [ordered]@{}
   foreach ($x in @($recs | ? { $_.Cls -eq '이월' -and $_.Inv } | sort Cust, Inv)) { $carry[$x.Inv] = $true }
   foreach ($t in @($accList | ? { $_.Gray })) { $carry[$t.Inv] = $true }
+  foreach ($t in @($accEtc | ? { $_.Gray })) { $carry[$t.Inv] = $true }   # 기타매출(관세·툴링 등)도 회색이면 다음 달 매출 (2026-11-30)
   if ($have['이월매출']) { $have['이월매출'].Delete() }
   $cs = $wb.Worksheets.Add([Type]::Missing, $ts); $cs.Name = '이월매출'
   $ch = @('인보이스 번호', '고객사', '수출면장 번호(회계)', 'BL날짜(회계)', '환율(회계)', '외화금액(회계)', '원화금액(회계)', 'MES 행', 'MES 출고수량', 'MES 금액', '이월 사유', '참고')
@@ -1073,7 +1142,8 @@ try {
     $mr = if ($grp.Contains($inv)) { @($grp[$inv].Rows) } else { @() }
     $cust = if ($a -and $a.Cust) { $a.Cust } else { @($mine | % Cust | ? { $_ })[0] }
     $main = @(); if ($a -and $a.Bl -ge $nextOA) { $main += "회계 BL일 $(DS $a.Bl) → $nLab 매출" }
-    if ($a -and @($accList | ? { $_.Inv -eq $inv -and $_.Gray }).Count) { $main += "회계 면장번호 회색(다음 달 이월)" }
+    if ($a -and @(@($accList) + @($accEtc) | ? { $_ -and $_.Inv -eq $inv -and $_.Gray }).Count) { $main += "회계 면장번호 회색(다음 달 이월)" }
+    if (@($accEtc | ? { $_.Inv -eq $inv }).Count) { $main += "기타매출(면장 없는 줄)" }
     if (-not $line[$inv] -and -not $pdf[$inv]) { $main += $(if ($skOut[$inv]) { '신코·코마츠 매출내역서에 없음(BL 미확정)' } else { "$($lineName)에 없음(BL 미확정)" }) }
     $extra = U ($mine | % { $_.Why -split ' / ' } | ? { $_ -notmatch $boiler -and $_ -notmatch '^회계 BL일' })
     $cs.Cells($crow, 1).NumberFormat = "@"; $cs.Cells($crow, 1).Value2 = [string]$inv

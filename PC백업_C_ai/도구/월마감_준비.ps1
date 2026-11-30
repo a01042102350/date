@@ -277,7 +277,7 @@ try {
   }
 
   # ── 인보이스별: 환율·달러·면장·(신코·코마츠) 6칸
-  $mjPat = '^\d{5}-\d{2}-\d{6}X$'
+  $mjPat = '^\d{5}-\d{2}-\d{5,6}X$'   # 끝자리 5자리 면장도 (SAM 2월 '41129-26-10276X', 2026-11-30)
   foreach ($lot in @($grp.Keys)) {
     $rows = @($grp[$lot]); $r1 = $rows[0]; $isJ = $kind[$r1] -eq 'J'
     $cu0 = K $v[$r1,$HM['고객사']]; $a = $acc[$lot]; $src = if ($isJ) { $sk[$lot] } else { $line[$lot] }
