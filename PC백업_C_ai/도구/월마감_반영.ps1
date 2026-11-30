@@ -573,7 +573,7 @@ try {
   $mesMj = @{}; for ($r = 2; $r -le $last; $r++) { $m0 = "$($ws.Cells($r,$C['수출면장 번호']).Value2)".Trim(); if ($m0) { $mesMj[$m0]++ } }
   $row = 2; $nPdf = 0; $nMes = 0; $nRef = 0; $nRed = 0; $gsNotes = @()
   $okInv = @{}; $okF0 = "$base\확인완료.csv"
-  if (Test-Path $okF0) { foreach ($o0 in @(Import-Csv $okF0 -Encoding UTF8)) { if ("$($o0.항목)" -match '^해외' -and "$($o0.거래처)".Trim()) { $okInv["$($o0.거래처)".Trim()] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim() } } } }
+  if (Test-Path $okF0) { foreach ($o0 in @(Import-Csv $okF0 -Encoding UTF8)) { if ("$($o0.항목)" -match '^해외' -and "$($o0.거래처)".Trim()) { $okInv["$($o0.거래처)".Trim()] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim(); It = "$($o0.항목)".Trim() } } } }
   foreach ($t in @($accList | ? { -not $_.Gray })) {
     $note = @()
     $ik = & $invKey $t.Inv
@@ -1093,6 +1093,10 @@ try {
     $rn0 = @([regex]::Matches("$($e[1])", '\d+') | % { [int]$_.Value })
     if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $repl[$_] }).Count -eq 0 -and $e[0] -in '달러', '라인구분') { $nRepl++; continue }
     if ("$($e[1])" -notmatch '^(해외|국내)매출' -and $rn0.Count -and @($rn0 | ? { -not $noSale[$_] }).Count -eq 0) { $why = "$why / MES에서 '매출 제외'로 고친 줄(금액 없음)이라 회계에 없어도 정상 (참고)" }
+    # 확인완료.csv 항목 '해외 다음 달 매출' / '해외 지난달 매출' (거래처 칸 = MES 출고Lot 번호): 이번 달 회계에 없는 MES 출고의 매출 달을 사용자가 정함 (2026-11-30, 1월 Bergen R02·R03 = 2월 매출, 7월 DSM2606-AL03 48개 = 6월 매출)
+    $lotK = ("$($e[3])" -split ',')[0].Trim(); $okM = if ($lotK) { $okInv[$lotK] }
+    if ($okM -and $okM.It -match '다음\s*달') { $why = "$why / $($okM.Why) (사용자 확인 $($okM.D)) → 다음 달 이월" }
+    elseif ($okM -and $okM.It -match '지난\s*달|전월') { $why = "$why / $($okM.Why) (사용자 확인 $($okM.D), 참고)" }
     if ($e[0] -eq '수출면장' -and "$($e[3])" -match '-AT\d' -and $why -notmatch '전자세금계산서') { $why = "$why (Atlas는 전자세금계산서 거래라 면장 없음)" }
     $why = $why -replace '\s*\([^()]*시트 참고\)', '' -replace ',\s*[^,()]*시트 참고', ''   # 지금은 없는 옛 시트 안내 제거
     $cls = if ($why -match '\(알림\)') { '알림' } elseif ($why -match '이월') { '이월' }
