@@ -800,7 +800,7 @@ try {
              elseif ($subK[$k0] -and -not $covD[$i]) { if (-not $b0) { $b0 = '(비고 없음 · 일별마감 소계 범위 밖)' }; 'carry' } elseif ($b0 -match '소급') { 'retro' } elseif ($a0 -lt 0 -or $q0 -lt 0) { 'ret' } elseif ($ymD -eq $closeYM) { 'cur' } elseif ($ymD) { 'prev' } else { 'nodate' }
       # 불량대체: 일별마감 금액 칸(또는 비고)에 '불량대체', 원래 금액은 비고에 적힘 (예: 맥시스 금액 '불량대체' / 비고 9219000) → 매출 아님, MES와 차이 설명용
       $bd0 = if ("$($dv[$i,8])$b0" -match '불량\s*대체') { $n0 = Num ($b0 -replace '[^\d\.]', ''); if ($n0) { [double]$n0 } else { 0.0 } } else { $null }
-      $daily += [pscustomobject]@{ R = $i; Cust = $c0; Key = $k0; YM = $ymD; Cat = $cat; Q = $q0; A = $a0; B = $b0; BD = $bd0 }
+      $daily += [pscustomobject]@{ R = $i; Cust = $c0; Key = $k0; YM = $ymD; Cat = $cat; Q = $q0; A = $a0; B = $b0; BD = $bd0; Pn = $pn.ToUpper(); D0 = $(if ($d0 -is [double]) { [math]::Floor($d0) } else { $null }) }
     }
   }
   # 고객사 묶기: MES · 일별마감 · 세금계산서를 거래처명으로 맞춤(㈜·(주)·주식회사·띄어쓰기 빼고 같으면 → 아니면 앞부분이 같은 곳이 하나뿐일 때)
@@ -881,6 +881,26 @@ try {
   $sumCat = { param($xs, $cats0, $f) [double](($xs | ? { $cats0 -contains $_.Cat } | measure $f -Sum).Sum) }
   foreach ($g in @($dom.Values)) {
     $note = @(); $rowsG = @($g.Rows); $tx = @($g.Tax); $dy = @($g.Day)
+    # 국내 MES 출고 → 세금계산서 승인번호를 mes 시트 '인보이스 번호' 칸에 (사용자 2026-11-30: 국내영업이 쓰기 편하게, 승인번호)
+    #   1장이면 그 번호 / 10일·20일·말일로 끊으면 출고일 다음 작성일 / 같은 날 여러 장이면 대표품목 = MES 품명인 것, 아니면 'N장 중' 후보
+    #   일별마감에서 다음 달 이월인 출고(같은 품번·출고일)는 '다음 달 계산서(이월)'. 이번 달 계산서가 없으면 빈칸
+    $txM = @($tx | ? { $_.YM -eq $closeYM -and $_.Serial -and $_.Wrote } | sort Wrote)
+    if ($rowsG.Count -and $txM.Count -and -not ([bool]$g.PSObject.Properties['Acc']) -and $cInv) {
+      $nmK = { param($x) ("$x" -replace '[\s,\.\-\(\)]', '').ToUpper() }
+      $dyCarry = @{}; foreach ($x0 in @($dy | ? { $_.Cat -eq 'carry' -and $_.Pn -and $_.D0 })) { $dyCarry["$($x0.Pn)|$($x0.D0)"] = $true }
+      foreach ($r0 in $rowsG) {
+        $dO = Num $v[$r0, $C['출고일']]; $dS0 = if ($dO) { [DateTime]::FromOADate([double]$dO).ToString('yyyy-MM-dd') } else { '' }
+        $pnO = ("$($v[$r0, $C['품번']])").Trim().ToUpper()
+        if ($dO -and $dyCarry["$pnO|$([math]::Floor([double]$dO))"]) { $txt = '다음 달 계산서(이월)' }
+        else {
+          $cand = @($txM | ? { $_.Wrote -ge $dS0 }); if (-not $cand.Count) { $cand = @($txM[-1]) }
+          $same = @($cand | ? { $_.Wrote -eq $cand[0].Wrote })
+          if ($same.Count -gt 1 -and $C['품명']) { $pnm = & $nmK $v[$r0, $C['품명']]; $hit = @($same | ? { $_.Item -and (& $nmK $_.Item) -eq $pnm }); if ($hit.Count -eq 1) { $same = $hit } }
+          $txt = if ($same.Count -eq 1) { "계산서 $($same[0].D) $($same[0].Serial)" } else { "계산서 $($same[0].D) $($same.Count)장 중: " + ((@($same | % Serial)) -join ', ') }
+        }
+        $ws.Cells($r0, $cInv).NumberFormat = '@'; $ws.Cells($r0, $cInv).Value2 = [string]$txt
+      }
+    }
     $ks.Cells($krow, 1).Value2 = [string]$g.Cust
     $qty = 0.0; $amt = 0.0
     if ($rowsG.Count) {
@@ -1162,15 +1182,38 @@ try {
   for ($j = 0; $j -lt $ch.Count; $j++) { $cs.Cells(1, $j + 1).Value2 = [string]$ch[$j] }
   $boiler = "$($lineName)에 인보이스 없음|$nLab 이월 건|BL날짜 미확정|환율 빨간색|회계에 인보이스 없음"
   $crow = 2
+  # 이월 건인데 이번 달 회계에 면장·BL·원화가 비었거나 번호가 없음 → 다음 달 회계 파일(녹색 = 지난달 출고분)에서 채움 (사용자 2026-11-30: 1월 Allison AL03 면장, Bergen R02·R03 원화)
+  #   이번 달 회계의 다른 번호 줄이 같은 면장이면(1월 회계 'DSM2602-R02' = 2월 회계 'DSM2601-R02') 번호 오타로 보고 한 줄로 합침
+  $accNext = @{}; $nD = (New-Object DateTime $yy, $mm, 1).AddMonths(1); $nBase = "C:\ai\기초자료\$($nD.ToString('yyyyMM'))"
+  $needNext = @($carry.Keys | ? { $a0 = $acc[$_]; -not $a0 -or -not ("$($a0.Mj)" -match $mjPat) -or -not $a0.Bl -or -not $a0.Krw })
+  if ($needNext.Count -and (Test-Path $nBase)) {
+    $nF = @(Get-ChildItem $nBase -File | ? { $_.Name -match '^회계.*수출' -and $_.Name -match "\($($nD.Year)\.$($nD.ToString('MM'))\)" -and $_.Name -notmatch '^~\$' })[0]
+    if ($nF) { $wbN = $xl.Workbooks.Open($nF.FullName, 0, $true); $sN = @($wbN.Worksheets | ? { $_.Name -eq "$($nD.ToString('yy')).$($nD.ToString('MM'))(NEW)" })[0]
+      if ($sN) { $nn = $sN.UsedRange.Row + $sN.UsedRange.Rows.Count - 1; $vN = $sN.Range("A1:K$nn").Value2; $hN = $null; for ($i = 1; $i -le [math]::Min(80, $nn) -and -not $hN; $i++) { for ($j = 1; $j -le 6; $j++) { if ("$($vN[$i,$j])".Trim() -eq 'Invoice') { $hN = $i; break } } }
+        if ($hN) { for ($i = $hN + 1; $i -le $nn; $i++) { if ("$($vN[$i,1])" -match '총\s*계') { break }; $iv = K $vN[$i,3]; if ($iv -and -not $accNext.ContainsKey($iv)) { $accNext[$iv] = [pscustomobject]@{ Cust = (K $vN[$i,1]); Mj = ((K $vN[$i,4]) -replace '-X$', 'X'); Bl = (Num $vN[$i,6]); Rate = (Num $vN[$i,7]); Fc = (Num $vN[$i,8]); Krw = (Num $vN[$i,9]); File = $nF.Name } } } } }
+      $wbN.Close($false) }
+  }
+  $fillN = @{}; foreach ($inv in $needNext) { if ($accNext[$inv]) { $fillN[$inv] = $accNext[$inv] } }
+  $aliasOf = @{}; foreach ($inv in @($carry.Keys)) { $a0 = $acc[$inv]; if ($a0 -and -not $grp.Contains($inv) -and "$($a0.Mj)" -match $mjPat) { $y0 = @($fillN.Keys | ? { $_ -ne $inv -and $fillN[$_].Mj -eq $a0.Mj })[0]; if ($y0) { $aliasOf[$inv] = $y0 } } }
+  if ($fillN.Count) { "이월매출: 이번 달 회계에 비어 있는 $($fillN.Count)건은 다음 달 회계($($nD.Month)월)에서 면장·BL·원화를 채움" + $(if ($aliasOf.Count) { " / 번호 오타로 합친 줄: " + ((@($aliasOf.Keys | % { "$_ = $($aliasOf[$_])" })) -join ', ') } else { '' }) }
   foreach ($inv in @($carry.Keys)) {
+    if ($aliasOf.ContainsKey($inv)) { continue }   # 번호 오타 줄 → 맞는 번호 줄에 합침
     $a = $acc[$inv]; $mine = @($recs | ? { $_.Inv -eq $inv -and $_.Cls -ne '에러' })
+    $fn = $fillN[$inv]; $als = @($aliasOf.Keys | ? { $aliasOf[$_] -eq $inv })
+    if ($fn) {   # 비어 있는 칸만 다음 달 회계 값으로 (회계 원래 값이 있으면 그대로)
+      $a = [pscustomobject]@{ Cust = $(if ($a -and $a.Cust) { $a.Cust } else { $fn.Cust }); Inv = $inv
+        Mj = $(if ($a -and "$($a.Mj)" -match $mjPat) { $a.Mj } else { $fn.Mj }); Bl = $(if ($a -and $a.Bl) { $a.Bl } else { $fn.Bl }); Rate = $(if ($a -and $a.Rate) { $a.Rate } else { $fn.Rate })
+        Fc = $(if ($a -and $a.Fc) { $a.Fc } else { $fn.Fc }); Krw = $(if ($a -and $a.Krw) { $a.Krw } else { $fn.Krw }); FromNext = $true; Had = [bool]$acc[$inv] }
+    }
     $mr = if ($grp.Contains($inv)) { @($grp[$inv].Rows) } else { @() }
     $cust = if ($a -and $a.Cust) { $a.Cust } else { @($mine | % Cust | ? { $_ })[0] }
     $main = @(); if ($a -and $a.Bl -ge $nextOA) { $main += "회계 BL일 $(DS $a.Bl) → $nLab 매출" }
     if ($a -and @(@($accList) + @($accEtc) | ? { $_ -and $_.Inv -eq $inv -and $_.Gray }).Count) { $main += "회계 면장번호 회색(다음 달 이월)" }
-    if (@($accEtc | ? { $_.Inv -eq $inv }).Count) { $main += "기타매출(면장 없는 줄)" }
+    if (@($accEtc | ? { $_.Inv -eq $inv }).Count) { $main += $(if ($fn -and "$($fn.Mj)" -match $mjPat) { "이번 달 회계엔 면장이 아직 없음(다음 달 회계에 면장 있음)" } else { "기타매출(면장 없는 줄)" }) }
     if (-not $line[$inv] -and -not $pdf[$inv]) { $main += $(if ($skOut[$inv]) { '신코·코마츠 매출내역서에 없음(BL 미확정)' } else { "$($lineName)에 없음(BL 미확정)" }) }
     $extra = U ($mine | % { $_.Why -split ' / ' } | ? { $_ -notmatch $boiler -and $_ -notmatch '^회계 BL일' })
+    if ($fn) { $extra = @($(if ($a.Had) { "비어 있던 면장·BL·원화는 $($fn.File)(다음 달)에서 가져옴" } else { "이번 달 회계에 이 번호가 없어 면장·BL·원화는 $($fn.File)(다음 달, 지난달 출고분)에서 가져옴" })) + @($extra | ? { $_ }) }
+    foreach ($x0 in $als) { $extra = @("이번 달 회계에는 번호가 '$x0'(으)로 적혀 있음 — 면장 $($acc[$x0].Mj) · 원화 {0:N0}원이 같아 같은 건으로 봄(번호 오타)" -f [double]$acc[$x0].Krw) + @($extra | ? { $_ }) }
     $cs.Cells($crow, 1).NumberFormat = "@"; $cs.Cells($crow, 1).Value2 = [string]$inv
     if ($cust) { $cs.Cells($crow, 2).Value2 = [string]$cust }
     if ($a) {
