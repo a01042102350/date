@@ -20,7 +20,7 @@ function K($r) { "$($r.출고일)|$($r.고객사)|$($r.품번)|$($r.출고수량
 # 1) 새 파일들
 $new = New-Object Collections.ArrayList
 '=== 새 파일별 기간'
-foreach ($f in Get-ChildItem 'C:\ai\기초자료\MES_재다운로드' -File -Filter '*.xls' | Sort-Object { [int]([regex]::Match($_.Name, '\((\d+)\)').Groups[1].Value) }) {
+foreach ($f in Get-ChildItem 'C:\ai\국내 해외 노빅스개발\MES_재다운로드' -File -Filter '*.xls' | Sort-Object { [int]([regex]::Match($_.Name, '\((\d+)\)').Groups[1].Value) }) {
   $rs = ReadMes $f.FullName $f.Name
   $ds = @($rs | ForEach-Object { $_.출고일 } | Where-Object { $_ -match '^\d{4}-' } | Sort-Object)
   $byM = $rs | Group-Object { "$($_.출고일)".Substring(0, 7) } | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }
@@ -50,7 +50,7 @@ $newU | Export-Csv (Join-Path $W 'mes_new.csv') -NoTypeInformation -Encoding UTF
 
 # 4) 예전 MES 원본(각 달 백업\mesN월_MES원본.xls)
 $old = New-Object Collections.ArrayList
-foreach ($m in 1..10) { $p = 'C:\ai\기초자료\2026{0:D2}\백업\mes{1}월_MES원본.xls' -f $m, $m; if (-not (Test-Path $p)) { "예전 원본 없음: $p"; continue }
+foreach ($m in 1..10) { $p = 'C:\ai\국내 해외 노빅스개발\2026{0:D2}\백업\mes{1}월_MES원본.xls' -f $m, $m; if (-not (Test-Path $p)) { "예전 원본 없음: $p"; continue }
   $rs = ReadMes $p ("old$m"); foreach ($r in $rs) { if ("$($r.출고일)" -like ('2026-{0:D2}*' -f $m)) { [void]$old.Add($r) } } }
 "예전 MES(1~10월 그 달 출고만) $($old.Count)줄"
 $old | Export-Csv (Join-Path $W 'mes_old.csv') -NoTypeInformation -Encoding UTF8

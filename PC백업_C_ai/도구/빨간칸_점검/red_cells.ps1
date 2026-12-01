@@ -4,7 +4,7 @@ function T([string]$s) { ([Net.WebUtility]::HtmlDecode(($s -replace '<[^>]+>', '
 $colItem = @{ 'BL날짜' = 'BL날짜'; '인보이스 번호' = '인보이스'; '수출면장 번호' = '수출면장'; '환율' = '환율'; '달러' = '달러'; '기초자료환율' = '기초자료 환율·달러'; '기초자료달러' = '기초자료 환율·달러'; '출고Lot' = '출고Lot' }
 $out = New-Object Collections.ArrayList
 foreach ($m in 1..10) {
-  $ym = '2026{0:00}' -f $m; $t = [IO.File]::ReadAllText("C:\ai\기초자료\$ym\ekfmsrj.html", [Text.Encoding]::UTF8)
+  $ym = '2026{0:00}' -f $m; $t = [IO.File]::ReadAllText("C:\ai\국내 해외 노빅스개발\$ym\ekfmsrj.html", [Text.Encoding]::UTF8)
   $e = [regex]::Match($t, '<section class="sheet" id="s-err"[\s\S]*?</section>').Value
   $eh = @([regex]::Matches([regex]::Match($e, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { T $_.Groups[1].Value })
   $iCat = [array]::IndexOf($eh, '분류'); $iIt = [array]::IndexOf($eh, '항목'); $iRow = [array]::IndexOf($eh, 'MES 행'); $iWhy = [array]::IndexOf($eh, '사유'); $iLot = [array]::IndexOf($eh, '인보이스/Lot')

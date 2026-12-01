@@ -15,7 +15,7 @@ function ReadSec([string]$t, [string]$id, [int]$m) {
 }
 $data = @{ sum = @(); dom = @() }; $heads = @{ sum = New-Object Collections.ArrayList; dom = New-Object Collections.ArrayList }; $summ = @()
 foreach ($m in 1..10) {
-  $f = 'C:\ai\기초자료\2026{0:00}\ekfmsrj.html' -f $m; $t = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
+  $f = 'C:\ai\국내 해외 노빅스개발\2026{0:00}\ekfmsrj.html' -f $m; $t = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
   foreach ($k in 'sum', 'dom') { $r = ReadSec $t "s-$k" $m; foreach ($h in $r[0]) { if (-not $heads[$k].Contains($h)) { [void]$heads[$k].Add($h) } }; foreach ($o in $r[1]) { $o['월'] = "$($m)월"; $data[$k] += ,$o } }
 }
 function IsNum([string]$x) { $x -match '^-?[\d,]+(\.\d+)?$' -and $x -notmatch '^0\d' }

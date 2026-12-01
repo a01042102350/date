@@ -18,7 +18,7 @@ function Read-Table([string]$sec) {
 }
 function Col($heads, [string]$like) { for ($i = 0; $i -lt $heads.Count; $i++) { if ($heads[$i] -like $like) { return $i } }; return -1 }
 $out = New-Object Collections.ArrayList
-foreach ($dir in Get-ChildItem 'C:\ai\기초자료' -Directory | Where-Object Name -match '^2026\d\d$' | Sort-Object Name) {
+foreach ($dir in Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | Where-Object Name -match '^2026\d\d$' | Sort-Object Name) {
   $mon = [int]$dir.Name.Substring(4, 2); $t = [IO.File]::ReadAllText((Join-Path $dir.FullName 'ekfmsrj.html'), [Text.Encoding]::UTF8)
   # 해외매출: 면장 1줄
   $s = Read-Table (Get-Sec $t 's-sum'); $h = $s.Heads

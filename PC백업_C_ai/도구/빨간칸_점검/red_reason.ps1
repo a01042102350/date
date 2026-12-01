@@ -6,7 +6,7 @@ $why = @{}
 $xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
   foreach ($m in 1..10) {
-    $ym = '2026{0:00}' -f $m; $wb = $xl.Workbooks.Open("C:\ai\기초자료\$ym\mes$($m)월.xls", 0, $true)
+    $ym = '2026{0:00}' -f $m; $wb = $xl.Workbooks.Open("C:\ai\국내 해외 노빅스개발\$ym\mes$($m)월.xls", 0, $true)
     $ws = @($wb.Worksheets | ? { $_.Name -eq '오류원본' })[0]
     if ($ws) { $v = $ws.UsedRange.Value2; $nr = $v.GetLength(0)
       for ($i = 2; $i -le $nr; $i++) {

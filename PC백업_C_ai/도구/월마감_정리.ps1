@@ -1,9 +1,9 @@
 ﻿# 월마감 정리 페이지: 지금까지 정한 기준 · 달별 결과 · 남은 에러 · 확인 기다리는 것 · 매달 하는 순서를 한 페이지로 (2026-11-30 사용자 요청)
-#   결과 = C:\ai\기초자료\정리.html  (달별 결과 YYYYMM\ekfmsrj.html, 모아보기 index.html로 연결)
+#   결과 = C:\ai\국내 해외 노빅스개발\정리.html  (달별 결과 YYYYMM\ekfmsrj.html, 모아보기 index.html로 연결)
 #   새 달 마감(월마감_HTML.ps1 → 월마감_모아보기.ps1) 뒤에 다시 실행:  & "C:\ai\도구\월마감_정리.ps1"
 #   숫자는 달별 ekfmsrj.html에서 읽기만 함. 정한 것 · 확인 기다리는 것 · 다음에 할 것은 아래 글($WAIT, $NEXT, 카드)에서 고침
-#   사람이 정해 두는 목록: C:\ai\매월마감\목록_참고\기타매출_지정.csv · 출고나눔_지정.csv · 회계당월_확인.csv · 작년출고_올해매출.csv
-param([string]$Root = 'C:\ai\기초자료', [string]$Out = '', [string]$Cfg = 'C:\ai\매월마감\목록_참고')
+#   사람이 정해 두는 목록: C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv · 출고나눔_지정.csv · 회계당월_확인.csv · 작년출고_올해매출.csv
+param([string]$Root = 'C:\ai\국내 해외 노빅스개발', [string]$Out = '', [string]$Cfg = 'C:\ai\매월 매출마감 자료만들기\목록_참고')
 $ErrorActionPreference = 'Stop'
 if (-not $Out) { $Out = Join-Path $Root '정리.html' }
 
@@ -199,7 +199,7 @@ W @'
 '@
 
 # 정해 둔 목록
-W "<h2 id=`"list`">정해 둔 목록 (사람이 고치는 파일)</h2><p class=`"lead`">C:\ai\매월마감 폴더의 CSV 파일이에요. 엑셀로 열어 한 줄 넣고 저장하면 다음 반영 때 적용돼요.</p>"
+W "<h2 id=`"list`">정해 둔 목록 (사람이 고치는 파일)</h2><p class=`"lead`">C:\ai\매월 매출마감 자료만들기 폴더의 CSV 파일이에요. 엑셀로 열어 한 줄 넣고 저장하면 다음 반영 때 적용돼요.</p>"
 W "<div class=`"cards`"><div class=`"card blue`"><h3>기타매출_지정.csv ($($etcFix.Count)줄)</h3><p>도구 규칙으로 못 정하는 회계 줄의 종류를 정해요.</p><div class=`"wrap`"><table><thead><tr><th>인보이스</th><th>종류</th><th>사유</th></tr></thead><tbody>"
 foreach ($x in $etcFix) { W "<tr><td class=`"c`">$(Enc $x.인보이스)</td><td class=`"c`">$(Enc $x.종류)</td><td>$(Enc $x.사유)</td></tr>" }
 W "</tbody></table></div></div><div class=`"card blue`"><h3>출고나눔_지정.csv ($($splitFix.Count)줄)</h3><p>MES 번호표가 출고수량과 안 맞을 때 맞는 나눔을 적어요.</p><div class=`"wrap`"><table><thead><tr><th>출고일</th><th>품번</th><th>나눔</th><th>사유</th></tr></thead><tbody>"
@@ -218,7 +218,7 @@ W "</ul>"
 # 매달 하는 순서
 W @'
 <h2 id="how">매달 하는 순서</h2>
-<div class="cards"><div class="card grn"><h3>1. 자료 넣기 — C:\ai\기초자료\YYYYMM\</h3><ul>
+<div class="cards"><div class="card grn"><h3>1. 자료 넣기 — C:\ai\국내 해외 노빅스개발\YYYYMM\</h3><ul>
 <li><b>mesN월.xls</b> — MES 전체출고현황 (한 달, 1일~말일, 받은 그대로)</li>
 <li><b>회계 2026년 수출 (2026.MM).xlsx</b> — 회계 파일 (기준)</li>
 <li><b>N월라인.xlsx</b> · <b>N월마감.xlsx</b> — 해외영업 마감 자료</li>
@@ -233,12 +233,12 @@ W @'
 <li><code>&amp; "C:\ai\도구\월마감_모아보기.ps1"</code> · <code>&amp; "C:\ai\도구\월마감_정리.ps1"</code> → 모아보기 · 이 페이지</li></ol></div>
 <div class="card org"><h3>3. 결과 보기</h3><ul><li>이 페이지에서 <b>차이 0</b>인지, <b>남은 에러</b>가 무엇인지 봐요.</li><li>에러는 달 결과 페이지 '오류목록'에서 사유를 보고 고쳐요(MES 번호 · 회계 줄).</li><li>'기타(종류 확인)'에 금액이 있으면 기타매출_지정.csv에 종류를 적어요.</li><li>GitHub에는 10분마다 자동으로 올라가요.</li></ul><div class="easy"><b>주의</b> 준비를 다시 하려면 <code>-Force</code> (지금 파일은 백업\에 남아요). 스크립트는 UTF-8(BOM)로 저장해야 한글이 안 깨져요.</div></div></div>
 <h2 id="where">파일 위치</h2><div class="wrap"><table><thead><tr><th>무엇</th><th>어디</th></tr></thead><tbody>
-<tr><td>달별 자료 · 결과</td><td><code>C:\ai\기초자료\YYYYMM\</code> (결과: mesN월.xls, ekfmsrj.html, 제출본\, 백업\)</td></tr>
-<tr><td>모아보기 · 이 페이지</td><td><code>C:\ai\기초자료\index.html</code> · <code>C:\ai\기초자료\정리.html</code></td></tr>
+<tr><td>달별 자료 · 결과</td><td><code>C:\ai\국내 해외 노빅스개발\YYYYMM\</code> (결과: mesN월.xls, ekfmsrj.html, 제출본\, 백업\)</td></tr>
+<tr><td>모아보기 · 이 페이지</td><td><code>C:\ai\국내 해외 노빅스개발\index.html</code> · <code>C:\ai\국내 해외 노빅스개발\정리.html</code></td></tr>
 <tr><td>도구</td><td><code>C:\ai\도구\</code> (월마감_준비 · 반영 · HTML · 제출본_만들기 · 제출전_점검 · 모아보기 · 정리, 사용법.txt)</td></tr>
-<tr><td>정해 둔 목록</td><td><code>C:\ai\매월마감\목록_참고\</code> (기타매출_지정 · 출고나눔_지정 · 회계당월_확인 · 작년출고_올해매출 .csv)</td></tr>
-<tr><td>그쪽 통합 파일 · 대조</td><td><code>C:\ai\매월마감\목록_참고\국내·해외영업 MES매칭 통합(2026-01~10).xlsx</code> · 대조 도구 <code>C:\ai\도구\MES매칭대조\</code></td></tr>
-<tr><td>새로 받은 MES (11/30)</td><td><code>C:\ai\기초자료\MES_재다운로드\</code> (예전 MES는 각 달 백업\mesN월_MES원본_…_예전MES.xls)</td></tr>
+<tr><td>정해 둔 목록</td><td><code>C:\ai\매월 매출마감 자료만들기\목록_참고\</code> (기타매출_지정 · 출고나눔_지정 · 회계당월_확인 · 작년출고_올해매출 .csv)</td></tr>
+<tr><td>그쪽 통합 파일 · 대조</td><td><code>C:\ai\매월 매출마감 자료만들기\목록_참고\국내·해외영업 MES매칭 통합(2026-01~10).xlsx</code> · 대조 도구 <code>C:\ai\도구\MES매칭대조\</code></td></tr>
+<tr><td>새로 받은 MES (11/30)</td><td><code>C:\ai\국내 해외 노빅스개발\MES_재다운로드\</code> (예전 MES는 각 달 백업\mesN월_MES원본_…_예전MES.xls)</td></tr>
 </tbody></table></div>
 '@
 W "</main><footer>월마감_정리.ps1이 만든 페이지예요 · 숫자는 달별 결과 페이지(ekfmsrj.html)에서 읽음 · 정한 것 · 확인할 것 글은 도구 안에서 고쳐요 · $now</footer></body></html>"

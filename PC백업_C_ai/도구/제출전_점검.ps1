@@ -2,10 +2,10 @@
 #  2026-11-12: -YM 으로 달을 받음 (예: -YM 202610). 기본은 그 달 제출본(제출본\mesN월_제출본.xls + YYYY년M월_매출마감_결과.html)
 param([int]$YM = 0, [string]$XlsPath = '', [string]$Html = '')
 if (-not $YM -and $XlsPath) { $p0 = Split-Path (Split-Path $XlsPath -Parent) -Leaf; if ($p0 -eq '제출본') { $p0 = Split-Path (Split-Path (Split-Path $XlsPath -Parent) -Parent) -Leaf }; if ($p0 -match '^\d{6}$') { $YM = [int]$p0 } }
-if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\기초자료' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
+if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 $mLab = "$($YM % 100)월"; $sheetName = "mes$mLab"
-if (-not $XlsPath) { $XlsPath = "C:\ai\기초자료\$YM\제출본\$($sheetName)_제출본.xls" }
-if (-not $Html) { $Html = "C:\ai\기초자료\$YM\제출본\$([math]::Floor($YM / 100))년$($mLab)_매출마감_결과.html" }
+if (-not $XlsPath) { $XlsPath = "C:\ai\국내 해외 노빅스개발\$YM\제출본\$($sheetName)_제출본.xls" }
+if (-not $Html) { $Html = "C:\ai\국내 해외 노빅스개발\$YM\제출본\$([math]::Floor($YM / 100))년$($mLab)_매출마감_결과.html" }
 "== 점검: $XlsPath"
 # 엑셀을 닫을 때 오류로 꺼지면 윈도우가 '복원 모드'로 다시 켜서 파일을 읽기 전용으로 띄움 → 통합문서를 닫은 뒤 이 도구가 띄운 엑셀(PID)만 바로 끔 (2026-11-25)
 if (-not ('XlPidNs.XlPid' -as [type])) { Add-Type -Namespace XlPidNs -Name XlPid -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);' }

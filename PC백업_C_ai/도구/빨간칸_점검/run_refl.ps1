@@ -7,7 +7,7 @@ $exp = @{}; foreach ($x in (Import-Csv "$sp\mesmatch\ceo_sum.csv" -Encoding UTF8
 $atl = @{ 1 = 86105600; 2 = 21526400; 3 = 64579200; 4 = 43052800; 5 = 64579200; 6 = 64579200; 7 = 43052800; 8 = 64579200; 9 = 43052800; 10 = 64579200 }
 "시작 $(Get-Date)" | Out-File $log -Append -Encoding UTF8
 foreach ($m in $Months) {
-  $ym = [int]('2026{0:00}' -f $m); $base = "C:\ai\기초자료\$ym"; $tag = Get-Date -Format 'yyyyMMdd_HHmm'
+  $ym = [int]('2026{0:00}' -f $m); $base = "C:\ai\국내 해외 노빅스개발\$ym"; $tag = Get-Date -Format 'yyyyMMdd_HHmm'
   "`n######## $ym ########" | Out-File $log -Append -Encoding UTF8
   try {
     $mes = Join-Path $base "mes$($m)월.xls"

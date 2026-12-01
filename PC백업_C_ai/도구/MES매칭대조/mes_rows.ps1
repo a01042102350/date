@@ -6,7 +6,7 @@ function T([string]$s) { ([Net.WebUtility]::HtmlDecode(($s -replace '<[^>]+>', '
 function DK($v) { if ("$v" -match '^\d+(\.\d+)?$') { [DateTime]::FromOADate([double]$v).ToString('yyyy-MM-dd') } elseif ("$v" -match '(\d{4})[-./](\d{1,2})[-./](\d{1,2})') { '{0}-{1:D2}-{2:D2}' -f $Matches[1], [int]$Matches[2], [int]$Matches[3] } else { "$v" } }
 # 내 MES
 $my = New-Object Collections.ArrayList
-foreach ($dir in Get-ChildItem 'C:\ai\기초자료' -Directory | Where-Object Name -match '^2026\d\d$' | Sort-Object Name) {
+foreach ($dir in Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | Where-Object Name -match '^2026\d\d$' | Sort-Object Name) {
   $t = [IO.File]::ReadAllText((Join-Path $dir.FullName 'ekfmsrj.html'), [Text.Encoding]::UTF8); $s = [regex]::Match($t, '<section class="sheet" id="s-mes"[\s\S]*?</section>').Value
   $hd = @([regex]::Matches([regex]::Match($s, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | ForEach-Object { T $_.Groups[1].Value })
   $ix = @{}; for ($i = 0; $i -lt $hd.Count; $i++) { $k = ($hd[$i] -replace ' \(.*\)$', ''); if (-not $ix.ContainsKey($k)) { $ix[$k] = $i } }

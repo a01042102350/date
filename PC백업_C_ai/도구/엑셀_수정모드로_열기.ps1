@@ -5,7 +5,7 @@ param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 if (-not $Files -or -not $Files.Count) {
   Add-Type -AssemblyName System.Windows.Forms
   $d = New-Object System.Windows.Forms.OpenFileDialog
-  $d.Title = '수정 모드로 열 엑셀 파일을 고르세요'; $d.InitialDirectory = 'C:\ai\기초자료'; $d.Filter = '엑셀 파일 (*.xlsx;*.xls;*.xlsm)|*.xlsx;*.xls;*.xlsm|모든 파일 (*.*)|*.*'; $d.Multiselect = $true
+  $d.Title = '수정 모드로 열 엑셀 파일을 고르세요'; $d.InitialDirectory = 'C:\ai\국내 해외 노빅스개발'; $d.Filter = '엑셀 파일 (*.xlsx;*.xls;*.xlsm)|*.xlsx;*.xls;*.xlsm|모든 파일 (*.*)|*.*'; $d.Multiselect = $true
   if ($d.ShowDialog() -ne 'OK') { return }
   $Files = $d.FileNames
 }

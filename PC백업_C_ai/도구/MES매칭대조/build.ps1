@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $W = 'C:\Users\user\AppData\Local\Temp\claude\d3df15a30ffc05d5\ac480345-177e-4ecb-8db7-e819891326b4\scratchpad\mesmatch'
 . (Join-Path $W 'common.ps1')
-$OUT = 'C:\ai\매월마감\목록_참고\MES매칭 통합 ↔ 내 월마감 대조(2026-01~10).xlsx'
+$OUT = 'C:\ai\매월 매출마감 자료만들기\목록_참고\MES매칭 통합 ↔ 내 월마감 대조(2026-01~10).xlsx'
 function F($d) { '{0:N0}' -f [decimal]$d }
 
 # ---------- 거래처×월 판단 ----------
@@ -90,7 +90,7 @@ $ledger = ($rowsC | Measure-Object '계정별원장' -Sum).Sum; $mytot = ($rowsC
 $SUM = New-Object Collections.ArrayList
 function S([string]$a, [string]$b = '', [string]$c = '', [string]$d = '') { [void]$SUM.Add(@($a, $b, $c, $d)) }
 S '국내·해외영업 MES매칭 통합(2026-01~10) ↔ 내 월마감 결과(기초자료 1~10월) 대조'
-S "만든 때 $(Get-Date -Format 'yyyy-MM-dd HH:mm') · 그쪽 = '국내·해외영업 MES매칭 통합(2026-01~10).xlsx' · 내 것 = C:\ai\기초자료\YYYYMM\ekfmsrj.html(해외매출·국내매출·이월매출)"
+S "만든 때 $(Get-Date -Format 'yyyy-MM-dd HH:mm') · 그쪽 = '국내·해외영업 MES매칭 통합(2026-01~10).xlsx' · 내 것 = C:\ai\국내 해외 노빅스개발\YYYYMM\ekfmsrj.html(해외매출·국내매출·이월매출)"
 S ''
 S '1. 무엇을 비교했나' '그쪽 시트' '내 자료' '비교 방법'
 S '거래처×월 매출 금액' '거래처별 월별 원장 대사 (제품매출·기타매출·계정별원장)' '해외매출 원화(회계, 면장별) + 국내매출 당월 매출(일별마감)·세금계산서' '거래처 이름 짝을 맞춰 월마다 합계 비교. 기준 = 계정별원장(장부)'

@@ -1,12 +1,12 @@
 ﻿param(
   [string]$Data = "$env:TEMP\카드전표\자료.json",                 # 지출결의_카드자료.ps1 결과
   [string]$Journal = "$env:TEMP\참고1_전표.csv",                   # 1~11월 전표(참고1) CSV — 없거나 참고1.xlsx보다 오래되면 아래 원본에서 자동으로 다시 만듦
-  [string]$JournalXlsx = 'C:\ai\매월마감\국내자동전표\참고1.xlsx',   # 참고1 원본(아마란스 전표 받은 엑셀)
+  [string]$JournalXlsx = 'C:\ai\매월 매출마감 자료만들기\국내자동전표\참고1.xlsx',   # 참고1 원본(아마란스 전표 받은 엑셀)
   [string]$TradeList = "$env:TEMP\카드전표\거래처목록.json",          # 거래처목록_받기.ps1 결과(아마란스 거래처 전체, 오늘 받은 것만 씀)
   [string]$TradeTemplate = (Join-Path $PSScriptRoot '거래처엑셀업로드_양식.xlsx'),   # 아마란스 거래처엑셀업로드 양식(양식만들기로 받은 것)
-  [string]$Template = 'C:\ai\매월마감\해외자동전표\자동전표처리(일반) 양식.xlsx',
+  [string]$Template = 'C:\ai\매월 매출마감 자료만들기\해외자동전표\자동전표처리(일반) 양식.xlsx',
   [string]$OutDir = "C:\ai\지출결의서\결과",
-  [string]$VatBook = 'C:\ai\매월마감\국내자동전표\참고4.xlsx',          # 부가세 매입매출장: 결제카드 거래처코드·카드번호
+  [string]$VatBook = 'C:\ai\매월 매출마감 자료만들기\국내자동전표\참고4.xlsx',          # 부가세 매입매출장: 결제카드 거래처코드·카드번호
   [string]$BizStatus = "$env:TEMP\카드전표\사업자상태.csv",          # 사업자상태_조회.ps1 결과(국세청 일반/간이)
   [int]$StartNo = 3000,                                             # 작성번호: 날짜마다 3000부터(손 전표·해외 1000·국내 2000과 안 겹치게)
   [string]$DeptFile = (Join-Path $PSScriptRoot '부서코드.csv'),      # 아마란스 부서 코드표(부서목록_받기.ps1) → 사용부서(CT_DEPT)

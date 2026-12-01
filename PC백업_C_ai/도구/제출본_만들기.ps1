@@ -6,8 +6,8 @@
 #  2026-11-12: -YM 으로 달을 받음 (예: -YM 202610 → 기초자료\202610\mes10월.xls, "2026년10월_매출마감_결과.html")
 param([int]$YM = 0, [string]$Dir = '', [string]$Mes = '', [string]$MonthLabel = '')
 if (-not $YM -and $Dir -and (Split-Path $Dir -Leaf) -match '^\d{6}$') { $YM = [int](Split-Path $Dir -Leaf) }
-if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\기초자료' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
-if (-not $Dir) { $Dir = "C:\ai\기초자료\$YM" }
+if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
+if (-not $Dir) { $Dir = "C:\ai\국내 해외 노빅스개발\$YM" }
 if (-not $Mes) { $Mes = "mes$($YM % 100)월.xls" }
 if (-not $MonthLabel) { $MonthLabel = "$([math]::Floor($YM / 100))년$($YM % 100)월" }
 $GRAY = 15921906; $YEL = 10284031; $RED = 255

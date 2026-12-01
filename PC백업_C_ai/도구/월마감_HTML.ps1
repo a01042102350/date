@@ -1,10 +1,10 @@
 ﻿# 2026-11-12: -YM 으로 달을 받음 (예: -YM 202610). -XlsPath를 주면 그 파일의 폴더 이름(YYYYMM)으로 달을 정함
 param([int]$YM = 0, [string]$XlsPath = '', [string]$Out = '')
 if (-not $YM -and $XlsPath) { $p0 = Split-Path (Split-Path $XlsPath -Parent) -Leaf; if ($p0 -match '^\d{6}$') { $YM = [int]$p0 } }
-if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\기초자료' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
+if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 $yy = [int][math]::Floor($YM / 100); $mm = [int]($YM % 100); $nx = $mm % 12 + 1; $mm2 = '{0:00}' -f $mm; $yy2 = '{0:00}' -f ($yy % 100)
 $mLab = "$($mm)월"; $nLab = "$($nx)월"; $lineName = "$($mm)월라인"; $sheetName = "mes$($mm)월"
-if (-not $XlsPath) { $XlsPath = "C:\ai\기초자료\$YM\$sheetName.xls" }
+if (-not $XlsPath) { $XlsPath = "C:\ai\국내 해외 노빅스개발\$YM\$sheetName.xls" }
 if (-not $Out) { $Out = Join-Path (Split-Path $XlsPath -Parent) 'ekfmsrj.html' }
 # 설명 문구는 9월에 맞춰 적혀 있음 → 다른 달이면 달·시트 이름을 바꿔 보여 줌
 function MT($s) {
@@ -60,7 +60,7 @@ $readme = @(
   @('환율', 'smbs.biz 매매기준율(BL날짜 기준, JPY는 1엔당). Bergen은 회계 1,350 고정'),
   @('기초자료환율·달러', '9월라인 / PDF 매출내역서 값. 회계 환율·외화금액과 비교'),
   @('회색(회계)', '회계 파일 면장번호 칸이 회색이면 무조건 다음 달 이월 → 해외매출에서 제외, 이월매출 시트에 표시 (회색 줄에 당월 칸이 채워져 있어도 다음 달 매출로 봄 = 두 번 세지 않음)'),
-  @('기타매출', '면장 번호가 없는 회계 줄도 매출 → 해외매출 표에 "기타매출"로 넣음. 종류: 관세 / 금형·목형·툴링·패턴(툴링비·중자비·번호 끝 T·TA) / PPAP·샘플·개발품 / 선급검사비(ABS·CCS) / 기타(툴링비 글자인데 면장 있음, 면장 있고 MES 짝 없는 샘플, 상품 판매 = C:\ai\매월마감\목록_참고\기타매출_지정.csv). MES와 짝짓지 않음(정상)'),
+  @('기타매출', '면장 번호가 없는 회계 줄도 매출 → 해외매출 표에 "기타매출"로 넣음. 종류: 관세 / 금형·목형·툴링·패턴(툴링비·중자비·번호 끝 T·TA) / PPAP·샘플·개발품 / 선급검사비(ABS·CCS) / 기타(툴링비 글자인데 면장 있음, 면장 있고 MES 짝 없는 샘플, 상품 판매 = C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv). MES와 짝짓지 않음(정상)'),
   @('이월매출', 'BL 미확정·9월라인에 없음(회계 BL일 10/01) 또는 회계 회색 면장 → 10월 매출. 인보이스별 1줄'),
   @('신코·코마츠', '매월 기초자료의 신코·코마츠 매출내역서 엑셀(9월 "9월신코, 코마츠 지출품의서마감.xlsx", 10월부터 "N월신코_지출품의서 마감.xlsx"·"N월코마츠_지출품의서 마감.xlsx")에서 "신코YYYYMM"·"코마츠YYYYMM" 시트(없으면 탭이 색칠된 시트)를 자동으로 읽음. 인보이스 앞 "10-"처럼 숫자가 붙으면 그 달(마감 월보다 크면 이월). 엑셀에 없으면(회계 회색이거나 회계에도 없으면) 다음 달 이월'),
   @('알림', '에러는 아니지만 매달 꼭 확인할 것 (노란 줄). 예: 매출내역서 엑셀 엔화에 소수점이 있어 회계(반올림 금액)와 원화가 몇 원 다름 → 회계가 맞음'),

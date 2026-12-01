@@ -16,7 +16,7 @@ $mine = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $befo
 $out = New-Object Collections.ArrayList
 try {
   foreach ($ym in $Q.Keys) {
-    $src = Get-ChildItem "C:\ai\기초자료\$ym" -Filter '회계*.xlsx' | Select-Object -First 1; $tmp = Join-Path $W "acct_$ym.xlsx"; Copy-Item -LiteralPath $src.FullName $tmp -Force
+    $src = Get-ChildItem "C:\ai\국내 해외 노빅스개발\$ym" -Filter '회계*.xlsx' | Select-Object -First 1; $tmp = Join-Path $W "acct_$ym.xlsx"; Copy-Item -LiteralPath $src.FullName $tmp -Force
     $wb = $xl.Workbooks.Open($tmp, 0, $true); $mm = $ym.Substring(4, 2)
     $sheets = @($wb.Worksheets | ForEach-Object Name); [void]$out.Add("##### $ym  파일=$($src.Name) ($($src.LastWriteTime.ToString('MM-dd HH:mm')))  시트: $($sheets -join ', ')")
     $ws = $wb.Worksheets | Where-Object { $_.Name -match "26\.$mm" -and $_.Name -match 'NEW|갑' } | Select-Object -First 1

@@ -1,6 +1,6 @@
 ﻿# 새 PC 설치 (처음 한 번만) — 이 폴더(새PC_설치)를 새 PC 아무 곳에 두고 실행
 #  1) 엑셀 확인  2) Git 설치(없으면)  3) 개인 저장소 받기(C:\ai_github\date)
-#  4) 저장소 → C:\ai (기초자료/ → C:\ai\기초자료, PC백업_C_ai/ → C:\ai 나머지: 도구·CLAUDE.md·개발 등)  5) 클로드 메모리  6) 10분 자동 동기화 등록
+#  4) 저장소 → C:\ai (기초자료/ → C:\ai\국내 해외 노빅스개발, PC백업_C_ai/ → C:\ai 나머지: 도구·CLAUDE.md·개발 등)  5) 클로드 메모리  6) 10분 자동 동기화 등록
 #  설치 뒤에는 모든 PC가 개인 저장소(a01042102350/date) 한 곳으로 10분마다 맞춰짐 (더 새 파일이 이김, 지우지는 않음)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -23,10 +23,10 @@ if (-not (Test-Path "$repo\.git")) { throw "저장소를 받지 못했습니다.
 
 "4) 저장소 → C:\ai 복사"
 $o = @('/E', '/XO', '/XF', '~$*', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-New-Item -ItemType Directory -Force "C:\ai\도구", "C:\ai\기초자료" | Out-Null
-robocopy "$repo\기초자료" "C:\ai\기초자료" @o | Out-Null
+New-Item -ItemType Directory -Force "C:\ai\도구", "C:\ai\국내 해외 노빅스개발" | Out-Null
+robocopy "$repo\기초자료" "C:\ai\국내 해외 노빅스개발" @o | Out-Null
 if (Test-Path "$repo\PC백업_C_ai") { robocopy "$repo\PC백업_C_ai" "C:\ai" @o | Out-Null }
-"   C:\ai\기초자료, C:\ai\도구, C:\ai\CLAUDE.md, 개발 등 복사 완료"
+"   C:\ai\국내 해외 노빅스개발, C:\ai\도구, C:\ai\CLAUDE.md, 개발 등 복사 완료"
 
 "5) 클로드 메모리"
 $mem = Join-Path $env:USERPROFILE ".claude\projects\c--ai\memory"; New-Item -ItemType Directory -Force $mem | Out-Null

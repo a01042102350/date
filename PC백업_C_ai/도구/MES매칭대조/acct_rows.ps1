@@ -7,7 +7,7 @@ $mineX = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $bef
 $out = New-Object Collections.ArrayList
 try {
   foreach ($m in 1..10) { $ym = '2026{0:D2}' -f $m; $mm = '{0:D2}' -f $m; $p = Join-Path $WD "acct_$ym.xlsx"
-    $src = Get-ChildItem "C:\ai\기초자료\$ym" -File | Where-Object { $_.Name -match '^회계.*수출' -and $_.Name -notmatch '^~\$' } | Select-Object -First 1
+    $src = Get-ChildItem "C:\ai\국내 해외 노빅스개발\$ym" -File | Where-Object { $_.Name -match '^회계.*수출' -and $_.Name -notmatch '^~\$' } | Select-Object -First 1
     Copy-Item -LiteralPath $src.FullName $p -Force
     $wb = $xl.Workbooks.Open($p, 0, $true)
     $old = $false; $ws = @($wb.Worksheets | Where-Object { $_.Name -eq "26.$mm(NEW)" })[0]

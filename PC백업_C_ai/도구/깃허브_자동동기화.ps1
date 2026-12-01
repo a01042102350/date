@@ -10,10 +10,10 @@ if (Test-Path $deskTool) {
   New-Item -ItemType Directory -Force $toolBak | Out-Null
   robocopy $deskTool $toolBak *.ps1 *.js *.md *.txt /S /XO /XD 백업* /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 }
-#   C:\ai\기초자료 ↔ 기초자료/, C:\ai 나머지 전부 ↔ PC백업_C_ai/ (회사 저장소 부분은 2026-11-06부터 꺼 둠)
+#   C:\ai\국내 해외 노빅스개발 ↔ 기초자료/, C:\ai 나머지 전부 ↔ PC백업_C_ai/ (회사 저장소 부분은 2026-11-06부터 꺼 둠)
 #  2) GitHub → PC: 다른 곳에서 GitHub에 올린 파일을 이 PC 폴더로 (더 새 파일만)
 #  3) PC → GitHub: 이 PC 폴더에 넣은 파일을 GitHub로 (더 새 파일만, 지우지는 않음)
-$git = "C:\Program Files\Git\cmd\git.exe"; $repo = "C:\ai_github\date"; $local = "C:\ai\기초자료"; $url = "https://github.com/a01042102350/date"
+$git = "C:\Program Files\Git\cmd\git.exe"; $repo = "C:\ai_github\date"; $local = "C:\ai\국내 해외 노빅스개발"; $url = "https://github.com/a01042102350/date"
 $log = "C:\ai\도구\동기화기록.txt"
 function Log($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm}  {1}" -f (Get-Date), $m) -Encoding UTF8 }
 
@@ -23,7 +23,7 @@ $env:GIT_TERMINAL_PROMPT = '1'
 # 회사 저장소(novix-finance-yunheeseung, 비공개): 엑셀·PDF·HTML까지 C:\ai 자료 전부 올림 — 어디서든 보게 (사용자 결정 2026-11-03)
 #   노트북 ↔ 데스크탑 연동 (사용자 요청 2026-11-03): 모든 항목 양쪽으로, 더 새 파일이 이김, 지우지는 않음
 #   C:\ai\도구 ↔ src\월마감\ / CLAUDE.md ↔ docs\월마감_작업규칙.md / 클로드 메모리 ↔ docs\클로드메모리\
-#   C:\ai\기초자료 ↔ 기초자료\ / C:\ai 나머지 폴더·파일 ↔ 참고자료\ (.zip은 저장소 규칙상 제외, 동기화기록.txt는 PC마다 따로)
+#   C:\ai\국내 해외 노빅스개발 ↔ 기초자료\ / C:\ai 나머지 폴더·파일 ↔ 참고자료\ (.zip은 저장소 규칙상 제외, 동기화기록.txt는 PC마다 따로)
 $repo2 = "C:\ai_github\novix-finance-yunheeseung"
 $useCompany = $false   # 2026-11-06 사용자 결정: 노트북·데스크탑 모두 개인 저장소(date) 한 곳에만 올림 — 다른 PC·다른 회사에서도 쓰게. 회사 저장소는 더 안 올림(있던 파일은 그대로)
 $opt2 = @('/E', '/XO', '/XF', '~$*', 'Thumbs.db', '*.zip', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
@@ -67,7 +67,7 @@ robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
 # C:\ai 나머지 전부 ↔ PC백업_C_ai/ — 노트북 ↔ 데스크탑 연동 (데스크탑 방식 합침 2026-11-06). 기초자료·.git·동기화기록은 제외
 #   C:\ai\지출결의서 도 제외 (2026-12-01, 카드 전표·영수증 자료 — 공개 저장소에 올리면 안 됨)
 $all = "C:\ai"; $bak = "$repo\PC백업_C_ai"
-$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\기초자료", "$all\지출결의서", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy $bak $all @opt3 | Out-Null     # GitHub → PC
 robocopy $all $bak @opt3 | Out-Null     # PC → GitHub
 # 빈 폴더 표시용 .gitkeep (PC 쪽으로는 안 가져옴)

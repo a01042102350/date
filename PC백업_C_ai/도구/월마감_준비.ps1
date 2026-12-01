@@ -14,10 +14,10 @@
 #   MES 첫 출고일이 그달 4일 이후면 멈춤(받은 기간이 1일~말일이 아닌 것) → 정말 맞으면 -AllowLateStart
 param([int]$YM = 0, [switch]$Force, [switch]$AllowLateStart)
 $ErrorActionPreference = 'Stop'
-if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\기초자료' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
+if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 $yy = [int][math]::Floor($YM / 100); $mm = [int]($YM % 100); $nx = $mm % 12 + 1; $mm2 = '{0:00}' -f $mm; $yy2 = '{0:00}' -f ($yy % 100)
 $mLab = "$($mm)월"; $nLab = "$($nx)월"
-$base = "C:\ai\기초자료\$YM"
+$base = "C:\ai\국내 해외 노빅스개발\$YM"
 $mesPath = "$base\mes$($mm)월.xls"
 $rawBak = "$base\백업\mes$($mm)월_MES원본.xls"
 $sheetName = "mes$($mm)월"
@@ -50,7 +50,7 @@ elseif ($Force) {
 } else { "이미 준비된 파일입니다 (MES 원본 형식이 아님) → 건너뜀. 원본부터 다시 하려면 -Force"; return }
 
 # ── 서울외국환중개 매매기준율 (매월마감 도구가 모아 둔 CSV, 없는 날짜는 smbs.biz에서 읽음. 휴일 = 앞 영업일)
-$fxCsv = 'C:\ai\매월마감\도구\서울외국환중개_환율.csv'; $fx = @{}
+$fxCsv = 'C:\ai\매월 매출마감 자료만들기\도구\서울외국환중개_환율.csv'; $fx = @{}
 if (Test-Path $fxCsv) { foreach ($r0 in @(Import-Csv $fxCsv -Encoding UTF8)) { $p0 = @($r0.PSObject.Properties); $fx["$($p0[0].Value)".Trim()] = @{ USD = (Num $r0.USD); JPY = (Num $r0.JPY) } } }
 function Get-Fx($oa, $cur) {
   $d = [DateTime]::FromOADate($oa)
@@ -243,8 +243,8 @@ try {
     for ($r = 2; $r -le $lastD; $r++) { $o0 = "$($lv0[$r,1])".Trim(); if ($o0 -match '^DSM(\d{4})-(\d{1,2})AL$') { $nw0 = 'DSM{0}-AL{1:00}' -f $matches[1], [int]$matches[2]; $ws.Cells($r,$cL0).NumberFormat = '@'; $ws.Cells($r,$cL0).Value2 = $nw0; "MES 출고Lot 고침: '$o0' → '$nw0' ($r행)" } } }
   # ── 출고 1번 = 청구서 여러 장 (출고Lot 'DSM2605-AL1TA 4개, DSM2605-AL2TA 6개, …') → 청구서마다 줄을 나눔 (② 접어 두기, 사용자 2026-11-30)
   #    수량·금액만 나누고 단가·주조비·가공비는 그대로. NO는 28-1, 28-2 …, 메모 앞에 [나눔 k/n]. 반영 때 첫 줄 아래로 접어 둠(+ 누르면 펼침)
-  #    MES 번호표 수량 합이 출고수량과 안 맞으면 C:\ai\매월마감\목록_참고\출고나눔_지정.csv(출고일,품번,나눔,사유)에 정한 나눔을 씀. 그것도 없으면 나누지 않고 알림
-  $spF = 'C:\ai\매월마감\목록_참고\출고나눔_지정.csv'; $spFix = @{}
+  #    MES 번호표 수량 합이 출고수량과 안 맞으면 C:\ai\매월 매출마감 자료만들기\목록_참고\출고나눔_지정.csv(출고일,품번,나눔,사유)에 정한 나눔을 씀. 그것도 없으면 나누지 않고 알림
+  $spF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\출고나눔_지정.csv'; $spFix = @{}
   if (Test-Path $spF) { foreach ($x0 in @(Import-Csv $spF -Encoding UTF8)) { $spFix["$(K $x0.출고일)|$((K $x0.품번).ToUpper())"] = $x0 } }
   $spPat = '((?:DSM|\d{4}P)[\w-]+)\s*(\d+)\s*개'; $nSplit = 0
   $cNoP = $HM['NO']; $cDtP = $HM['출고일']; $cPnP = $HM['품번']; $cQP = $HM['출고수량']; $cAP = $HM['금액']; $cLP = $HM['출고Lot']; $cMP = $HM['메모']; $cUP = $HM['단가']
@@ -255,7 +255,7 @@ try {
     if ($ms0.Count -lt 2) { continue }
     $q0 = [double](Num $ws.Cells($r,$cQP).Value2); $a0 = [double](Num $ws.Cells($r,$cAP).Value2); $u0 = if ($cUP) { Num $ws.Cells($r,$cUP).Value2 } else { $null }
     $parts = @($ms0 | % { ,@($_.Groups[1].Value.ToUpper(), [double]$_.Groups[2].Value) }); $qs = 0.0; foreach ($p0 in $parts) { $qs += $p0[1] }
-    if ($qs -ne $q0) { "  (알림) $dS $pnS 출고 $($q0)개인데 출고Lot 번호표 수량 합이 $($qs)개 → 나누지 않음 ($r행). 맞는 나눔을 C:\ai\매월마감\목록_참고\출고나눔_지정.csv에 적으면 나눔"; continue }
+    if ($qs -ne $q0) { "  (알림) $dS $pnS 출고 $($q0)개인데 출고Lot 번호표 수량 합이 $($qs)개 → 나누지 않음 ($r행). 맞는 나눔을 C:\ai\매월 매출마감 자료만들기\목록_참고\출고나눔_지정.csv에 적으면 나눔"; continue }
     $n0 = $parts.Count; $no0 = K $ws.Cells($r,$cNoP).Value2; $memo0 = K $ws.Cells($r,$cMP).Value2
     $ws.Range($ws.Cells($r + 1, 1), $ws.Cells($r + $n0 - 1, 1)).EntireRow.Insert() | Out-Null
     $ws.Rows($r).Copy($ws.Range($ws.Cells($r + 1, 1), $ws.Cells($r + $n0 - 1, 1)).EntireRow) | Out-Null

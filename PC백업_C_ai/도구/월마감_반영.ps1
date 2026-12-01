@@ -5,11 +5,11 @@
 # 2026-11-12: 달을 -YM 으로 받음 (예: -YM 202610). 없으면 기초자료 폴더 중 mesN월.xls가 있는 가장 최근 달.
 #   새 달은 먼저 월마감_준비.ps1 (MES 원본 → 환율·달러·면장·6칸) 실행 후 이 스크립트
 param([int]$YM = 0)
-if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\기초자료' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
+if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 $yy = [int][math]::Floor($YM / 100); $mm = [int]($YM % 100); $nx = $mm % 12 + 1; $mm2 = '{0:00}' -f $mm; $yy2 = '{0:00}' -f ($yy % 100)
 $mLab = "$($mm)월"; $nLab = "$($nx)월"; $lineName = "$($mm)월라인"; $sheetName = "mes$($mm)월"
 $nextOA = (New-Object DateTime $yy, $mm, 1).AddMonths(1).ToOADate()   # 다음 달 1일 (예전 46296 = 2026-10-01)
-$base = "C:\ai\기초자료\$YM"   # 월별 폴더: C:\ai\기초자료\YYYYMM (받은 자료 + mes + 결과 HTML + 백업\)
+$base = "C:\ai\국내 해외 노빅스개발\$YM"   # 월별 폴더: C:\ai\국내 해외 노빅스개발\YYYYMM (받은 자료 + mes + 결과 HTML + 백업\)
 $mesPath = "$base\mes$($mm)월.xls"
 $backup = "$base\백업\mes$($mm)월_백업_$(Get-Date -Format 'yyyyMMdd').xls"   # 하루 한 번(그날 처음 실행 전) 백업
 "== $YM 반영 ($mesPath)"
@@ -29,7 +29,7 @@ function Get-BlDiff($b1, $b2) {
   if ($d1.Year -eq $d2.Year -and $d1.Month -eq $d2.Month) { 'same' } else { 'month' }
 }
 # 서울외국환중개 매매기준율 (월마감_준비.ps1과 같은 방식: CSV에 없으면 smbs.biz, 휴일 = 앞 영업일)
-$fxCsv = 'C:\ai\매월마감\도구\서울외국환중개_환율.csv'; $fx = @{}
+$fxCsv = 'C:\ai\매월 매출마감 자료만들기\도구\서울외국환중개_환율.csv'; $fx = @{}
 if (Test-Path $fxCsv) { foreach ($r0 in @(Import-Csv $fxCsv -Encoding UTF8)) { $p0 = @($r0.PSObject.Properties); $fx["$($p0[0].Value)".Trim()] = @{ USD = (Num $r0.USD); JPY = (Num $r0.JPY) } } }
 function Get-Fx($oa, $cur) {
   $d = [DateTime]::FromOADate($oa)
@@ -410,7 +410,7 @@ try {
   $usedAt = @{}; foreach ($r in 2..$last) { if ($lots[$r] -match '-AT\d') { $usedAt[$lots[$r]] = $true } }
   $atAcc = [double](($accAtlas | ? { -not $usedAt[$_.Inv] } | % { [double]$_.Krw } | measure -Sum).Sum)
   # 회계 Atlas 청구서 중 작년 출고분(작년출고_올해매출.csv, 예: 5월 = 2025-06-11 출고 21,526,400원)은 이번 달 MES에 없음 → 빼고 비교 (2026-11-30)
-  $atPrev = 0.0; $atPrevT = ''; $pyF0 = 'C:\ai\매월마감\목록_참고\작년출고_올해매출.csv'
+  $atPrev = 0.0; $atPrevT = ''; $pyF0 = 'C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv'
   if (Test-Path $pyF0) { $atPy = @(Import-Csv $pyF0 -Encoding UTF8 | ? { [int]$_.매출월 -eq $closeYM -and $_.거래처 -match 'Atlas|ATLAS|아트라스' }); $atPrev = [double](($atPy | % { [double]$_.매출원화 } | measure -Sum).Sum); $atPrevT = (@($atPy | % { "$($_.출고일) 출고 {0:N0}원" -f [double]$_.매출원화 })) -join ', ' }
   $atOk = $atRows.Count -and ([math]::Abs($atMes - $atAcc) -lt 1 -or ($atPrev -and [math]::Abs($atMes + $atPrev - $atAcc) -lt 1))
   $atNote = if ($atOk -and [math]::Abs($atMes - $atAcc) -ge 1) { " (회계 중 작년 출고분 $atPrevT 포함 → 그만큼 빼면 같음)" } else { '' }
@@ -565,8 +565,8 @@ try {
     elseif ($u -match 'PPAP|SAMPLE|SMPL|샘플|개발') { 'PPAP·샘플·개발품' }
     elseif ($u -match 'TOOL|툴링|금형|목형|패턴|PATTERN|중자' -or $m0 -match 'TOOL|툴링|금형|목형|패턴|중자' -or $u0 -match '-SK\d+-\d+$' -or $u0 -match '(\d(T|TA)|-T\d+|\dT\d+)$') { '금형·목형·툴링·패턴' }
     else { '' } }
-  # 사용자가 정한 기타매출 청구서 목록 (C:\ai\매월마감\목록_참고\기타매출_지정.csv: 인보이스,종류,사유,정한날)
-  $etcFix = @{}; $etcF = 'C:\ai\매월마감\목록_참고\기타매출_지정.csv'
+  # 사용자가 정한 기타매출 청구서 목록 (C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv: 인보이스,종류,사유,정한날)
+  $etcFix = @{}; $etcF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv'
   if (Test-Path $etcF) { foreach ($o0 in @(Import-Csv $etcF -Encoding UTF8)) { $k0 = (("$($o0.인보이스)" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper(); if ($k0) { $etcFix[$k0] = [pscustomobject]@{ Kind = "$($o0.종류)".Trim(); Why = "$($o0.사유)".Trim() } } } }
   $invKey = { param($x) (("$x" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper() }
   for ($j = 0; $j -lt $gh.Count; $j++) { $gs.Cells(1, $j + 1).Value2 = [string]$gh[$j] }
@@ -874,9 +874,9 @@ try {
   if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match 'MES 출고 없음' -and "$($o0.거래처)".Trim()) { $okList[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim() } } }; "사용자 확인 목록: $($okList.Count)곳 ($okF)" }
   # 사용자가 확인한 세금계산서 차이 (확인완료.csv 항목 '세금계산서 차이 -2,166,183'처럼 금액까지) → 차이가 그 금액 그대로면 빨간색 대신 연한 노랑 '확인함' (2026-11-26, 6월 엘에스엠트론 = 단가 소급, 일별마감이 맞음)
   $okTax = @{}; if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match '세금계산서' -and "$($o0.거래처)".Trim()) { $am0 = $null; if ("$($o0.항목)" -match '(-?[\d,]+)\s*원?\s*$') { $am0 = [double]($matches[1] -replace ',', '') }; $okTax[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim(); Amt = $am0 } } } }
-  # 작년 출고 → 올해 매출 목록 (C:\ai\매월마감\목록_참고\작년출고_올해매출.csv, 그쪽 '국내·해외영업 MES매칭 통합' 파일의 MES 매칭에서 뽑음)
+  # 작년 출고 → 올해 매출 목록 (C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv, 그쪽 '국내·해외영업 MES매칭 통합' 파일의 MES 매칭에서 뽑음)
   #   이번 달 매출에 들어간 작년 출고분을 출고일과 함께 '정상'으로 적음. 원본(일별마감·회계·MES)은 고치지 않음 (사용자 2026-11-30)
-  $pyList = @(); $pyF = 'C:\ai\매월마감\목록_참고\작년출고_올해매출.csv'
+  $pyList = @(); $pyF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv'
   if (Test-Path $pyF) { $pyList = @(Import-Csv $pyF -Encoding UTF8 | ? { [int]$_.매출월 -eq $closeYM } | % { $_ | Add-Member NoteProperty Key $(if ($_.거래처 -match 'Atlas|ATLAS|아트라스') { & $kNorm 'ATLAS KOREA' } else { & $kNorm $_.거래처 }) -PassThru }); "작년 출고분 목록: 이번 달 $($pyList.Count)줄 ($pyF)" }
   $sumCat = { param($xs, $cats0, $f) [double](($xs | ? { $cats0 -contains $_.Cat } | measure $f -Sum).Sum) }
   foreach ($g in @($dom.Values)) {
@@ -1186,7 +1186,7 @@ try {
   $crow = 2
   # 이월 건인데 이번 달 회계에 면장·BL·원화가 비었거나 번호가 없음 → 다음 달 회계 파일(녹색 = 지난달 출고분)에서 채움 (사용자 2026-11-30: 1월 Allison AL03 면장, Bergen R02·R03 원화)
   #   이번 달 회계의 다른 번호 줄이 같은 면장이면(1월 회계 'DSM2602-R02' = 2월 회계 'DSM2601-R02') 번호 오타로 보고 한 줄로 합침
-  $accNext = @{}; $nD = (New-Object DateTime $yy, $mm, 1).AddMonths(1); $nBase = "C:\ai\기초자료\$($nD.ToString('yyyyMM'))"
+  $accNext = @{}; $nD = (New-Object DateTime $yy, $mm, 1).AddMonths(1); $nBase = "C:\ai\국내 해외 노빅스개발\$($nD.ToString('yyyyMM'))"
   $needNext = @($carry.Keys | ? { $a0 = $acc[$_]; -not $a0 -or -not ("$($a0.Mj)" -match $mjPat) -or -not $a0.Bl -or -not $a0.Krw })
   if ($needNext.Count -and (Test-Path $nBase)) {
     $nF = @(Get-ChildItem $nBase -File | ? { $_.Name -match '^회계.*수출' -and $_.Name -match "\($($nD.Year)\.$($nD.ToString('MM'))\)" -and $_.Name -notmatch '^~\$' })[0]
