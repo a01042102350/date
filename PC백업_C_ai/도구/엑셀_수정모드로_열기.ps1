@@ -9,4 +9,11 @@ if (-not $Files -or -not $Files.Count) {
   if ($d.ShowDialog() -ne 'OK') { return }
   $Files = $d.FileNames
 }
-foreach ($f in $Files) { if ($f -and (Test-Path -LiteralPath $f)) { Start-Process -FilePath $f } }
+# 2026-12-01 고침: ① 그룹웨어·카드사에서 받은 파일의 '인터넷 표시'(제한된 보기 = 읽기 전용) 풀고 열기
+#                  ② 이미 켜진 엑셀(원챔버 더블클릭으로 읽기 전용이 된 창)에 붙지 않게 새 엑셀(/x)로 열기
+$xlExe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe' -ErrorAction SilentlyContinue).'(default)'
+foreach ($f in $Files) {
+  if (-not $f -or -not (Test-Path -LiteralPath $f)) { continue }
+  if ($f -notlike 'O:\*') { try { Unblock-File -LiteralPath $f } catch {} }   # 원챔버(O:) 파일은 건드리지 않음
+  if ($xlExe -and (Test-Path -LiteralPath $xlExe)) { Start-Process -FilePath $xlExe -ArgumentList '/x', "`"$f`"" } else { Start-Process -FilePath $f }
+}
