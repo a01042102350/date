@@ -26,7 +26,7 @@ $o = @('/E', '/XO', '/XF', '~$*', '.gitkeep', '동기화기록.txt', '/R:1', '/W
 New-Item -ItemType Directory -Force "C:\ai\도구", "C:\ai\국내 해외 노빅스개발" | Out-Null
 robocopy "$repo\기초자료" "C:\ai\국내 해외 노빅스개발" @o | Out-Null
 if (Test-Path "$repo\PC백업_C_ai") { robocopy "$repo\PC백업_C_ai" "C:\ai" @o | Out-Null }
-"   C:\ai\국내 해외 노빅스개발, C:\ai\도구, C:\ai\CLAUDE.md, 개발 등 복사 완료"
+"   C:\ai\국내 해외 노빅스개발, C:\ai\도구, C:\ai\.claude\CLAUDE.md, 개발 등 복사 완료"
 
 "5) 클로드 메모리"
 $mem = Join-Path $env:USERPROFILE ".claude\projects\c--ai\memory"; New-Item -ItemType Directory -Force $mem | Out-Null

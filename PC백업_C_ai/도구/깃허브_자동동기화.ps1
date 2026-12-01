@@ -39,7 +39,7 @@ if ($useCompany -and (Test-Path "$repo2\.git")) {
   if ($LASTEXITCODE -ne 0) { & $git -C $repo2 rebase --abort 2>&1 | Out-Null; Log "실패: 회사 저장소에서 받아오기(pull) 안 됨 → 클로드에게 확인 요청" }
   else {
     SyncDir "C:\ai\도구" "$repo2\src\월마감"
-    SyncFile "C:\ai\CLAUDE.md" "$repo2\docs\월마감_작업규칙.md"
+    SyncFile "C:\ai\.claude\CLAUDE.md" "$repo2\docs\월마감_작업규칙.md"
     SyncDir (Join-Path $env:USERPROFILE ".claude\projects\c--ai\memory") "$repo2\docs\클로드메모리"
     SyncFile "$local\기초자료_넣는순서.txt" "$repo2\docs\기초자료_넣는순서.txt"
     SyncDir $local "$repo2\기초자료"
@@ -70,6 +70,12 @@ $all = "C:\ai"; $bak = "$repo\PC백업_C_ai"
 $opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy $bak $all @opt3 | Out-Null     # GitHub → PC
 robocopy $all $bak @opt3 | Out-Null     # PC → GitHub
+# C:\ai 맨 위엔 사용자가 쓰는 3개(국내 해외 노빅스개발·매월 매출마감 자료만들기·지출결의서)만 보이게 — 나머지는 숨김 (2026-12-01 사용자 요청)
+#   robocopy가 GitHub → PC 때 폴더 속성을 되돌리므로 매번 다시 숨김. CLAUDE.md는 C:\ai\.claude\CLAUDE.md 에 있음
+foreach ($hd in '도구', '백업', '.claude', '.vscode', '.git') {
+  $it = Get-Item -LiteralPath "$all\$hd" -Force -ErrorAction SilentlyContinue
+  if ($it -and -not ($it.Attributes -band [IO.FileAttributes]::Hidden)) { $it.Attributes = $it.Attributes -bor [IO.FileAttributes]::Hidden }
+}
 # 빈 폴더 표시용 .gitkeep (PC 쪽으로는 안 가져옴)
 foreach ($top in "$repo\기초자료", $bak) {
   Get-ChildItem $top -Directory -Recurse -Force | ? { -not (Get-ChildItem $_.FullName -Force) } | % { New-Item -ItemType File -Path (Join-Path $_.FullName '.gitkeep') | Out-Null }
