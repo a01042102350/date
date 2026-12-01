@@ -2,8 +2,8 @@
 #   결과 = C:\ai\기초자료\정리.html  (달별 결과 YYYYMM\ekfmsrj.html, 모아보기 index.html로 연결)
 #   새 달 마감(월마감_HTML.ps1 → 월마감_모아보기.ps1) 뒤에 다시 실행:  & "C:\ai\도구\월마감_정리.ps1"
 #   숫자는 달별 ekfmsrj.html에서 읽기만 함. 정한 것 · 확인 기다리는 것 · 다음에 할 것은 아래 글($WAIT, $NEXT, 카드)에서 고침
-#   사람이 정해 두는 목록: C:\ai\매월마감\기타매출_지정.csv · 출고나눔_지정.csv · 회계당월_확인.csv · 작년출고_올해매출.csv
-param([string]$Root = 'C:\ai\기초자료', [string]$Out = '', [string]$Cfg = 'C:\ai\매월마감')
+#   사람이 정해 두는 목록: C:\ai\매월마감\목록_참고\기타매출_지정.csv · 출고나눔_지정.csv · 회계당월_확인.csv · 작년출고_올해매출.csv
+param([string]$Root = 'C:\ai\기초자료', [string]$Out = '', [string]$Cfg = 'C:\ai\매월마감\목록_참고')
 $ErrorActionPreference = 'Stop'
 if (-not $Out) { $Out = Join-Path $Root '정리.html' }
 
@@ -236,8 +236,8 @@ W @'
 <tr><td>달별 자료 · 결과</td><td><code>C:\ai\기초자료\YYYYMM\</code> (결과: mesN월.xls, ekfmsrj.html, 제출본\, 백업\)</td></tr>
 <tr><td>모아보기 · 이 페이지</td><td><code>C:\ai\기초자료\index.html</code> · <code>C:\ai\기초자료\정리.html</code></td></tr>
 <tr><td>도구</td><td><code>C:\ai\도구\</code> (월마감_준비 · 반영 · HTML · 제출본_만들기 · 제출전_점검 · 모아보기 · 정리, 사용법.txt)</td></tr>
-<tr><td>정해 둔 목록</td><td><code>C:\ai\매월마감\</code> (기타매출_지정 · 출고나눔_지정 · 회계당월_확인 · 작년출고_올해매출 .csv)</td></tr>
-<tr><td>그쪽 통합 파일 · 대조</td><td><code>C:\ai\매월마감\국내·해외영업 MES매칭 통합(2026-01~10).xlsx</code> · 대조 도구 <code>C:\ai\도구\MES매칭대조\</code></td></tr>
+<tr><td>정해 둔 목록</td><td><code>C:\ai\매월마감\목록_참고\</code> (기타매출_지정 · 출고나눔_지정 · 회계당월_확인 · 작년출고_올해매출 .csv)</td></tr>
+<tr><td>그쪽 통합 파일 · 대조</td><td><code>C:\ai\매월마감\목록_참고\국내·해외영업 MES매칭 통합(2026-01~10).xlsx</code> · 대조 도구 <code>C:\ai\도구\MES매칭대조\</code></td></tr>
 <tr><td>새로 받은 MES (11/30)</td><td><code>C:\ai\기초자료\MES_재다운로드\</code> (예전 MES는 각 달 백업\mesN월_MES원본_…_예전MES.xls)</td></tr>
 </tbody></table></div>
 '@

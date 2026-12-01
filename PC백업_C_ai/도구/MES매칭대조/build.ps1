@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $W = 'C:\Users\user\AppData\Local\Temp\claude\d3df15a30ffc05d5\ac480345-177e-4ecb-8db7-e819891326b4\scratchpad\mesmatch'
 . (Join-Path $W 'common.ps1')
-$OUT = 'C:\ai\매월마감\MES매칭 통합 ↔ 내 월마감 대조(2026-01~10).xlsx'
+$OUT = 'C:\ai\매월마감\목록_참고\MES매칭 통합 ↔ 내 월마감 대조(2026-01~10).xlsx'
 function F($d) { '{0:N0}' -f [decimal]$d }
 
 # ---------- 거래처×월 판단 ----------
