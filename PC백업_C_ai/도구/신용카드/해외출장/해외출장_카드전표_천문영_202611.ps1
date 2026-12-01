@@ -6,7 +6,7 @@
 #   미지급금 = 경남카드 99709 / 비용 줄 거래처는 코드 없이 거래처명에 가맹점명만 / 계정 834(해외출장비, 판관비) = 사용자가 말한 "800번대"
 $ErrorActionPreference = 'Stop'
 $Template = 'C:\ai\매월마감\해외자동전표\자동전표처리(일반) 양식.xlsx'
-$OutDir = "$env:USERPROFILE\Desktop\지출결의서\결과"
+$OutDir = "C:\ai\지출결의서\결과"
 $stamp = Get-Date -Format 'yyyyMMdd'
 $upload = Join-Path $OutDir "해외출장_카드자동전표_천문영_$stamp.xlsx"
 $review = Join-Path $OutDir "해외출장_카드자동전표_천문영_$($stamp)_검토.xlsx"

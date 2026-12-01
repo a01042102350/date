@@ -1,5 +1,5 @@
 ﻿param(
-  [string]$File = ''    # 검사할 업로드 엑셀. 비우면 바탕화면\지출결의서 의 가장 최근 것
+  [string]$File = ''    # 검사할 업로드 엑셀. 비우면 C:\ai\지출결의서 의 가장 최근 것
 )
 # 만들어진 자동전표 엑셀에서 카드 거래처코드가 규칙대로 들어갔는지 검사한다
 #   미지급금(2530000) 거래처 / 부가세줄(1350000)의 결제카드(CT_NB)
@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $CODE = @{ '기업' = '99706'; '경남' = '99709'; '농협' = '99708'; '현대' = '99903'; '하나' = '99905'; '국민' = '99701' }
 
 if (-not $File) {
-  $File = (Get-ChildItem "$env:USERPROFILE\Desktop\지출결의서\결과" -Filter '지출결의_카드자동전표_*.xlsx' |
+  $File = (Get-ChildItem "C:\ai\지출결의서\결과" -Filter '지출결의_카드자동전표_*.xlsx' |
       Where-Object { $_.Name -notlike '*_검토*' -and $_.Name -notlike '*_분개확인*' } |
       Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }

@@ -1,6 +1,6 @@
 ﻿param(
   [string]$Voucher = '',     # 카드 자동전표 업로드 파일 (비우면 결과 폴더의 가장 최근 것)
-  [string]$OutDir = "$env:USERPROFILE\Desktop\지출결의서\결과",
+  [string]$OutDir = "C:\ai\지출결의서\결과",
   [string]$TradeList = "$env:TEMP\카드전표\거래처목록.json",
   [switch]$Pause             # 바로가기로 실행할 때: 끝나면 창을 바로 닫지 않고 기다림
 )

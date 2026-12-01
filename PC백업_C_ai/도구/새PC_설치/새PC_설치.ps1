@@ -30,7 +30,7 @@ if (Test-Path "$repo\PC백업_C_ai") { robocopy "$repo\PC백업_C_ai" "C:\ai" @o
 
 "5) 클로드 메모리"
 $mem = Join-Path $env:USERPROFILE ".claude\projects\c--ai\memory"; New-Item -ItemType Directory -Force $mem | Out-Null
-if (Test-Path "C:\ai\새PC_설치\클로드메모리") { robocopy "C:\ai\새PC_설치\클로드메모리" $mem @o | Out-Null } elseif (Test-Path "$here\클로드메모리") { robocopy "$here\클로드메모리" $mem @o | Out-Null }
+if (Test-Path "C:\ai\도구\새PC_설치\클로드메모리") { robocopy "C:\ai\도구\새PC_설치\클로드메모리" $mem @o | Out-Null } elseif (Test-Path "$here\클로드메모리") { robocopy "$here\클로드메모리" $mem @o | Out-Null }
 "   $mem"
 
 "6) 10분 자동 동기화 등록"

@@ -1,8 +1,10 @@
 ﻿# C:\ai ↔ GitHub 자동 동기화 — 작업 스케줄러가 10분마다 실행. 노트북·데스크탑 모두 개인 저장소 date 한 곳으로
 
-# 바탕화면 도구(영수증·카드) 중 스크립트만 C:\ai로 복사해서 같이 백업 — 엑셀·PDF 같은 자료는 안 올림 (사용자 결정 2026-11-19)
-#   다른 PC에서 쓰려면 C:\ai\도구\신용카드\ 안의 파일을 그 PC 바탕화면\ai\신용카드 ai\ 로 복사하면 된다
-$deskTool = Join-Path $env:USERPROFILE 'Desktop\ai\신용카드 ai'
+# 지출결의서 도구(영수증·카드) 중 스크립트만 C:\ai\도구\신용카드로 복사해서 같이 백업 — 엑셀·PDF 같은 자료는 안 올림 (사용자 결정 2026-11-19)
+#   2026-12-01: 바탕화면\지출결의서 → C:\ai\지출결의서, 바탕화면\ai\신용카드 ai → C:\ai\지출결의서\도구 로 옮김
+#   C:\ai\지출결의서 폴더 자체는 GitHub에 안 올림(아래 $opt3의 /XD) — 카드 전표·영수증 자료라서
+#   다른 PC에서 쓰려면 C:\ai\도구\신용카드\ 안의 파일을 그 PC C:\ai\지출결의서\도구\ 로 복사하면 된다
+$deskTool = 'C:\ai\지출결의서\도구'
 if (Test-Path $deskTool) {
   $toolBak = 'C:\ai\도구\신용카드'
   New-Item -ItemType Directory -Force $toolBak | Out-Null
@@ -63,8 +65,9 @@ robocopy "$repo\기초자료" $local @opt | Out-Null     # GitHub → PC
 robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
 
 # C:\ai 나머지 전부 ↔ PC백업_C_ai/ — 노트북 ↔ 데스크탑 연동 (데스크탑 방식 합침 2026-11-06). 기초자료·.git·동기화기록은 제외
+#   C:\ai\지출결의서 도 제외 (2026-12-01, 카드 전표·영수증 자료 — 공개 저장소에 올리면 안 됨)
 $all = "C:\ai"; $bak = "$repo\PC백업_C_ai"
-$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\기초자료", "$bak\.git", "$bak\기초자료", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\기초자료", "$all\지출결의서", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy $bak $all @opt3 | Out-Null     # GitHub → PC
 robocopy $all $bak @opt3 | Out-Null     # PC → GitHub
 # 빈 폴더 표시용 .gitkeep (PC 쪽으로는 안 가져옴)

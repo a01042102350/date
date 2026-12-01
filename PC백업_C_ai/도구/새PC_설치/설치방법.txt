@@ -7,11 +7,11 @@
 방법 1) GitHub에서 받기
   1. https://github.com/a01042102350/date 에 들어감 (비공개면 로그인)
   2. 초록 "Code" → Download ZIP → 압축 풀기
-  3. 그 안의 "PC백업_C_ai\새PC_설치" 폴더에서 "새PC_설치.ps1"을 마우스 오른쪽 → "PowerShell에서 실행"
+  3. 그 안의 "PC백업_C_ai\도구\새PC_설치" 폴더에서 "새PC_설치.ps1"을 마우스 오른쪽 → "PowerShell에서 실행"
      (실행이 막히면: 시작 → PowerShell 열고
       powershell -ExecutionPolicy Bypass -File "폴더경로\새PC_설치.ps1")
   4. 로그인 창이 뜨면 GitHub a01042102350 계정으로 로그인
-  또는 그 PC의 클로드에게 "GitHub a01042102350/date 의 PC백업_C_ai\새PC_설치 로 설치해줘"라고 말하기
+  또는 그 PC의 클로드에게 "GitHub a01042102350/date 의 PC백업_C_ai\도구\새PC_설치 로 설치해줘"라고 말하기
 
 방법 2) 이 폴더(새PC_설치)를 USB·메일로 옮겨서 위 3~4번
 
