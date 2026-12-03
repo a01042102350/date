@@ -1,13 +1,13 @@
-# 수입 AL 예상 단가 — 매달 1~2일 실행 (2026-12-03 만듦)
+﻿# 수입 AL 예상 단가 — 매달 1~2일 실행 (2026-12-03 만듦)
 #   1) 한국비철금속협회 가격정보 게시판의 'YYYY년 M월 LME 평균가격' 글 첨부 엑셀(날짜별 LME Cash Seller) → [한국비철금속협회] 시트에 쌓기
 #   2) 서울외국환중개 매매기준율(USD) → [환율] 시트에 쌓기
 #   3) 지난 달 (NEW) 시트를 복사해 'YY년MM월(NEW)' 시트 만들기 (날짜·제목·작성일자·월 표·평균 범위·월말환율 칸)
 #   사용: 'AL 단가 만들기' 바로가기 더블클릭 (묻는 것 없이 지난 달로 돎) / 다른 달: -YM 202612
 #   규칙(사용자 12/3): 계산식은 26년 10월 방식 그대로 복사, 9월 시트는 안 고침, 프리미엄은 지난 달 값 이어 받고 분기 첫 달(1·4·7·10월)엔 노란 칸으로 알림
-param([string]$YM)
+param([string]$YM, [string]$XlsFile, [switch]$Test)   # -XlsFile: 다른 파일에 시험 / -Test: 끝나고 엑셀 안 열고 바로 닫힘
 $ErrorActionPreference = 'Stop'
 $base = Split-Path -Parent $PSScriptRoot
-$xlsPath = Join-Path $base '26년 수입 AL 예상 단가.xls'
+$xlsPath = $(if ($XlsFile) { $XlsFile } else { Join-Path $base '26년 수입 AL 예상 단가.xls' })
 function Say($t, $c = 'White') { Write-Host $t -ForegroundColor $c }
 . 'C:\ai\도구\엑셀없이_xlsx읽기.ps1'
 $xl = $null; $mine = @(); $wb = $null
@@ -35,7 +35,7 @@ try {
   if (-not $seq) { throw "협회 게시판에 '$title' 글이 아직 없어요 (보통 다음 달 1일 오전에 올라와요). 올라온 뒤 다시 실행해 주세요." }
   $r = Invoke-WebRequest "$($site)?act=bbs&subAct=view&bid=price&page=1&order_type=desc&seq=$seq" -UseBasicParsing -TimeoutSec 30
   $html = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
-  $official = $null; $om = [regex]::Match($html, "$($Y)년 $($Mo)월 평균가격.*?Primary Aluminium\s*:\s*([\d.]+)", 'Singleline'); if ($om.Success) { $official = [double]$om.Groups[1].Value }
+  $official = $null; $plain = ($html -replace '<[^>]+>', ' ' -replace '&nbsp;', ' ' -replace '\s+', ' '); $om = [regex]::Match($plain, "$($Y)년 $($Mo)월 평균가격.*?Primary Aluminium\s*:\s*([\d.]+)"); if ($om.Success) { $official = [double]$om.Groups[1].Value }
   $files = @([regex]::Matches($html, 'act=filedown&(?:amp;)?srl=2&(?:amp;)?file_seq=(\d+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
   if (-not $files.Count) { throw "'$title' 글에 첨부 파일이 없어요" }
   $dlDir = Join-Path $base "협회 자료\$YM"; New-Item -ItemType Directory -Force $dlDir | Out-Null
@@ -82,7 +82,7 @@ try {
   $lock = Join-Path (Split-Path $xlsPath) ('~$' + (Split-Path $xlsPath -Leaf))
   if (Test-Path -LiteralPath $lock) { throw "엑셀 파일이 열려 있어요. '26년 수입 AL 예상 단가.xls'를 닫고 다시 실행해 주세요." }
   $bakDir = Join-Path $base '백업'; New-Item -ItemType Directory -Force $bakDir | Out-Null
-  Copy-Item -LiteralPath $xlsPath -Destination (Join-Path $bakDir ("26년 수입 AL 예상 단가_{0}.xls" -f (Get-Date -Format 'yyyyMMdd_HHmmss')))
+  if (-not $Test) { Copy-Item -LiteralPath $xlsPath -Destination (Join-Path $bakDir ("26년 수입 AL 예상 단가_{0}.xls" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))) }
   $before = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
   $xl = New-Object -ComObject Excel.Application
   $mine = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | ForEach-Object Id)
@@ -154,14 +154,14 @@ try {
     else {
       $ws.Range("B$($tr - 1)").Value2 = [double]$prev.Range('I9').Value2; $ws.Range("C$($tr - 1)").Value2 = [double]$prev.Range('I10').Value2
       $ws.Range("D$($tr - 1)").Value2 = [double]$prev.Range('I12').Value2; $ws.Range("E$($tr - 1)").Value2 = [double]$prev.Range('I15').Value2
-      [void]$ws.Range("B$($tr - 1):E$($tr - 1)").Copy(); [void]$ws.Range("B$($tr):E$tr").PasteSpecial(-4122); $xl.CutCopyMode = $false
+      [void]$ws.Range("B$($tr - 1):E$($tr - 1)").Copy($ws.Range("B$tr"))   # 서식 맞추기 (값은 아래에서 수식으로 덮어씀)
     }
     $ws.Range("B$tr").Formula = '=I9'; $ws.Range("C$tr").Formula = '=I10'; $ws.Range("D$tr").Formula = '=I12'; $ws.Range("E$tr").Formula = '=I15'
     if ($tr -lt 16) { $ws.Range("B$($tr + 1):E16").ClearContents() }
     # 분기 첫 달: MJP가 바뀌니 노란 칸으로 표시
     if ($Mo -in 1, 4, 7, 10) { $ws.Range('I6:I8').Interior.Color = 0x00FFFF; $q = [math]::Ceiling($Mo / 3); Say "  ★ $($q)분기 첫 달이에요. HYDRO가 준 새 MJP·베이스 프리미엄을 '$newName' 시트 I6·I7(노란 칸)에 넣어 주세요. 지금은 지난 달 값 그대로예요." Magenta }
     if ("$($ws.Range('I14').Formula)" -match '0\.99') { Say '  주의: I14 계산식이 예전(×0.99) 방식이에요. 10월 방식인지 확인해 주세요.' Red }
-    $ws.Activate(); $ws.Range('A1').Select() | Out-Null
+    try { $ws.Activate(); [void]$ws.Range('A1').Select() } catch { }
   }
   $xl.Calculate()
   $ws = $wb.Worksheets.Item($newName)
@@ -172,12 +172,11 @@ try {
   if ($official) { if ([math]::Abs($res['LME 평균'] - $official) -lt 0.01) { Say "  LME 평균이 협회 발표값($official)과 같아요 ✓" Green } else { Say ("  주의: LME 평균 {0:N2}이 협회 발표값 {1}과 달라요 — 빠진 날짜가 없는지 확인" -f $res['LME 평균'], $official) Red } }
   $wb.Close($false); $wb = $null
   Say "`n끝! 엑셀을 엽니다." Cyan
-  Start-Process -FilePath $xlsPath
-  Say "10초 뒤 이 창은 저절로 닫혀요." Green; Start-Sleep -Seconds 10
+  if (-not $Test) { Start-Process -FilePath $xlsPath; Say "10초 뒤 이 창은 저절로 닫혀요." Green; Start-Sleep -Seconds 10 }
 } catch {
   Say "`n오류가 났어요: $($_.Exception.Message)" Red
   Say '이 창 화면을 그대로 캡처해서 Claude에게 보여 주세요. (엑셀 파일은 바뀌지 않았어요 — 저장 전에 멈춤)' Yellow
-  [void](Read-Host "`n(캡처한 뒤) Enter를 누르면 창이 닫혀요")
+  if (-not $Test) { [void](Read-Host "`n(캡처한 뒤) Enter를 누르면 창이 닫혀요") }
 } finally {
   if ($wb) { try { $wb.Close($false) } catch { } }
   if ($xl) { try { $xl.Quit() } catch { }; [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl); Start-Sleep -Milliseconds 800 }
