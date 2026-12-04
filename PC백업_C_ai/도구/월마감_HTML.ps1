@@ -9,8 +9,10 @@ if (-not $Out) { $Out = Join-Path (Split-Path $XlsPath -Parent) 'ekfmsrj.html' }
 # 설명 문구는 9월에 맞춰 적혀 있음 → 다른 달이면 달·시트 이름을 바꿔 보여 줌
 function MT($s) {
   if ($YM -eq 202609 -or -not $s) { return $s }
-  $s = $s -replace 'mes9월', $sheetName -replace '9월라인', $lineName -replace '26\.09\(NEW\)', "$yy2.$mm2(NEW)" -replace '\(2026\.09\)', "($yy.$mm2)" -replace '10/01', "$nx/01"
+  # 2026-12-04: 먼저 '{SH}'·'{LN}' 같은 자리표로 바꾼 뒤 맨 끝에 채움 (예전엔 mes9월→mes10월이 된 뒤 '10월'→'11월'로 한 번 더 바뀌어 10월 페이지에 mes11월이 나왔음)
+  $s = $s -replace '10월부터', '{FROM10}' -replace 'mes9월', '{SH}' -replace '9월라인', '{LN}' -replace '26\.09\(NEW\)', '{NEWSH}' -replace '\(2026\.09\)', '{ACC}' -replace '10/01', '{NX01}'
   $s = $s -replace '10월', '{N}' -replace '9월', '{M}' -replace '\{N\}', $nLab -replace '\{M\}', $mLab
+  $s = $s.Replace('{FROM10}', '10월부터').Replace('{SH}', $sheetName).Replace('{LN}', $lineName).Replace('{NEWSH}', "$yy2.$mm2(NEW)").Replace('{ACC}', "($yy.$mm2)").Replace('{NX01}', "$nx/01")
   $s -replace 'PDF 매출내역서', '매출내역서 엑셀' -replace '/PDF', '/매출내역서' -replace '= PDF', '= 매출내역서' -replace '\(PDF\)', '(매출내역서)'
 }
 $ErrorActionPreference = 'Stop'
@@ -111,17 +113,20 @@ try {
     $mIdx = if ($s.Key -eq 'mes') { [array]::IndexOf($hd, '메모') + 1 } else { 0 }; $spG = ''   # ② 접어 두기: 메모 '[나눔 k/n]' 줄 (2026-11-30)
     for ($i = 2; $i -le $last; $i++) {
       if ("$($v[$i,1])" -match '^\[(결과|안내)\]' -or ($s.Key -eq 'taxerr' -and -not ("$(@(1..$nc | % { $v[$i,$_] }) -join '')".Trim()))) { if ("$($v[$i,1])".Trim()) { $notes[$s.Key] += @("$($v[$i,1])".Trim()) }; $skipN++; continue }
+      # 2026-12-04: 표 안의 '합계'·'소계'·'TOTAL' 줄은 보여 주되 건수(머리말·탭 숫자·보기 숫자)에서는 뺌
+      $isTot = @(1..[math]::Min(3, $nc) | ? { "$($v[$i,$_])".Trim() -in '합계', '소계', 'TOTAL' }).Count -gt 0
+      if ($isTot) { $skipN++ }
       if ($s.Key -eq 'mes' -and $guIdx -gt 0) { $gu0 = "$($v[$i,$guIdx])".Trim(); if ($gu0 -ne $prevGu) { $prevGu = $gu0; [void]$t.Append("<tr class=`"sep`"><td colspan=`"$nc`">▼ $(HE $gu0) ($($guCnt[$gu0])줄 · 품번 → 출고일 순)</td></tr>") } }
       $red = @{}; foreach ($j in $redIdx) { if ([int]$ws.Cells($i, $j).Interior.Color -eq 255) { $red[$j] = $true } }
       $cls = ''
       if ($s.Key -eq 'err') { $k = "$($v[$i,1])"; $cls = if ($k -eq '에러') { 'need' } elseif ($k -eq '알림') { 'warn' } else { '' } }
       elseif ($red.Count) { $cls = 'need' }
-      if ($cls -eq 'need') { $need++ }
+      if ($cls -eq 'need' -and -not $isTot) { $need++ }
       $trA = if ($cls) { ' class="' + $cls + '"' } else { '' }
       $rt = (@(1..$nc | % { "$($v[$i,$_])" }) -join ' '); $tg = @()
       if ($cls -eq 'need') { $tg += $(if ($s.Key -eq 'err') { '에러' } else { '빨간 칸' }) } elseif ($cls -eq 'warn') { $tg += '알림' }; if ($s.Key -eq 'err' -and "$($v[$i,1])" -eq '참고') { $tg += '참고' }
       foreach ($td0 in $tagDefs) { if ($rt -match $td0[1]) { $tg += $td0[0] } }
-      $tg = @($tg | select -Unique); foreach ($x0 in $tg) { $tagCnt[$s.Key][$x0]++ }; $trA += ' data-tags="' + (HE ($tg -join ',')) + '"'
+      $tg = @($tg | select -Unique); if (-not $isTot) { foreach ($x0 in $tg) { $tagCnt[$s.Key][$x0]++ } }; $trA += ' data-tags="' + (HE ($tg -join ',')) + '"'
       $spBtn = ''
       if ($mIdx -gt 0 -and "$($v[$i,$mIdx])" -match '^\[나눔 (\d+)/(\d+)\]') {
         if ($matches[1] -eq '1') { $spG = "g$i"; $spBtn = "<button type=`"button`" class=`"fold-btn`" data-g=`"$spG`" aria-expanded=`"false`">▶ 청구서 $($matches[2])장</button>"; $trA += " data-grp=`"$spG`"" }
