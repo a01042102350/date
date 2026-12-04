@@ -22,6 +22,7 @@ function Cols-Of([string]$it) {
     '^인보이스' { return @('인보이스 번호') }
     '출고Lot' { return @('출고Lot') }
     '전자세금계산서' { return @('전자세금계산서 금액') }
+    '라인구분' { return @('사형', '자동', '금형 주조', '가공1(2공장)', '가공2(5공장)', '가공3(3공장)') }
     default { return @() }
   }
 }
@@ -31,6 +32,9 @@ function Rows-Of([string]$s) {
 # 사유 → 짧은 이유
 function Label([string]$w) {
   if (-not $w) { return '사유 없음' }
+  if ($w -match '사용자 확인|확인완료') { return '정한 것(확인완료)' }
+  if ($w -match '6칸을 정할 수 없음') { return 'MES 라인구분 확인 필요' }
+  if ($w -match '주조비\+가공비|차액 .*가공에 반영') { return '라인 나눔 차액(가공에 넣음)' }
   if ($w -match '회계 환율을 확인') { return '회계 환율 기준(매매기준율과 다름)' }
   if ($w -match '같은 달 안에서') { return 'BL날짜 차이(같은 달 안)' }
   if ($w -match '이월|BL 미발행|다음 달') { return '다음 달 매출(이월)' }
@@ -46,7 +50,7 @@ function Label([string]$w) {
   $s = ($w -replace '\s+', ' ').Trim(); if ($s.Length -gt 40) { $s = $s.Substring(0, 40) + '…' }; $s
 }
 # 정상으로 볼 짧은 이유 (사용자 결정 2026-11-30·12-04)
-$okLabels = @('회계 환율 기준(매매기준율과 다름)', 'BL날짜 차이(같은 달 안)', '다음 달 매출(이월)', 'MES 내부 환율 차이', '지난달 출고분', '원화 거래', '매출 없음(불량대체·매출 제외)', 'BL날짜 미확정(회계 BL 기준)', '환율 없음', '단수 차이', '국내(전자세금계산서)')
+$okLabels = @('정한 것(확인완료)', '라인 나눔 차액(가공에 넣음)', '회계 환율 기준(매매기준율과 다름)', 'BL날짜 차이(같은 달 안)', '다음 달 매출(이월)', 'MES 내부 환율 차이', '지난달 출고분', '원화 거래', '매출 없음(불량대체·매출 제외)', 'BL날짜 미확정(회계 BL 기준)', '환율 없음', '단수 차이', '국내(전자세금계산서)')
 
 if (-not ('XlPidNs.XlPid' -as [type])) { Add-Type -Namespace XlPidNs -Name XlPid -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);' }
 function Close-MyExcel($app) {
@@ -87,15 +91,22 @@ try {
     for ($i = 2; $i -le $on; $i++) { $w0 = "$($ov[$i,8])".Trim(); if (-not $w0) { continue }
       foreach ($cn in (Cols-Of "$($ov[$i,1])".Trim())) { foreach ($r in (Rows-Of "$($ov[$i,2])")) { $k = "$r|$cn"; if (-not $why[$k]) { $why[$k] = $w0 } elseif ($why[$k] -notlike "*$w0*") { $why[$k] += " / $w0" } } } } }
 
+  # 2-1) 달 폴더 확인완료.csv에 사용자가 정한 해외 출고Lot (항목 '해외 …', 거래처 칸 = 번호) → 그 줄은 정상
+  $okLot = @{}; $okF = Join-Path (Split-Path $XlsPath -Parent) '확인완료.csv'
+  if (Test-Path $okF) { foreach ($o in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o.항목)" -match '^해외' -and "$($o.거래처)".Trim()) { $okLot["$($o.거래처)".Trim().ToUpper()] = "정한 것: $($o.항목)".Trim() } } }
+  $lotKey = { param($x) ((("$x" -split '[,\s]')[0]) -replace "^['`"‘’]+", '').Trim().ToUpper() }
+
   # 3) 빨간 칸(+ 이 도구가 전에 칠한 주황·회색) 판정
   $out = New-Object 'object[,]' ($last - 1), 2
   $cnt = @{ 에러 = 0; 확인 = 0; 정상 = 0 }; $rowCnt = @{ 에러 = 0; 확인 = 0; 정상 = 0 }
   for ($r = 2; $r -le $last; $r++) {
     $lv = 0; $labs = New-Object Collections.ArrayList
+    $rowOk = if ($okLot.Count -and $C['출고Lot']) { $okLot[(& $lotKey $ws.Cells($r, $C['출고Lot']).Value2)] } else { $null }
     for ($j = 1; $j -le $nc; $j++) {
       $cell = $ws.Cells($r, $j); $col0 = [int]$cell.Interior.Color
       if ($col0 -ne $RED -and $col0 -ne $ORG -and $col0 -ne $GRY) { continue }
       $cn = $colName[$j]; $k = "$r|$cn"; $w = $why[$k]; $lab = Label $w; $c1 = $cat[$k]
+      if ($rowOk -and $c1 -ne '에러') { $lab = $rowOk; if ($okLabels -notcontains $lab) { $okLabels += $lab } }
       $verdict = if ($c1 -eq '에러') { '에러' }
                  elseif ($lab -in $okLabels) { '정상' }
                  elseif ($c1 -in '참고', '이월') { '정상' }
