@@ -345,7 +345,7 @@ try {
           if ($blFrom -eq 'src' -and $a.Bl -and [math]::Floor($a.Bl) -ne [math]::Floor($blU)) { $d1 = [DateTime]::FromOADate($blU); $d2 = [DateTime]::FromOADate($a.Bl); $sameM = $d1.Year -eq $d2.Year -and $d1.Month -eq $d2.Month }
           if ($sameM) { $g1 = Get-Fx $a.Bl $cur }
           if ($sameM -and $g1 -and [math]::Abs($g1.Rate - $a.Rate) -lt $(if ($cur -eq 'JPY') { 0.0005 } else { 0.05 })) { $rw += "서울외국환중개 매매기준율 $rate (라인 BL $(DS $blU)) / 회계 환율 $($a.Rate) (회계 BL $(DS $a.Bl)) → BL날짜가 같은 달 안에서 달라 생긴 차이, 회계 환율은 회계 BL날짜 환율과 같음 (참고)" }
-          else { $rRed = $true; $rw += "서울외국환중개 매매기준율 $rate (BL $(DS $blU)) ≠ 회계 환율 $($a.Rate) → 회계 환율을 확인해 주세요 (알림)" }
+          else { $rw += "서울외국환중개 매매기준율 $rate (BL $(DS $blU)) ≠ 회계 환율 $($a.Rate) → 회계 파일 환율 기준으로 봄 (참고)" }   # 2026-12-04 사용자: 회계 파일 기준 (8월 Mercury DSM2608-08 1,441.1) → 빨간색·알림 안 함
         }
       }
     }

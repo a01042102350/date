@@ -35,7 +35,7 @@ function Label([string]$w) {
   if ($w -match '사용자 확인|확인완료') { return '정한 것(확인완료)' }
   if ($w -match '6칸을 정할 수 없음') { return 'MES 라인구분 확인 필요' }
   if ($w -match '주조비\+가공비|차액 .*가공에 반영') { return '라인 나눔 차액(가공에 넣음)' }
-  if ($w -match '회계 환율을 확인') { return '회계 환율 기준(매매기준율과 다름)' }
+  if ($w -match '회계 환율을 확인|회계 파일 환율 기준') { return '회계 환율 기준(매매기준율과 다름)' }
   if ($w -match '같은 달 안에서') { return 'BL날짜 차이(같은 달 안)' }
   if ($w -match '이월|BL 미발행|다음 달') { return '다음 달 매출(이월)' }
   if ($w -match '내부 고정환율|≠ 회계 외화금액|출하기준') { return 'MES 내부 환율 차이' }
@@ -128,9 +128,9 @@ try {
     $ws.Cells(1, $cJ).Value2 = '판정'; $ws.Cells(1, $cY).Value2 = '이유'
     $ws.Range($ws.Cells(1, $cJ), $ws.Cells(1, $cY)).Interior.Color = [int]$ws.Cells(1, 1).Interior.Color
     $ws.Range($ws.Cells(1, $cJ), $ws.Cells(1, $cY)).Font.Bold = $true
-    $ws.Range($ws.Cells(2, $cJ), $ws.Cells($last, $cY)).Value2 = $out
     for ($r = 2; $r -le $last; $r++) {
-      $v0 = $out[($r - 2), 0]; $cl = $ws.Cells($r, $cJ)
+      $v0 = [string]$out[($r - 2), 0]; $cl = $ws.Cells($r, $cJ)
+      $cl.Value2 = $v0; $ws.Cells($r, $cY).Value2 = [string]$out[($r - 2), 1]   # 칸마다 씀 (월마감_반영 안에서 부를 때 2차원 배열 쓰기가 '형 변환' 오류로 실패, 2026-12-04)
       if ($v0 -eq '에러') { $cl.Interior.Color = $RED; $cl.Font.Color = 16777215 } elseif ($v0 -eq '확인') { $cl.Interior.Color = $ORG } elseif ($v0 -eq '정상') { $cl.Interior.Color = $GRY } else { $cl.Interior.ColorIndex = -4142 }
     }
     $ws.Columns($cJ).ColumnWidth = 7; $ws.Columns($cY).ColumnWidth = 42

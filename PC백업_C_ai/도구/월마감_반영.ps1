@@ -1102,6 +1102,8 @@ try {
   $gv = $gs.UsedRange.Value2; $gn = $gs.UsedRange.Rows.Count
   for ($i = 2; $i -le $gn; $i++) { $e = "$($gv[$i,21])"; if ($e -match '≠|비교 불가|금액 다름|입력이 빠졌는지') { [void]$errs.Add(@('해외매출', "해외매출 R$i", "$($gv[$i,4])", "$($gv[$i,2])", '회계', '', "$($gv[$i,20])", $e)) } }
   foreach ($x in @($domErr) + @($domNote) + @($amtEdits)) { [void]$errs.Add($x) }   # 국내매출: 세금계산서·MES 한쪽에만 있는 건
+  # 2026-12-04 사용자: 회계 환율 ≠ 매매기준율은 회계 파일 기준 → 예전에 만든 '(알림)' 문구도 참고로 바꿈 (8월 Mercury DSM2608-08)
+  foreach ($x in $errs) { if ("$($x[7])" -match '회계 환율을 확인해 주세요 \(알림\)') { $x[7] = "$($x[7])" -replace '회계 환율을 확인해 주세요 \(알림\)', '회계 파일 환율 기준으로 봄 (참고)' } }
   # 원자료 → 숨김 시트 '오류원본' (다음 실행 때 다시 읽음)
   if ($have['오류원본']) { $have['오류원본'].Visible = -1; $have['오류원본'].Delete() }
   $rs = $wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $rs.Name = '오류원본'
@@ -1355,3 +1357,5 @@ try {
   "`n== 해외매출 에러내용(불일치)"; $gsNotes
   "`n== 오류목록 '에러' 분류"; $errList
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
+# 2026-12-04 빨간 칸 정리(A+C): MES 시트 빨간 칸 → 에러 빨강 / 확인 주황 / 정상 연한 회색 + '판정'·'이유' 칸·필터
+"`n== 빨간 칸 정리"; & "$PSScriptRoot\빨간칸_정리.ps1" -YM $YM

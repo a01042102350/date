@@ -41,8 +41,8 @@ $rateCols = '환율', '기초자료환율', '환율(회계)'
 $centerCols = 'NO', '출고일', 'BL날짜', '인보이스 번호', '수출면장 번호', '구분', '품목구분', '품번', '라인구분', '가공구분', '출고Lot', '담당자', '통화', '분류', '인보이스/Lot', '고객사', '수출면장 번호(회계)', 'BL날짜(회계)', '고객사(MES)', '사업자번호', '작성일', '세금계산서 일련번호'
 $memoCols ='메모', '에러내용', '사유', '비교 출처', '출처 기준처', '품명', '기준값(회계·MES)', '비교값', 'MES 행', '항목', '이월 사유', '참고'
 $sheets = @(
-  @{ Key = 'mes'; Name = $sheetName;     Title = 'MES 출고 데이터'; RedCols = 'BL날짜','인보이스 번호','환율','기초자료환율','달러','기초자료달러','수출면장 번호','출고Lot'
-     Desc = 'MES 9월 출고 1행 = 1품목(맨 아래 TOTAL 제외). 출고Lot = 인보이스 번호. 빨간 칸 = 회계 기준과 다르거나 자료 없음(사유는 오류목록). 기초자료환율·기초자료달러 = 9월라인/PDF 값(달러는 MES 금액 비율로 행에 배분, 신코·코마츠는 엔화).' }
+  @{ Key = 'mes'; Name = $sheetName;     Title = 'MES 출고 데이터'; RedCols = 'BL날짜','인보이스 번호','환율','기초자료환율','달러','기초자료달러','수출면장 번호','출고Lot','사형','자동','금형 주조','가공1(2공장)','가공2(5공장)','가공3(3공장)'
+     Desc = 'MES 9월 출고 1행 = 1품목(맨 아래 TOTAL 제외). 출고Lot = 인보이스 번호. 칸 색: 빨강 = 에러(고칠 것) / 주황 = 확인(한 번 볼 것) / 연한 회색 = 회계와 다르지만 이유가 있는 정상(이월·MES 내부 환율 등). 맨 앞 "판정"·"이유" 칸으로 골라 보세요(사유 자세히는 오류목록). 기초자료환율·기초자료달러 = 9월라인/PDF 값(달러는 MES 금액 비율로 행에 배분, 신코·코마츠는 엔화).' }
   @{ Key = 'sum'; Name = '해외매출'; Title = '해외매출'; RedCols = '*'
      Desc = '9월 해외매출(옛 면장별합계). 회계 파일 줄 중 회색(다음 달 이월) 제외. 면장 있는 줄 = 제품매출(신코·코마츠는 PDF 매출내역서 기준, 그 외는 MES, MES에 없는 전월 출고분은 9월라인 참고). 면장 없는 줄(관세·툴링비·중자비·선급비 등) = 기타매출(연한 색 줄, 맨 끝 "매출 종류" 칸에 종류). 합계 = 회계 당월 매출(아트라스는 국내매출). 빨간 칸 = 회계와 다름(에러내용 열 참고).' }
   @{ Key = 'dom'; Name = '국내매출'; Title = '국내매출'; RedCols = '*'
@@ -102,10 +102,13 @@ try {
     $isDate = @($hd | % { $_ -match '날짜|출고일' })
     $last = $nr; if ("$($v[$nr,1])".Trim() -in 'TOTAL', '합계') { $last = $nr - 1 }
     $redIdx = if ($s.RedCols -eq '*') { 1..$nc } elseif ($s.RedCols) { @(for ($j = 1; $j -le $nc; $j++) { if ($s.RedCols -contains $hd[$j-1]) { $j } }) } else { @() }
+    # 2026-12-04 빨간 칸 정리(A+C): MES 탭은 '판정'·'이유' 칸을 맨 앞에 보여 줌 (엑셀에서는 맨 끝)
+    $ord = @(1..$nc); $jP = [array]::IndexOf($hd, '판정') + 1; $jY = [array]::IndexOf($hd, '이유') + 1
+    if ($s.Key -eq 'mes' -and $jP -gt 0 -and $jY -gt 0) { $ord = @($jP, $jY) + @(1..$nc | ? { $_ -ne $jP -and $_ -ne $jY }) }
     $t = New-Object System.Text.StringBuilder; $need = 0
     [void]$t.Append("<table id=`"t-$($s.Key)`"><thead><tr>")
     if ($s.Key -eq 'err') { [void]$t.Append("<th scope=`"col`">해결</th>") }
-   foreach ($h in $hd) { $lab = if ($unit[$h]) { "$h ($($unit[$h]))" } else { $h }; [void]$t.Append("<th scope=`"col`">$(HE $lab)</th>") }
+   foreach ($j0 in $ord) { $h = $hd[$j0-1]; $lab = if ($unit[$h]) { "$h ($($unit[$h]))" } else { $h }; [void]$t.Append("<th scope=`"col`">$(HE $lab)</th>") }
     [void]$t.Append("</tr></thead><tbody>")
     $skipN = 0; $tagCnt[$s.Key] = @{}
     $guIdx = [array]::IndexOf($hd, '구분') + 1; $prevGu = $null; $guCnt = @{}   # MES 탭: 국내(위)·해외(아래) 제목 줄
@@ -117,14 +120,16 @@ try {
       $isTot = @(1..[math]::Min(3, $nc) | ? { "$($v[$i,$_])".Trim() -in '합계', '소계', 'TOTAL' }).Count -gt 0
       if ($isTot) { $skipN++ }
       if ($s.Key -eq 'mes' -and $guIdx -gt 0) { $gu0 = "$($v[$i,$guIdx])".Trim(); if ($gu0 -ne $prevGu) { $prevGu = $gu0; [void]$t.Append("<tr class=`"sep`"><td colspan=`"$nc`">▼ $(HE $gu0) ($($guCnt[$gu0])줄 · 품번 → 출고일 순)</td></tr>") } }
-      $red = @{}; foreach ($j in $redIdx) { if ([int]$ws.Cells($i, $j).Interior.Color -eq 255) { $red[$j] = $true } }
+      $red = @{}; $org = @{}; $gry = @{}   # 빨강 = 에러 / 주황(9226239) = 확인 / 연한 회색(14277081) = 정상(이유 있음) — 빨간칸_정리.ps1이 칠함
+      foreach ($j in $redIdx) { $k0 = [int]$ws.Cells($i, $j).Interior.Color; if ($k0 -eq 255) { $red[$j] = $true } elseif ($k0 -eq 9226239) { $org[$j] = $true } elseif ($k0 -eq 14277081) { $gry[$j] = $true } }
       $cls = ''
       if ($s.Key -eq 'err') { $k = "$($v[$i,1])"; $cls = if ($k -eq '에러') { 'need' } elseif ($k -eq '알림') { 'warn' } else { '' } }
       elseif ($red.Count) { $cls = 'need' }
+      elseif ($org.Count) { $cls = 'warn' }
       if ($cls -eq 'need' -and -not $isTot) { $need++ }
       $trA = if ($cls) { ' class="' + $cls + '"' } else { '' }
       $rt = (@(1..$nc | % { "$($v[$i,$_])" }) -join ' '); $tg = @()
-      if ($cls -eq 'need') { $tg += $(if ($s.Key -eq 'err') { '에러' } else { '빨간 칸' }) } elseif ($cls -eq 'warn') { $tg += '알림' }; if ($s.Key -eq 'err' -and "$($v[$i,1])" -eq '참고') { $tg += '참고' }
+      if ($cls -eq 'need') { $tg += $(if ($s.Key -eq 'err') { '에러' } else { '빨간 칸' }) } elseif ($cls -eq 'warn') { $tg += $(if ($s.Key -eq 'err') { '알림' } else { '확인' }) }; if ($s.Key -eq 'err' -and "$($v[$i,1])" -eq '참고') { $tg += '참고' }
       foreach ($td0 in $tagDefs) { if ($rt -match $td0[1]) { $tg += $td0[0] } }
       $tg = @($tg | select -Unique); if (-not $isTot) { foreach ($x0 in $tg) { $tagCnt[$s.Key][$x0]++ } }; $trA += ' data-tags="' + (HE ($tg -join ',')) + '"'
       $spBtn = ''
@@ -137,15 +142,17 @@ try {
         $trA += ' data-id="' + (HE $rid) + '"'
         [void]$t.Append("<tr$trA><td class=`"c`"><input type=`"checkbox`" class=`"done`" aria-label=`"해결`"></td>")
       } else { [void]$t.Append("<tr$trA>") }
-      for ($j = 1; $j -le $nc; $j++) {
+      foreach ($j in $ord) {
         $hn = $hd[$j-1]; $c = Fmt $v[$i,$j] $isDate[$j-1] $hn
-        $cc = @(); if ($red[$j]) { $cc += 'st-bad' }; if ($unit[$hn] -and $c -match '^-?[\d,]+(\.\d+)?$') { $cc += 'num' }; if ($hn -eq '세금계산서 일련번호') { $cc += 'ser' } elseif ($memoCols -contains $hn) { $cc += 'memo' } elseif ($centerCols -contains $hn) { $cc += 'c' }
+        $cc = @(); if ($red[$j]) { $cc += 'st-bad' } elseif ($org[$j]) { $cc += 'st-warn' } elseif ($gry[$j]) { $cc += 'st-ok' }
+        if ($s.Key -eq 'mes' -and $j -eq $jP) { $cc += $(switch ($c) { '에러' { 'v-err' } '확인' { 'v-chk' } '정상' { 'v-ok' } default { 'c' } }) } elseif ($s.Key -eq 'mes' -and $j -eq $jY) { $cc += 'memo' }
+        if ($unit[$hn] -and $c -match '^-?[\d,]+(\.\d+)?$') { $cc += 'num' }; if ($hn -eq '세금계산서 일련번호') { $cc += 'ser' } elseif ($memoCols -contains $hn) { $cc += 'memo' } elseif ($centerCols -contains $hn) { $cc += 'c' }
         if ($s.Key -eq 'err' -and $j -eq 1 -and $c -eq '에러') { $cc += 'st-bad' }
         if ($s.Key -eq 'mes' -and $chkCols -contains $hn) { $mkId = "$($v[$i,1])|$hn"; [void]$t.Append("<td class=`"c`"><input type=`"checkbox`" class=`"mk`" data-k=`"$(HE $mkId)`" aria-label=`"$hn`"$(if ($c -in '☑', '1') { ' checked' })></td>"); continue }   # 사람이 직접 체크하는 칸 (엑셀 1 = ☑)
         $ttl = ''   # 직접 수정한 단가·금액(연한 노랑) → 표시 + 원래 금액을 말풍선으로
         if ($s.Key -eq 'mes' -and $hn -in '단가', '금액' -and [int]$ws.Cells($i, $j).Interior.Color -eq 13434879) { $cc += 'edited'; try { $ttl = "$($ws.Cells($i, $j).Comment.Text())".Trim() } catch { $ttl = '수정됨' } }
         $tdA = if ($cc) { ' class="' + ($cc -join ' ') + '"' } else { '' }; if ($ttl) { $tdA += ' title="' + (HE $ttl) + '"' }
-        if ($j -eq 1 -and $spBtn) { [void]$t.Append("<td$tdA>$(HE $c) $spBtn</td>"); continue }
+        if ($j -eq $ord[0] -and $spBtn) { [void]$t.Append("<td$tdA>$(HE $c) $spBtn</td>"); continue }
         [void]$t.Append("<td$tdA>$(HE $c)</td>")
       }
       [void]$t.Append("</tr>")
@@ -160,9 +167,9 @@ try {
 $gptPrompt = "이 페이지의 'README'를 먼저 읽고, 'MES 출고 데이터'의 빨간 칸(st-bad)과 '오류목록'의 분류 열을 기준으로 분석해줘. 비교 기준은 회계 파일이고, 신코·코마츠 행의 기초자료달러는 엔화 금액이야. '이월매출'(10월로 넘어가는 건)과 '참고'는 정상이니 '에러'만 정리해줘."
 foreach ($s0 in $sheets) { $s0.Desc = MT $s0.Desc }; $readme = @($readme | % { ,@($_[0], (MT $_[1])) }); $gptPrompt = MT $gptPrompt
 $css = @'
-:root{--bg:#ffffff;--fg:#1e2a2a;--muted:#5b6b6a;--line:#d5dddc;--head:#0f3d3e;--headfg:#ffffff;--tint:#e6f0ee;--alt:#f6f8f8;--bad:#b42318;--badbg:#fdecea;--carry:#eceff1;--warnbg:#fff4c2}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1716;--fg:#e4ecea;--muted:#9fb0ae;--line:#2a3837;--head:#1f4a4a;--headfg:#ffffff;--tint:#16302f;--alt:#141f1e;--bad:#ff8a80;--badbg:#3a1714;--carry:#1c2626;--warnbg:#3a3214}}
-:root[data-theme="dark"]{--bg:#0f1716;--fg:#e4ecea;--muted:#9fb0ae;--line:#2a3837;--head:#1f4a4a;--headfg:#ffffff;--tint:#16302f;--alt:#141f1e;--bad:#ff8a80;--badbg:#3a1714;--carry:#1c2626;--warnbg:#3a3214}
+:root{--bg:#ffffff;--fg:#1e2a2a;--muted:#5b6b6a;--line:#d5dddc;--head:#0f3d3e;--headfg:#ffffff;--tint:#e6f0ee;--alt:#f6f8f8;--bad:#b42318;--badbg:#fdecea;--carry:#eceff1;--warnbg:#fff4c2;--orgbg:#ffd9a8;--okbg:#e6e6e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1716;--fg:#e4ecea;--muted:#9fb0ae;--line:#2a3837;--head:#1f4a4a;--headfg:#ffffff;--tint:#16302f;--alt:#141f1e;--bad:#ff8a80;--badbg:#3a1714;--carry:#1c2626;--warnbg:#3a3214;--orgbg:#4a3010;--okbg:#262c2c}}
+:root[data-theme="dark"]{--bg:#0f1716;--fg:#e4ecea;--muted:#9fb0ae;--line:#2a3837;--head:#1f4a4a;--headfg:#ffffff;--tint:#16302f;--alt:#141f1e;--bad:#ff8a80;--badbg:#3a1714;--carry:#1c2626;--warnbg:#3a3214;--orgbg:#4a3010;--okbg:#262c2c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 "Malgun Gothic","맑은 고딕",system-ui,sans-serif}
 header,main{max-width:1400px;margin:0 auto;padding:0 16px}header{padding-top:28px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}.sub{color:var(--muted);margin:0 0 16px}
@@ -182,7 +189,7 @@ td{vertical-align:middle}td.c{text-align:center;font-variant-numeric:tabular-num
 th,td{border-right:1px solid var(--line)}tbody tr:hover{background:var(--tint)}
 tbody tr:nth-child(even){background:var(--alt)}tbody tr.warn,tbody tr.warn:nth-child(even){background:var(--warnbg)}tbody tr.carry{background:var(--carry);color:var(--muted)}
 td.num{text-align:right;font-variant-numeric:tabular-nums}td.rn{color:var(--muted);text-align:right}
-td.st-bad{color:var(--bad);background:var(--badbg);font-weight:600}
+td.st-bad{color:var(--bad);background:var(--badbg);font-weight:600}td.st-warn{background:var(--orgbg);font-weight:600}td.st-ok{background:var(--okbg);color:var(--muted)}td.v-err{background:var(--bad);color:#fff;font-weight:700;text-align:center}td.v-chk{background:var(--orgbg);font-weight:700;text-align:center}td.v-ok{background:var(--okbg);color:var(--muted);text-align:center}
 td.memo{white-space:normal;min-width:140px;max-width:260px;font-size:12px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
 #readme table td:first-child{font-weight:600;white-space:nowrap}#readme table td:last-child{white-space:normal;min-width:320px}
 section[hidden]{display:none}td.ser{white-space:pre-line;font-size:12px;font-variant-numeric:tabular-nums;text-align:center;min-width:200px}.upload{background:var(--tint);border-radius:10px;padding:12px 14px;margin:12px 0}.upload p{margin:0 0 8px}a.btn{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--head);color:var(--headfg);text-decoration:none;margin:4px 8px 0 0;font-weight:600}a.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);font-weight:400}p.note{background:var(--tint);border-radius:8px;padding:8px 12px;margin:6px 0}
@@ -221,7 +228,7 @@ if(sv){sv.addEventListener('click',async()=>{
 // ② 접어 두기: 출고 1번이 청구서 여러 장으로 나뉜 줄 → '▶ 청구서 N장'을 누르면 나머지 줄이 펼쳐짐
 document.querySelectorAll('button.fold-btn').forEach(b=>b.addEventListener('click',()=>{const op=b.getAttribute('aria-expanded')!=='true';document.querySelectorAll('tr[data-kid="'+b.dataset.g+'"]').forEach(r=>r.classList.toggle('open',op));b.setAttribute('aria-expanded',op?'true':'false');b.textContent=(op?'▼':'▶')+b.textContent.slice(1)}));
 const applies=[];
-const FILT=['구분','고객사','고객사(MES)','품목구분','라인구분','가공구분','통화','매출 종류','분류','항목','담당자','출처 기준처','이월 사유'];
+const FILT=['판정','이유','구분','고객사','고객사(MES)','품목구분','라인구분','가공구분','통화','매출 종류','분류','항목','담당자','출처 기준처','이월 사유'];
 document.querySelectorAll('.tools').forEach(tool=>{
   const tb=document.getElementById(tool.dataset.table),q=tool.querySelector('input[type=search]'),only=tool.querySelector('input.only'),out=tool.querySelector('.count'),hideok=tool.querySelector('input.hideok'),okc=tool.querySelector('.okcnt'),tagfs=[...tool.querySelectorAll('input.tagf')];
   const rows=[...tb.tBodies[0].rows].filter(r=>!r.classList.contains('sep'));
