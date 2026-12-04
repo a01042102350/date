@@ -1358,4 +1358,6 @@ try {
   "`n== 오류목록 '에러' 분류"; $errList
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
 # 2026-12-04 빨간 칸 정리(A+C): MES 시트 빨간 칸 → 에러 빨강 / 확인 주황 / 정상 연한 회색 + '판정'·'이유' 칸·필터
-"`n== 빨간 칸 정리"; & "$PSScriptRoot\빨간칸_정리.ps1" -YM $YM
+#   반영 안에서 바로 부르면 엑셀 칸 쓰기가 '형 변환' 오류로 실패해서 따로 떨어진 PowerShell로 부름 (2026-12-04)
+"`n== 빨간 칸 정리"; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\빨간칸_정리.ps1" -YM $YM
+if ($LASTEXITCODE) { Write-Warning "빨간 칸 정리 실패(코드 $LASTEXITCODE) → 따로 실행: & `"$PSScriptRoot\빨간칸_정리.ps1`" -YM $YM" }
