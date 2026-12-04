@@ -105,7 +105,7 @@ try {
       $txt = if ($verdict -eq '에러') { "$cn`: " + $(if ($w) { ($w -replace '\s+', ' ').Trim() } else { '사유 없음' }) } else { $lab }
       if (-not $labs.Contains($txt)) { [void]$labs.Add($txt) }
       if (-not $DryRun) { $cell.Interior.Color = @{ 에러 = $RED; 확인 = $ORG; 정상 = $GRY }[$verdict] }
-      [void]$report.Add([pscustomobject]@{ 월 = $mm; 행 = $r; 칸 = $cn; 판정 = $verdict; 이유 = $lab; 분류 = $c1; 사유 = $w })
+      [void]$report.Add([pscustomobject]@{ 월 = $mm; 행 = $r; 칸 = $cn; 판정 = $verdict; 이유 = $lab; 분류 = $c1; 구분 = "$($ws.Cells($r, $C['구분']).Value2)"; 고객사 = "$($ws.Cells($r, $C['고객사']).Value2)"; Lot = "$($ws.Cells($r, $C['출고Lot']).Value2)"; 사유 = $w })
     }
     $v0 = @('', '정상', '확인', '에러')[$lv]; if ($v0) { $rowCnt[$v0]++ }
     $out[($r - 2), 0] = $v0; $out[($r - 2), 1] = ($labs -join ' · ')
