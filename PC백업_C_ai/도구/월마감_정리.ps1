@@ -44,9 +44,12 @@ foreach ($dir in $dirs) {
   foreach ($r in $s.Rows) { $a = Num (Cell $r $iK); $kd = Cell $r $iKd
     if ($kd -match '^기타매출\s*[—-]\s*(.+)$') { $nm = $matches[1].Trim(); if ($nm -match '종류 확인') { $nm = '기타(종류 확인)' }; if (-not $etc.ContainsKey($nm)) { $etc[$nm] = [decimal]0 }; $etc[$nm] += $a } else { $prod += $a } }
   $etcSum = [decimal]0; foreach ($k in $etc.Keys) { $etcSum += $etc[$k] }
-  $d = Read-Table (Get-Sec $t 's-dom'); $iDs = Col-Of $d.Heads '*월 매출(일별마감)*'; $iRt = Col-Of $d.Heads '단가 소급*'
+  $d = Read-Table (Get-Sec $t 's-dom'); $iDs = Col-Of $d.Heads '*월 매출(일별마감)*'; $iRt = Col-Of $d.Heads '단가 소급*'; $iDp = Col-Of $d.Heads '제품매출*'; $iDe = Col-Of $d.Heads '기타매출 (*'; if ($iDe -lt 0) { $iDe = Col-Of $d.Heads '기타매출' }; $iBk = Col-Of $d.Heads '장부 맞추기용*'
   $atl = [decimal]0; $domA = [decimal]0; $retro = [decimal]0; $retroN = 0
-  foreach ($r in $d.Rows) { $a = Num (Cell $r $iDs); if ((Cell $r 0) -match '^ATLAS') { $atl += $a } else { $domA += $a }; $rv = Num (Cell $r $iRt); if ($rv -ne 0) { $retro += $rv; $retroN++ } }
+  $domE = [decimal]0; $book = [decimal]0
+  # 2026-12-07: 아트라스는 제품매출 칸(회계 금액)만 — 1월 선급검사비 1,700,691원은 국내 기타매출(세금계산서)이라 회계 당월 비교에서 뺌
+  foreach ($r in $d.Rows) { $a = Num (Cell $r $iDs); if ((Cell $r 0) -match '^ATLAS') { $atl += $(if ($iDp -ge 0 -and (Cell $r $iDp) -ne '') { Num (Cell $r $iDp) } else { $a }) } else { $domA += $a }; $rv = Num (Cell $r $iRt); if ($rv -ne 0) { $retro += $rv; $retroN++ }
+    $domE += Num (Cell $r $iDe); $book += Num (Cell $r $iBk) }
   $c = Read-Table (Get-Sec $t 's-carry'); $iC = Col-Of $c.Heads '원화금액(회계*'; $car = [decimal]0; foreach ($r in $c.Rows) { $car += Num (Cell $r $iC) }
   $e = Read-Table (Get-Sec $t 's-err'); $iCat = Col-Of $e.Heads '분류'; $iLot = Col-Of $e.Heads '인보이스/Lot'; $iCu = Col-Of $e.Heads '고객사'; $iIt = Col-Of $e.Heads '항목'; $iWhy = Col-Of $e.Heads '사유'
   $errN = 0; $refN = 0
@@ -55,7 +58,7 @@ foreach ($dir in $dirs) {
     elseif ($cat -eq '참고') { $refN++ } }
   $fold = [regex]::Matches((Get-Sec $t 's-mes'), 'class="fold-btn"').Count
   $rep = $prod + $etcSum + $atl; $ac = if ($acct.ContainsKey($mon)) { $acct[$mon] } else { $null }
-  [void]$MLIST.Add([pscustomobject]@{ M = $mon; YM = $ym; Prod = $prod; Etc = $etc; EtcSum = $etcSum; HasKind = $hasKind; Atl = $atl; Rep = $rep; Acct = $ac; Diff = $(if ($ac -ne $null) { $rep - $ac } else { $null }); Dom = $domA; Retro = $retro; RetroN = $retroN; Carry = $car; Err = $errN; Ref = $refN; Fold = $fold; Link = (Href "$ym/ekfmsrj.html"); Made = $file.LastWriteTime })
+  [void]$MLIST.Add([pscustomobject]@{ M = $mon; YM = $ym; Prod = $prod; Etc = $etc; EtcSum = $etcSum; HasKind = $hasKind; Atl = $atl; Rep = $rep; Acct = $ac; Diff = $(if ($ac -ne $null) { $rep - $ac } else { $null }); Dom = $domA; DomE = $domE; Book = $book; Retro = $retro; RetroN = $retroN; Carry = $car; Err = $errN; Ref = $refN; Fold = $fold; Link = (Href "$ym/ekfmsrj.html"); Made = $file.LastWriteTime })
 }
 if (-not $MLIST.Count) { throw "결과 페이지(ekfmsrj.html)가 있는 달 폴더가 없음: $Root" }
 $first = ($MLIST | Select-Object -First 1).M; $last = ($MLIST | Select-Object -Last 1).M
@@ -77,15 +80,11 @@ $WAIT = @(
   @('회계', 'EMERSON DSM2603-EM04가 3월 · 4월 두 번', '회계 파일에 같은 번호가 3월과 4월에 모두 있어요. 4월 줄이 맞는지 확인해 주세요.'),
   @('국내', '현대로템 3월 · 8월 반품 -18,502,775원', '일별마감에는 있는데 장부에는 없어요.'),
   @('해외영업', '1월라인 · 9월라인 툴링 시트', '1월라인 툴링 시트에 4월 내용이, 9월라인 툴링 시트에 8월 내용이 남아 있어요. 도구는 같은 달 · 같은 금액일 때만 써서 결과에는 영향이 없어요.'),
-  @('사용자', 'STX 420,000,000원 (25년 수정)', '장부 맞추기용으로 정했어요. 더 알려 주신다고 한 내용을 기다려요.'),
   @('그쪽 파일', '통합 파일 담당자에게 알릴 것', '코마츠 번호 연도(25 → 26), AL1 → AL01 표기, AL09TA · AL3TA, 아트라스 6월 AT02가 두 번 들어감.')
 )
 $NEXT = @(
-  @('국내 기타매출 칸', '신우텍 스크랩(세금계산서 고철 · AL재 줄), 알멕 외주가공비, 아트라스 1월 선급검사비 1,700,691원을 국내매출 표에서 기타매출로 따로 보여 줘요.'),
-  @('장부 맞추기용 칸', 'STX 420,000,000원처럼 장부에만 있고 출고와 짝이 없는 금액을 따로 적어요.'),
-  @('단가소급 더 잘 보이게', '국내매출 표 단가 소급 칸에 어느 일별마감 줄인지 함께 적어요.'),
-  @('신코 · 코마츠 부서 표시', '부서는 국내영업으로 적어요. 자료는 지금처럼 해외 회계 파일에서 가져와요.'),
-  @('그쪽 파일과 다시 대조', '새 MES로 다시 대조하고, 참고 28줄은 번호 · 금액 · 달로 짝을 찾아 안 나오게 해요.')
+  @('그쪽 파일 담당자에게 보내기', '바탕화면의 고칠 곳 목록과 메일 글을 보내요. 답이 오면 다시 대조해요.'),
+  @('11월 마감', '11월 자료(회계 11월 파일 · 11월라인 · 신코 · 코마츠 · 일별마감 · 세금계산서)가 오면 준비 → 반영 → HTML 순서로 만들어요.')
 )
 
 # ── HTML
@@ -143,15 +142,15 @@ W "<p class=`"lead`">대표님께 올리는 매출은 <b>회계 파일 당월 �
 if ($WARN.Count) { W "<div class=`"warnbox`">$(Enc ($WARN -join ' / '))</div>" }
 
 # 달별 매출
-W "<h2 id=`"month`">달별 매출</h2><p class=`"lead`">달을 누르면 그 달 결과 페이지(MES 출고 · 해외매출 · 국내매출 · 이월 · 오류목록)가 열려요.</p><div class=`"wrap`"><table><thead><tr><th>달</th><th>대표님 보고 매출</th><th>회계 당월</th><th>차이</th><th>해외 제품매출</th><th>해외 기타매출</th><th>아트라스(국내)</th><th>국내 매출(일별마감)</th><th>단가 소급</th><th>다음 달 이월</th><th>남은 에러</th><th>접어 둔 출고</th></tr></thead><tbody>"
-$tA = [decimal]0; $tDom = [decimal]0; $tRet = [decimal]0; $tCar = [decimal]0; $tAc = [decimal]0
+W "<h2 id=`"month`">달별 매출</h2><p class=`"lead`">달을 누르면 그 달 결과 페이지(MES 출고 · 해외매출 · 국내매출 · 이월 · 오류목록)가 열려요.</p><div class=`"wrap`"><table><thead><tr><th>달</th><th>대표님 보고 매출</th><th>회계 당월</th><th>차이</th><th>해외 제품매출</th><th>해외 기타매출</th><th>아트라스(국내)</th><th>국내 매출(일별마감)</th><th>국내 기타매출</th><th>장부 맞추기용</th><th>단가 소급</th><th>다음 달 이월</th><th>남은 에러</th><th>접어 둔 출고</th></tr></thead><tbody>"
+$tA = [decimal]0; $tDom = [decimal]0; $tDomE = [decimal]0; $tBook = [decimal]0; $tRet = [decimal]0; $tCar = [decimal]0; $tAc = [decimal]0
 foreach ($m in $MLIST) {
   $dc = if ($m.Diff -eq $null) { '<td class="c zero">확인 값 없음</td>' } elseif ([math]::Abs([double]$m.Diff) -lt 1) { '<td class="c ok">0 ✓</td>' } else { "<td class=`"n bad`">$(Won $m.Diff)</td>" }
-  W "<tr><td class=`"c`"><a href=`"$($m.Link)`">$($m.M)월</a></td><td class=`"n`"><b>$(Won $m.Rep)</b></td><td class=`"n`">$(Won $m.Acct)</td>$dc<td class=`"n`">$(Won $m.Prod)</td><td class=`"n`">$(Won $m.EtcSum)</td><td class=`"n`">$(WonZ $m.Atl)</td><td class=`"n`">$(Won $m.Dom)</td><td class=`"n`">$(WonZ $m.Retro)</td><td class=`"n`">$(WonZ $m.Carry)</td><td class=`"c$(if ($m.Err) { ' bad' } else { ' ok' })`">$($m.Err)</td><td class=`"c`">$(if ($m.Fold) { $m.Fold } else { '' })</td></tr>"
-  $tDom += $m.Dom; $tRet += $m.Retro; $tCar += $m.Carry; if ($m.Acct -ne $null) { $tAc += $m.Acct }
+  W "<tr><td class=`"c`"><a href=`"$($m.Link)`">$($m.M)월</a></td><td class=`"n`"><b>$(Won $m.Rep)</b></td><td class=`"n`">$(Won $m.Acct)</td>$dc<td class=`"n`">$(Won $m.Prod)</td><td class=`"n`">$(Won $m.EtcSum)</td><td class=`"n`">$(WonZ $m.Atl)</td><td class=`"n`">$(Won $m.Dom)</td><td class=`"n`">$(WonZ $m.DomE)</td><td class=`"n`">$(WonZ $m.Book)</td><td class=`"n`">$(WonZ $m.Retro)</td><td class=`"n`">$(WonZ $m.Carry)</td><td class=`"c$(if ($m.Err) { ' bad' } else { ' ok' })`">$($m.Err)</td><td class=`"c`">$(if ($m.Fold) { $m.Fold } else { '' })</td></tr>"
+  $tDom += $m.Dom; $tDomE += $m.DomE; $tBook += $m.Book; $tRet += $m.Retro; $tCar += $m.Carry; if ($m.Acct -ne $null) { $tAc += $m.Acct }
 }
-W "<tr class=`"tot`"><td class=`"c`">합계</td><td class=`"n`">$(Won $totRep)</td><td class=`"n`">$(Won $tAc)</td><td class=`"c`">$(if ($chkN -and $okN -eq $chkN) { '0 ✓' } else { '' })</td><td class=`"n`">$(Won $totProd)</td><td class=`"n`">$(Won $totEtc)</td><td class=`"n`">$(Won $totAtl)</td><td class=`"n`">$(Won $tDom)</td><td class=`"n`">$(WonZ $tRet)</td><td class=`"n`">$(WonZ $tCar)</td><td class=`"c`">$totErr</td><td class=`"c`">$totFold</td></tr></tbody></table></div>"
-W "<p class=`"lead`">국내 매출(일별마감)은 아트라스를 뺀 국내 고객사 합계예요. 다음 달 이월은 이번 달 출고인데 다음 달 매출로 넘긴 금액이에요(이번 달 매출에는 안 들어감).</p>"
+W "<tr class=`"tot`"><td class=`"c`">합계</td><td class=`"n`">$(Won $totRep)</td><td class=`"n`">$(Won $tAc)</td><td class=`"c`">$(if ($chkN -and $okN -eq $chkN) { '0 ✓' } else { '' })</td><td class=`"n`">$(Won $totProd)</td><td class=`"n`">$(Won $totEtc)</td><td class=`"n`">$(Won $totAtl)</td><td class=`"n`">$(Won $tDom)</td><td class=`"n`">$(WonZ $tDomE)</td><td class=`"n`">$(WonZ $tBook)</td><td class=`"n`">$(WonZ $tRet)</td><td class=`"n`">$(WonZ $tCar)</td><td class=`"c`">$totErr</td><td class=`"c`">$totFold</td></tr></tbody></table></div>"
+W "<p class=`"lead`">국내 매출(일별마감)은 아트라스를 뺀 국내 고객사 합계예요. 국내 기타매출 = 물건 출고가 아닌 매출(금형·목형, 샘플·개발품, 단가 소급, 반품·불량환입, 수정품, 선급금, 세금계산서에만 있는 스크랩·외주가공비 등) — 스크랩처럼 세금계산서에만 있는 것은 국내 매출(일별마감)에는 안 들어 있어요. 장부 맞추기용 = 출고·세금계산서 없이 장부에만 있는 금액(1월 STX 작년 수정분). 다음 달 이월은 이번 달 출고인데 다음 달 매출로 넘긴 금액이에요(이번 달 매출에는 안 들어감).</p>"
 
 # 기타매출 나눔
 W "<h2 id=`"etc`">해외 기타매출 나눔</h2><p class=`"lead`">물건 출고가 아니라 돈만 청구한 줄(관세 · 툴링비 등)과 MES에 없는 샘플이에요. MES와 짝짓지 않고 회계 금액 그대로 매출에 넣어요.</p><div class=`"wrap`"><table><thead><tr><th>달</th>"
@@ -191,8 +190,9 @@ W @'
 W "<ul><li>목록: 작년출고_올해매출.csv $($prevY.Count)줄 $(Won $prevSum)원</li><li>그중 두 달 넘게 지난 출고 $($prevOld.Count)줄 (현대로템 철차 · 브이텍스 · STX · 아트라스)</li></ul><div class=`"easy`"><b>쉽게 말하면</b> '왜 작년 물건이 올해 매출이지?' 하면 이 목록을 보면 돼요.</div></div>"
 W @'
 <div class="card org"><h3>6. 아트라스 = 국내매출</h3><p>아트라스콥코는 MES로는 해외 출고지만 <b>전자세금계산서</b>로 거래해요 → 국내매출 표 'ATLAS KOREA (국·해외)'에 회계 금액으로 넣어요.</p><ul><li>면장 칸에 '전자세금계산서'를 안 적은 달(1~5월)도 번호가 DSM○○○○-AT○○이면 잡아요.</li><li>파일마다 이름 오타(ATRAS · ATLASC · 아틀라스)가 있어서 이름이 아니라 번호로 찾아요.</li></ul></div>
-<div class="card org"><h3>7. 신코 · 코마츠</h3><p>부서는 <b>국내영업</b>이에요. 자료는 지금처럼 <b>해외 회계 파일</b>에서 가져와요(해외 마감이 빨라서 먼저 마감을 잡을 수 있어요).</p></div>
-<div class="card org"><h3>8. 국내 기타매출 · 장부 맞추기용</h3><ul><li>신우텍 스크랩 → <b>기타매출</b></li><li>알멕 외주가공비 → <b>기타매출</b></li><li>아트라스 1월 선급검사비 1,700,691원 → <b>기타매출</b></li><li>STX 420,000,000원(25년 수정, 1/1 분개장) → <b>장부 맞추기용</b> (진짜 매출이지만 2026년 출고와 짝이 없음)</li><li>단가소급 → 국내매출 표 <b>단가 소급</b> 칸에 따로</li></ul><div class="easy"><b>아직</b> 도구에 칸을 다 만들지는 않았어요 → '다음에 할 것'</div></div>
+<div class="card org"><h3>7. 신코 · 코마츠</h3><p>부서는 <b>국내영업</b>이에요. 자료는 지금처럼 <b>해외 회계 파일</b>에서 가져와요(해외 마감이 빨라서 먼저 마감을 잡을 수 있어요). 해외매출 표 맨 끝 <b>담당 부서</b> 칸에 '국내영업'으로 적어요(12월 7일).</p></div>
+<div class="card org"><h3>8. 국내 기타매출 · 장부 맞추기용 (12월 7일)</h3><p>국내매출 표 맨 끝에 <b>제품매출 · 기타매출 · 장부 맞추기용 · 기타매출 내용</b> 칸이 있어요. 제품매출 + 기타매출 = 그 달 매출이에요.</p><ul><li>일별마감 줄의 글자로 나눠요: 소급 → <b>단가 소급</b> / 개발 · 샘플 · PPAP → <b>PPAP·샘플·개발품</b> / 금형 · 목형 · 패턴 → <b>금형·목형·툴링·패턴</b> / 수정품 / 선급금 / 마이너스 줄 → <b>반품·불량환입</b></li><li>'기타매출 내용' 칸에 <b>일별마감 몇 행</b>인지, 품명 · 금액을 적어요(단가 소급도 여기서 줄을 찾아요).</li><li>세금계산서에만 있는 스크랩(신우텍 고철 · AL재) · 외주가공비 → 표 맨 아래 하늘색 줄</li><li>아트라스 1월 선급검사비 1,700,691원 → 아트라스 줄 기타매출</li><li>9월 알멕 외주가공비 → 기타매출 (확인완료.csv 사유에 외주가공비)</li><li>6월 명화 수정품 24,967,800원 · 6월 LS 불량환입 -2,166,183원 → 6월 기타매출 (국내기타_지정.csv)</li><li>STX 420,000,000원 → 1월 <b>장부 맞추기용</b> '작년 수정분' (매출 · 세금계산서 비교에는 안 넣음)</li></ul><div class="easy"><b>쉽게 말하면</b> 국내 매출 합계는 그대로고, "물건 판 돈"과 "그 밖의 돈"이 칸으로 나뉘어 보여요.</div></div>
+<div class="card org"><h3>12. 세금계산서 한 장을 나눠 가진 거래처 (12월 7일)</h3><p>현대로템 철차 · 방산처럼 세금계산서 한 장에 두 곳 물건이 같이 들어가면, 한쪽은 "세금계산서 없음", 다른 쪽은 "세금계산서가 더 큼"으로 보였어요. 이제 <b>합쳐서</b> 비교해요.</p><ul><li>합치면 같음 → 각 줄 차이는 연한 노랑 + 참고</li><li>합쳐도 다름 → 에러 1줄 (예: 현대로템 4 · 5 · 6월)</li></ul></div>
 <div class="card gray"><h3>9. 그쪽 통합 파일과 다른 28줄 (참고)</h3><p>금액은 모두 같고 번호 표기만 달랐어요. 정한 것:</p><ul><li>코마츠 번호 연도 → 그쪽 파일이 틀림</li><li>Allison 2줄 → 내 파일이 맞음</li><li>EMERSON EM09T / EM01T → 금액 · 달러 같음, 번호 확인 중</li><li>신코 · Mercury China · 아트라스 → 맞음(패스)</li></ul></div>
 <div class="card gray"><h3>10. MES 받는 법</h3><p>MES <b>전체출고현황</b>에서 <b>한 달씩 1일~말일</b>로 받아요. 길게 넣으면 최근 30일만 나와요. 첫 출고일이 4일 이후면 도구가 멈추고 다시 받으라고 해요(8월은 정말 8/7부터라 예외).</p></div>
 <div class="card org"><h3>11. MES 칸 색 · 판정 (12월 4일)</h3><p>예전에는 회계와 조금만 달라도 빨갛게 칠해서 정상인 칸도 다 빨갰어요. 이제 3가지 색으로 나눠요.</p><ul><li><b>빨강 = 에러</b> → 고칠 것 (오류목록 '에러'와 같음)</li><li><b>주황 = 확인</b> → 사람이 한 번 볼 것 (사유를 못 정한 것, MES 라인구분이 이상한 것)</li><li><b>연한 회색 = 정상</b> → 회계와 다르지만 이유가 있음 (이월 · MES 내부 환율 · BL 미확정 · 원화 거래 · 라인 나눔 차액 · 확인완료.csv에 정한 것)</li><li>MES 표 맨 앞(엑셀은 맨 끝) <b>판정 · 이유</b> 칸으로 골라 볼 수 있어요.</li><li><b>회계 환율 ≠ 매매기준율</b>이면 회계 파일 환율을 따라요(정상). 예: 8월 Mercury DSM2608-08 1,441.1원.</li></ul><div class="easy"><b>쉽게 말하면</b> 빨강이 보이면 진짜 고칠 것, 주황은 한 번 볼 것, 회색은 이유 있는 정상이에요. 반영할 때 자동으로 칠해요.</div></div>
