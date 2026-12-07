@@ -245,7 +245,7 @@ try {
     foreach ($iv in $g.I) { if (@($iv.종류).Count -gt 1 -and -not $g.나눔) { Chk '확인' $who "세금계산서 $($iv.번호) 한 장에 '$($iv.종류 -join ' / ')'가 같이 있습니다. 라인별 매출확정대로 넣었습니다($((($parts.Keys | ForEach-Object { "$_ $('{0:N0}' -f $parts[$_])" }) -join ', '))). 적요를 나눠야 하면 알려 주세요." } }
     $ln = 0
     foreach ($p in $parts.Keys) { $ln++
-      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 4; 계정과목 = 4130000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]$parts[$p]; 증빙코드 = ''; 적요 = $(if ($rmkOf[$p]) { $rmkOf[$p] } else { $st.라인적요 -replace '\{라인\}', $p }); 부가세사업장 = ''; 신고기준일 = ''; 세무구분 = ''; 공급가액 = $null; 전자 = ''; 승인번호 = ''; 프로젝트 = $(if ($pjOf[$p]) { $pjOf[$p] } else { ProjOf $p }); 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id }) | Out-Null }
+      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 4; 계정과목 = 4130000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]$parts[$p]; 증빙코드 = ''; 적요 = $(if ($rmkOf[$p]) { $rmkOf[$p] } else { $st.라인적요 -replace '\{라인\}', $p }); 부가세사업장 = ''; 신고기준일 = ''; 세무구분 = ''; 공급가액 = $null; 전자 = ''; 승인번호 = ''; 프로젝트 = $(if ($pjOf[$p]) { $pjOf[$p] } else { ProjOf $p }); 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id; 라인별이름 = $who }) | Out-Null }
     $vatSum = 0.0; $ivInfo = @()
     foreach ($iv in ($g.I | Sort-Object 날짜, 번호)) {
       $iss = IssNo $iv.번호; $tx = $iv.tx
@@ -264,9 +264,9 @@ try {
       if ($NoIssNo) { $iss = '' }
       $ivInfo += [pscustomobject]@{ iv = $iv; 세액 = $vat; 사업장 = $site; 승인 = $iss; 출처 = $taxSrc }; $vatSum += $vat }
     foreach ($q in $ivInfo) { $ln++
-      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 4; 계정과목 = 2550000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]$q.세액; 증빙코드 = ''; 적요 = $st.부가세적요; 부가세사업장 = $q.사업장; 신고기준일 = $q.iv.날짜.ToString('yyyyMMdd'); 세무구분 = '11'; 공급가액 = [double]$q.iv.금액; 전자 = 'Y'; 승인번호 = $q.승인; 프로젝트 = ''; 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id }) | Out-Null }
+      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 4; 계정과목 = 2550000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]$q.세액; 증빙코드 = ''; 적요 = $st.부가세적요; 부가세사업장 = $q.사업장; 신고기준일 = $q.iv.날짜.ToString('yyyyMMdd'); 세무구분 = '11'; 공급가액 = [double]$q.iv.금액; 전자 = 'Y'; 승인번호 = $q.승인; 프로젝트 = ''; 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id; 라인별이름 = $who }) | Out-Null }
     foreach ($q in $ivInfo) { $ln++
-      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 3; 계정과목 = 1080000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]($q.iv.금액 + $q.세액); 증빙코드 = '1'; 적요 = $st.부가세적요; 부가세사업장 = ''; 신고기준일 = ''; 세무구분 = ''; 공급가액 = $null; 전자 = ''; 승인번호 = ''; 프로젝트 = ''; 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id }) | Out-Null }
+      $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 3; 계정과목 = 1080000; 거래처 = $st.거래처코드; 거래처명 = $st.거래처명; 계정금액 = [double]($q.iv.금액 + $q.세액); 증빙코드 = '1'; 적요 = $st.부가세적요; 부가세사업장 = ''; 신고기준일 = ''; 세무구분 = ''; 공급가액 = $null; 전자 = ''; 승인번호 = ''; 프로젝트 = ''; 품의내역 = $st.품의내역; 전표유형 = '3'; 순서 = $g.L[0].행; 묶음 = $g.Id; 라인별이름 = $who }) | Out-Null }
     $VCH.Add([pscustomobject]@{ 순서 = $g.L[0].행; 작성일자 = $d8; 작성번호 = $no; 거래처 = $who; 거래처코드 = $st.거래처코드; 아마란스거래처 = $st.거래처명
         부가세사업장 = (($ivInfo | ForEach-Object { $_.사업장 } | Select-Object -Unique) -join ','); 세금계산서 = (($ivInfo | ForEach-Object { "$($_.iv.날짜.ToString('MM-dd')) $($_.iv.번호)" }) -join ' / ')
         공급가액 = [double]$tot; 세액 = [double]$vatSum; 합계 = [double]($tot + $vatSum); 세액출처 = (($ivInfo | ForEach-Object { $_.출처 } | Select-Object -Unique) -join ',')

@@ -17,7 +17,10 @@ $monthDir = Join-Path $root $YM
 if (-not $SheetName) { $SheetName = $cur.ToString('yy') + '.' + $MM + '(NEW)' }
 if (-not $ResultFile) { $ResultFile = Join-Path $monthDir "$($Y)년 수출 ($($Y).$($MM))_$($M)월반영.xlsx" }
 if (-not $DetailFile) { $DetailFile = @(Get-ChildItem $monthDir -File | Where-Object { $_.Name -like '*인보이스별 상세*' -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object FullName)[0] }
-if (-not $JpSources) { $JpSources = @("$monthDir\신코_지출품의서 마감.xlsx|^신코20$($ym4)$", "$monthDir\코마츠_지출품의서 마감.xlsx|^코마츠20$($ym4)$") }
+# 신코·코마츠 파일: 이름 뒤에 '_202611'처럼 달이 붙어도 찾음 (2026-12-07, ③ 결과 만들기와 같은 규칙: '신코*지출품의서*' 중 가장 최근 저장본)
+function JpFile($pre) { $c = @(Get-ChildItem -LiteralPath $monthDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "$pre*지출품의서*" -and $_.Name -notlike '~$*' -and $_.Extension -in '.xlsx', '.xls', '.xlsm' } | Sort-Object LastWriteTime -Descending)
+  if ($c.Count) { $c[0].FullName } else { "$monthDir\$($pre)_지출품의서 마감.xlsx" } }
+if (-not $JpSources) { $JpSources = @("$(JpFile '신코')|^신코20$($ym4)$", "$(JpFile '코마츠')|^코마츠20$($ym4)$") }
 if (-not $OutDir) { $OutDir = Join-Path $root "해외자동전표\$YM" }
 $template = Join-Path $root '해외자동전표\자동전표처리(일반) 양식.xlsx'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
