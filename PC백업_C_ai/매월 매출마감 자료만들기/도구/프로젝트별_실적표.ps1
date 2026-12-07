@@ -95,7 +95,8 @@ try {
   # 국내 손 전표(아트라스·신우텍): 아마란스 분개장
   $jFiles = @()
   if ($Journal) { $jFiles = @($Journal) } else {
-    foreach ($d in @($monthDir, (Join-Path $root "국내자동전표\$YM"), 'C:\ai\법인카드 마감(이화성)\장부(분개장·거래처원장)')) {
+    $cardBooks = @(Get-ChildItem -LiteralPath 'C:\ai' -Directory -Filter '법인카드 마감*' -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Filter '장부*' -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName })
+    foreach ($d in @(@($monthDir, (Join-Path $root "국내자동전표\$YM")) + $cardBooks)) {
       if (Test-Path -LiteralPath $d) { $jFiles += @(Get-ChildItem -LiteralPath $d -File -Filter 'ACA0050*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '~$*' }) } }
     $jFiles = @($jFiles | Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object { $_.FullName }) }
   $HAND = @{}; $handSrc = @{}; $jUsed = $null; $jOthers = @()
