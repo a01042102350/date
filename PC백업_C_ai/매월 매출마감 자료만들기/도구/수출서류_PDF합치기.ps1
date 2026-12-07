@@ -56,14 +56,14 @@ try {
   for ($q = $hdr + 3; $q -le 800; $q++) { $a1 = "$($ws.Cells($q,1).Value2)".Trim(); if ($a1 -match '총\s*계') { break }
     $inv = "$($ws.Cells($q,3).Value2)".Trim(); if (-not $inv) { continue }
     if ("$($ws.Cells($q,11).Formula)".Trim()) { $skipN.이월++; continue }
-    if ($inv -match '관세') { $skipN.관세++; continue }
     if ($a1 -match '^(SHINKO|JS TECH|ATLAS)') { $skipN.국내++; continue }
     $col = $ws.Cells($q, 3).Interior.Color
-    $kind = if ($col -eq 10213316) { '전월이월' } elseif ($inv -match '툴링') { '툴링' } else { '당월' }
+    # 관세 줄 = 매출에 관세가 있는 것 → 그 자리에 관세 인보이스만 넣음 (사용자 2026-12-08)
+    $kind = if ($inv -match '관세') { $skipN.관세++; '관세' } elseif ($col -eq 10213316) { '전월이월' } elseif ($inv -match '툴링') { '툴링' } else { '당월' }
     $amt = $ws.Cells($q, 8).Value2; $amt = if ($amt -is [double]) { [Math]::Round($amt, 2) } else { $null }
-    $TG.Add([pscustomobject]@{ 행 = $q; 거래처 = $a1; 구분 = $kind; 인보이스 = ($inv -replace '\(툴링비\)', '').Trim(); 외화 = $amt }) | Out-Null }
+    $TG.Add([pscustomobject]@{ 행 = $q; 거래처 = $a1; 구분 = $kind; 인보이스 = ($inv -replace '\((툴링비|관세)\)', '').Trim(); 외화 = $amt }) | Out-Null }
   $wb.Close($false)
-  Log "  대상 $($TG.Count)건 (빼는 것: 다음 달 이월 $($skipN.이월), 관세 줄 $($skipN.관세), 국내 $($skipN.국내))"
+  Log "  대상 $($TG.Count)건 (관세 줄 $($skipN.관세)건 = 관세 인보이스만 / 빼는 것: 다음 달 이월 $($skipN.이월), 국내 $($skipN.국내))"
   if ($TG.Count -eq 0) { throw '대상 인보이스가 없습니다.' }
 
   # ───── OCR 준비 (윈도우 내장) ─────
@@ -119,6 +119,7 @@ try {
     $ivc = @($c | ? k -eq '인보이스'); $duty = @($ivc | ? { $_.f.Name -match '관세' }); $ivc = @($ivc | ? { $_.f.Name -notmatch '관세' })
     $sepI = @($ivc | ? { $_.f.Name -match '_INV' }); $sepP = @($ivc | ? { $_.f.Name -match '_PCKL' })
     $bl = @($c | ? k -eq 'BL')
+    if ($w.구분 -eq '관세') { $mj = @(); $ivc = @(); $sepI = @(); $sepP = @(); $bl = @() } else { $duty = @() }   # 관세 줄은 관세 인보이스만, 일반 줄에는 관세 인보이스 안 넣음
     $pick = @(); $how = ''
     if ($sepI.Count -or $sepP.Count) { $pick = @($sepI | Select-Object -First 1) + @($sepP | Select-Object -First 1); $how = '인보이스·패킹 따로 된 파일' }
     elseif ($ivc.Count -eq 1) { $pick = @($ivc[0]); $how = '파일 1개' }
@@ -129,7 +130,8 @@ try {
         Chk $inv '버전' "인보이스 파일 $($ivc.Count)개 중 금액($('{0:N2}' -f $w.외화))이 맞는 파일을 못 찾아 '$($pick[0].f.Name)'을(를) 넣었습니다. 맞는지 확인해 주세요." }
       Log "  $inv : 인보이스 파일 $($ivc.Count)개 중 '$($pick[0].f.Name)' ($how), 안 씀: $((@($ivc | ? { $_ -ne $pick[0] }) | % { $_.f.Name }) -join ' / ')" }
     $lack = @(); if (-not $mj.Count) { $lack += '면장' }; if (-not $pick.Count) { $lack += '인보이스' }; if (-not $bl.Count) { $lack += 'BL' }
-    if ($w.구분 -eq '툴링' -and -not $dirs.Count) { $lack = @($lack | ? { $_ -eq '인보이스' }) }   # 툴링비는 면장·BL 없는 게 정상 (자기 폴더가 있으면 = 샘플 등 실제 수출이라 그대로 확인)
+    if ($w.구분 -eq '툴링' -and -not $dirs.Count) { $lack = @($lack | ? { $_ -eq '인보이스' }) }
+    if ($w.구분 -eq '관세') { $lack = @(); if (-not $duty.Count) { $lack += '관세 인보이스' } }   # 툴링비는 면장·BL 없는 게 정상 (자기 폴더가 있으면 = 샘플 등 실제 수출이라 그대로 확인)
     if ($lack.Count) { $MISS.Add([pscustomobject]@{ 행 = $w.행; 구분 = $w.구분; 거래처 = $w.거래처; 인보이스 = $inv; 없는서류 = ($lack -join '·'); 폴더 = $(if ($dirs.Count) { $dirs[0].FullName.Replace($PdfRoot, '') } else { '폴더 없음' }) }) | Out-Null }
     # 쪽 단위 순서
     $seq = New-Object Collections.Generic.List[object]
