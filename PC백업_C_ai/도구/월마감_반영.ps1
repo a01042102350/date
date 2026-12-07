@@ -1134,7 +1134,7 @@ try {
   if ($krow -gt $xRow0) { $ks.Range($ks.Cells($xRow0, 1), $ks.Cells($krow - 1, $nK)).Interior.Color = 15923686; "국내매출: 기타매출·장부 맞추기용 줄 $($krow - $xRow0)개 (맨 아래)" }   # 연한 하늘색 줄
   $ks.Cells($krow, 1).Value2 = "합계"; $ks.Range($ks.Cells($krow,1), $ks.Cells($krow,$nK)).Font.Bold = $true
   foreach ($cc in @(2..12) + @(15..$cBk)) { $cl = ($ks.Cells(1,$cc).Address($false,$false) -replace '\d',''); $ks.Cells($krow, $cc).Formula = "=SUM(${cl}2:${cl}$($krow-1))" }
-  $ks.Range($ks.Cells(2,2), $ks.Cells($krow,$nK - 2)).NumberFormat = "#,##0"
+  $ks.Range($ks.Cells(2,2), $ks.Cells($krow,$cBk)).NumberFormat = "#,##0"
   $h1 = $ks.Range($ks.Cells(1,1), $ks.Cells(1,$nK)); $h1.Font.Bold = $true; $h1.Interior.Color = $HEAD; $h1.WrapText = $true; $ks.Rows(1).RowHeight = 45
   for ($cc = 1; $cc -lt $nK; $cc++) { $ks.Columns($cc).ColumnWidth = 13 }; $ks.Columns(1).ColumnWidth = 22; $ks.Columns(13).ColumnWidth = 20; $ks.Columns($nK - 1).ColumnWidth = 22
   $ks.Columns($nK).ColumnWidth = 70; $ks.Columns($nK).WrapText = $true; $ks.Columns($cEx).ColumnWidth = 60; $ks.Columns($cEx).WrapText = $true
