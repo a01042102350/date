@@ -109,10 +109,13 @@ try {
   $i = 0
   foreach ($w in $TG) { $i++; $inv = $w.인보이스; $re = '^' + [regex]::Escape($inv) + '(?![0-9A-Za-z]|-[A-Za-z])'
     Write-Progress -Activity 'PDF 고르는 중' -Status "$inv ($i/$($TG.Count))" -PercentComplete ($i * 100 / $TG.Count)
-    $dirs = @($allDirs | ? { $_.Name -match $re })
+    $dirs = @($allDirs | ? { $_.Name -match $re -or $_.Name -match ('^\([^)]*\)\s*' + $re.Substring(1)) })   # 앞에 '(샘플)' 같은 괄호 표시가 붙은 폴더도 (11월 DSM2611-22)
     $files = if ($dirs.Count) { @($dirs | % { Get-ChildItem $_.FullName -File -Filter '*.pdf' }) } else { @($allPdf | ? { $_.BaseName -match $re }) }
     $c = @($files | % { [pscustomobject]@{ f = $_; k = (Kind $_.Name); s = (RevScore $_.Name) } })
     $mj = @($c | ? k -eq '면장'); if (@($mj | ? { $_.f.Name -match '정정' }).Count) { $mj = @($mj | ? { $_.f.Name -match '정정' }) }
+    if (@($mj | ? { $_.f.Name -notmatch '가면장' }).Count) { $gm = @($mj | ? { $_.f.Name -match '가면장' }); if ($gm.Count) { Chk $inv '가면장' "정식 면장이 있어 가면장('$($gm[0].f.Name)')은 뺐습니다." }; $mj = @($mj | ? { $_.f.Name -notmatch '가면장' }) }   # 11월 DSM2611-03
+    if ($mj.Count -gt 1) { $nw = @($mj | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1)
+      Chk $inv '면장 버전' "면장 파일 $($mj.Count)개 중 '$($nw[0].f.Name)'(정정·REV 표시 → 가장 최근 수정 순)만 넣었습니다. 안 씀: $((@($mj | ? { $_ -ne $nw[0] }) | % { $_.f.Name }) -join ' / ')"; $mj = $nw }   # 사용자: 면장 수정이 있으면 가장 최신 파일 (2026-12-08)
     $ivc = @($c | ? k -eq '인보이스'); $duty = @($ivc | ? { $_.f.Name -match '관세' }); $ivc = @($ivc | ? { $_.f.Name -notmatch '관세' })
     $sepI = @($ivc | ? { $_.f.Name -match '_INV' }); $sepP = @($ivc | ? { $_.f.Name -match '_PCKL' })
     $bl = @($c | ? k -eq 'BL')
@@ -126,6 +129,7 @@ try {
         Chk $inv '버전' "인보이스 파일 $($ivc.Count)개 중 금액($('{0:N2}' -f $w.외화))이 맞는 파일을 못 찾아 '$($pick[0].f.Name)'을(를) 넣었습니다. 맞는지 확인해 주세요." }
       Log "  $inv : 인보이스 파일 $($ivc.Count)개 중 '$($pick[0].f.Name)' ($how), 안 씀: $((@($ivc | ? { $_ -ne $pick[0] }) | % { $_.f.Name }) -join ' / ')" }
     $lack = @(); if (-not $mj.Count) { $lack += '면장' }; if (-not $pick.Count) { $lack += '인보이스' }; if (-not $bl.Count) { $lack += 'BL' }
+    if ($w.구분 -eq '툴링' -and -not $dirs.Count) { $lack = @($lack | ? { $_ -eq '인보이스' }) }   # 툴링비는 면장·BL 없는 게 정상 (자기 폴더가 있으면 = 샘플 등 실제 수출이라 그대로 확인)
     if ($lack.Count) { $MISS.Add([pscustomobject]@{ 행 = $w.행; 구분 = $w.구분; 거래처 = $w.거래처; 인보이스 = $inv; 없는서류 = ($lack -join '·'); 폴더 = $(if ($dirs.Count) { $dirs[0].FullName.Replace($PdfRoot, '') } else { '폴더 없음' }) }) | Out-Null }
     # 쪽 단위 순서
     $seq = New-Object Collections.Generic.List[object]
