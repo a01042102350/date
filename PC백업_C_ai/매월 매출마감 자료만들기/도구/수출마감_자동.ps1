@@ -92,7 +92,7 @@ try {
     $wbB.Close($false)
     Log "  라인별 매출: 당월 $(@($LINE | ? 구분 -eq '당월').Count)줄, 이월 $(@($LINE | ? 구분 -eq '이월').Count)줄, 환율 시트 $($LRATE.Count)일" }
   # 인보이스별 상세
-  $DET = New-Object Collections.Generic.List[object]
+  $DET = New-Object Collections.Generic.List[object]; $DCUST = @{}
   if ($fA) { $wbA = $xl.Workbooks.Open($fA, 0, $true)
     foreach ($s in $wbA.Worksheets) { $v = $s.Range('O1:Z80').Value2; $hr = 0; $ic = 0
       for ($r = 1; $r -le 80 -and -not $hr; $r++) { for ($c = 1; $c -le 12; $c++) { if ("$($v[$r,$c])".Trim() -eq '인보이스') { $hr = $r; $ic = $c; break } } }
@@ -100,6 +100,8 @@ try {
       $col = @{}; for ($c = 1; $c -le 12; $c++) { $hh = ("$($v[$hr,$c])" -replace '\s+', '').ToLower(); if ($hh -and -not $col.ContainsKey($hh)) { $col[$hh] = $c } }
       $kBL = @($col.Keys | ? { $_ -match 'bl날짜|발행일' })[0]; $cBL = if ($kBL) { $col[$kBL] } else { 0 }
       $cR = [int]$col['환율']; $cU = [int]$col['달러']; $cW = [int]$col['원화']; $cC = [int]$col['거래처']
+      # 고품회수 등: 원화 칸이 없어도 '거래처' 칸이 있으면 인보이스 → 실제 거래처로 기억 (라인별 매출 거래처 칸이 '고품 회수'일 때 씀)
+      if ($cC) { for ($r = $hr + 1; $r -le 80; $r++) { $iv = ("$($v[$r,$ic])" -replace '\s+', ' ').Trim(); $cn = "$($v[$r,$cC])".Trim(); if ($iv -and $cn) { $DCUST[$iv] = @{ 거래처 = $cn; 시트 = $s.Name } } } }
       if (-not $cW) { continue }
       for ($r = $hr + 1; $r -le 80; $r++) { $inv = ("$($v[$r,$ic])" -replace '\s+', ' ').Trim(); if (-not $inv -or $inv -notmatch '[A-Za-z가-힣]') { continue }
         $DET.Add([pscustomobject]@{ 시트 = $s.Name; 거래처 = $(if ($cC) { "$($v[$r,$cC])".Trim() } else { $s.Name }); 인보이스 = $inv; BL = $(if ($cBL) { D $v[$r, $cBL] }); 환율 = $(if ($cR) { N $v[$r, $cR] }); 외화 = $(if ($cU) { N $v[$r, $cU] }); 원화 = (N $v[$r, $cW]); 행 = $r; 환율열 = $(if ($cR) { 14 + $cR } else { 0 }) }) | Out-Null } }
@@ -187,6 +189,10 @@ try {
   foreach ($k in @($fac.Keys)) { if (-not $detOrder.Contains($k)) { $detOrder.Add($k); $nameOf[$k] = $k } }
 
   function CustOf($x) { $i = $x.인보이스; $n = $x.거래처
+    if ($n -match '고\s*품') {   # 고품 회수(반품): 인보이스별 상세 '거래처' 칸의 실제 거래처로
+      if ($DCUST[$i]) { $n = $DCUST[$i].거래처 }
+      elseif ($i -match 'DSM\d{4}-AL') { $n = 'ALLISON' } elseif ($i -match 'DSM\d{4}-SM') { $n = 'SAM' } elseif ($i -match 'DSM\d{4}-EM') { $n = 'EMERSON' } elseif ($i -match 'DSM\d{4}-AM') { $n = 'AMAT' } elseif ($i -match 'DSM\d{4}-MC') { $n = 'MERCURY CHINA' } elseif ($i -match 'DSM\d{4}-R\d') { $n = 'BERGEN' } elseif ($i -match 'DSM\d{4}-\d') { $n = 'MERCURY' } elseif ($i -match '^\d{4}P\d') { $n = 'POLARIS' }
+      else { return "?고품 회수 거래처를 정하지 못했습니다: 인보이스 $i — 인보이스별 상세 '고품회수' 시트의 거래처 칸에 적어 주세요." } }
     if ($n -like '툴링비*' -or $n -like '*관세*') {
       if ($i -match '관세' -or $n -match '앨리슨|ALLISON') { return 'ALLISON' }
       if ($i -match 'DSM\d{4}-ME' -or $n -match 'MEPPI') { return 'MEPPI' }
@@ -213,7 +219,8 @@ try {
     $inv = $x.인보이스; if ($kind -eq '툴링' -and $inv -notmatch '툴링') { $inv = "$inv(툴링비)" }
     $dno = if ($kind -eq '관세') { '관세' } elseif ($x.면장) { $x.면장 } elseif ($c -eq 'ATLAS KOREA') { '전자세금계산서' } else { '툴링비' }
     if ($null -eq $x.외화 -and $c -ne 'ATLAS KOREA') { Note '알림' "외화 금액 없음: $($x.인보이스)" $null "라인별 매출 '$($x.시트)' 시트 $($x.행)행에 외화 금액이 비어 있습니다." '기초자료를 확인해 주세요.' }
-    $rows.Add([pscustomobject]@{ 거래처 = $c; 종류 = $kind; 인보이스 = $inv; 원인보이스 = $x.인보이스; 면장 = $dno; BL = $x.BL; 환율 = $x.환율; 외화 = $x.외화; 원화 = $x.원화; 값고정 = ($c -eq 'BERGEN ENG'); 빈줄 = $false; 엔화 = $false }) | Out-Null }
+    $rows.Add([pscustomobject]@{ 거래처 = $c; 종류 = $kind; 인보이스 = $inv; 원인보이스 = $x.인보이스; 면장 = $dno; BL = $x.BL; 환율 = $x.환율; 외화 = $x.외화; 원화 = $x.원화; 값고정 = ($c -eq 'BERGEN ENG'); 빈줄 = $false; 엔화 = $false; 고품 = [int]($x.거래처 -match '고\s*품'); 메모 = $(if ($x.거래처 -match '고\s*품') { "고품 회수$(if ($x.비고) { " ($($x.비고))" })" } else { $null }) }) | Out-Null }
+  $gp = @($rows | ? 고품); if ($gp) { Note '참고' "고품 회수 $($gp.Count)건" (($gp | Measure-Object 원화 -Sum).Sum) (($gp | % { "$($_.인보이스) → $($_.거래처) 당월에 마이너스로 넣음" }) -join "`n") '라인별 매출 거래처 칸이 고품 회수라서 인보이스별 상세 고품회수 시트의 거래처 칸으로 실제 거래처를 찾았습니다. 메모 칸에 고품 회수라고 적었습니다.' }
   foreach ($nc in $newCust) { Note '알림' "새 거래처 $nc" $null "지난달 시트에 없는 거래처입니다. 요약표와 상세에 '$($fac[$nc])' 공장으로 줄을 새로 넣었습니다." '공장 구분과 줄 위치가 맞는지 확인해 주세요.' }
   foreach ($nm in 'SHINKO', 'JS TECH(코마츠)') { $g = @($JPL | ? 고객 -eq $nm)
     if ($g.Count -eq 0) { $rows.Add([pscustomobject]@{ 거래처 = $nm; 종류 = '당월'; 인보이스 = ''; 원인보이스 = ''; 면장 = ''; BL = ''; 환율 = $null; 외화 = $null; 원화 = $null; 값고정 = $false; 빈줄 = $true; 엔화 = $true }) | Out-Null }
@@ -222,7 +229,7 @@ try {
   foreach ($r0 in $rows) { if (-not $detOrder.Contains($r0.거래처)) { throw "상세 순서에 없는 거래처: $($r0.거래처)" } }
   $kOrd = @{ '전월' = 0; '당월' = 1; '툴링' = 2; '관세' = 3; '이월' = 4 }
   $i = 0; foreach ($x in $rows) { $x | Add-Member 순번 $i -Force; $i++ }
-  $sorted = @($rows | Sort-Object { $detOrder.IndexOf($_.거래처) }, { $kOrd[$_.종류] }, 순번)
+  $sorted = @($rows | Sort-Object { $detOrder.IndexOf($_.거래처) }, { $kOrd[$_.종류] }, { [int]$_.고품 }, 순번)
 
   # 시트 복사
   $src.Copy([Type]::Missing, $src); $ws = $wb.Worksheets.Item($src.Index + 1); $ws.Name = $newSheet
@@ -253,6 +260,7 @@ try {
     if ($x.종류 -eq '이월') { $ws.Cells($r, 11).Formula = "=I$r" } else { $ws.Cells($r, 10).Formula = "=I$r" }
     $kv = if ($x.인보이스) { $KEEP[$x.인보이스] } else { $null }
     if ($kv) { $hit = $false; if ($kv.유니패스) { SetV $ws.Cells($r, 5) ($kv.유니패스); $hit = $true }; if ($kv.메모) { SetV $ws.Cells($r, 13) ($kv.메모); $hit = $true }; if ($kv.면장 -and -not $x.면장) { SetV $ws.Cells($r, 4) ($kv.면장); $hit = $true }; if ($hit) { $restored++ } }
+    if ($x.메모 -and -not "$($ws.Cells($r,13).Value2)".Trim()) { SetV $ws.Cells($r, 13) ($x.메모) }
     $x | Add-Member 행 $r -Force; $r++ }
   $tb.Close($false)
   $tot = $r; $lastCol = 11
@@ -327,8 +335,9 @@ try {
   $HD = 0xF2E6DD; $RED = 0xC7CEFF; $YEL = 0x99FFFF; $GRY = 0xF2F2F2
   $kName = @{ '전월' = "$($prv.Month)월에서 넘어온 매출(녹색)"; '당월' = "$($M)월 매출"; '툴링' = '툴링비'; '관세' = '관세'; '이월' = "$($nxt.Month)월로 이월(회색)" }
   $PAINT = New-Object Collections.Generic.List[object]   # 기초자료 빨간칠 목록
-  foreach ($x in $LINE) { if ($x.BL -match '^\d{4}-' -and $null -ne $x.환율 -and $SMU[$x.BL] -and [Math]::Abs($x.환율 - $SMU[$x.BL]) -ge 0.001) { $PAINT.Add([pscustomobject]@{ 파일 = $fB; 시트 = $x.시트; 행 = $x.행; 열 = 6; 인보이스 = $x.인보이스; BL = $x.BL; 적힌 = $x.환율; 맞는 = $SMU[$x.BL] }) | Out-Null } }
-  foreach ($x in $DET) { if ($x.BL -match '^\d{4}-' -and $null -ne $x.환율 -and $x.환율열 -and $SMU[$x.BL] -and [Math]::Abs($x.환율 - $SMU[$x.BL]) -ge 0.001) { $PAINT.Add([pscustomobject]@{ 파일 = $fA; 시트 = $x.시트; 행 = $x.행; 열 = $x.환율열; 인보이스 = $x.인보이스; BL = $x.BL; 적힌 = $x.환율; 맞는 = $SMU[$x.BL] }) | Out-Null } }
+  # BERGEN = 원화수출(원화 금액이 정해져 있고 외화는 회계 고정 환율 1,350원으로 나눈 값) → 서울외국환중개와 비교·빨간칠 안 함
+  foreach ($x in $LINE) { if ($x.거래처 -notmatch '^BERGEN' -and $x.BL -match '^\d{4}-' -and $null -ne $x.환율 -and $SMU[$x.BL] -and [Math]::Abs($x.환율 - $SMU[$x.BL]) -ge 0.001) { $PAINT.Add([pscustomobject]@{ 파일 = $fB; 시트 = $x.시트; 행 = $x.행; 열 = 6; 인보이스 = $x.인보이스; BL = $x.BL; 적힌 = $x.환율; 맞는 = $SMU[$x.BL] }) | Out-Null } }
+  foreach ($x in $DET) { if ($x.시트 -notmatch '^BERGEN' -and $x.거래처 -notmatch '^BERGEN' -and $x.BL -match '^\d{4}-' -and $null -ne $x.환율 -and $x.환율열 -and $SMU[$x.BL] -and [Math]::Abs($x.환율 - $SMU[$x.BL]) -ge 0.001) { $PAINT.Add([pscustomobject]@{ 파일 = $fA; 시트 = $x.시트; 행 = $x.행; 열 = $x.환율열; 인보이스 = $x.인보이스; BL = $x.BL; 적힌 = $x.환율; 맞는 = $SMU[$x.BL] }) | Out-Null } }
   $cmp = foreach ($wr in $sorted) { $inv = $wr.원인보이스
     $dA = $DET | ? 인보이스 -eq $inv | Select-Object -First 1; $dB = $LINE | ? 인보이스 -eq $inv | Select-Object -First 1
     $jp = if ($inv) { $JPL | ? 인보이스 -eq $inv | Select-Object -First 1 }
@@ -348,13 +357,14 @@ try {
         if ($null -ne $dA.외화 -and $null -ne $dB.외화 -and [Math]::Abs($dA.외화 - $dB.외화) -gt 0.005) { $msg += '외화 다름'; $lvl = '확인' }
         if ($null -ne $dA.원화 -and $null -ne $dB.원화 -and [Math]::Abs($dA.원화 - $dB.원화) -ge 1) { $msg += '원화 다름'; $lvl = '확인' } }
       if ($wr.종류 -eq '이월' -and -not $dA) { $msg += '다음 달 이월이라 인보이스별 상세에는 없음(정상)' }
-      if ($wr.BL -match '^\d{4}-' -and $wr.거래처 -ne 'ATLAS KOREA') { $want = $SMU[$wr.BL]
+      if ($wr.값고정) { if ($null -ne $wr.환율 -and [Math]::Abs($wr.환율 - 1350) -ge 0.001) { $msg += "원화수출 고정 환율이 1,350원이 아니라 $($wr.환율.ToString('N2'))원"; $lvl = '확인' } }
+      elseif ($wr.BL -match '^\d{4}-' -and $wr.거래처 -ne 'ATLAS KOREA') { $want = $SMU[$wr.BL]
         if ($null -eq $want) { $msg += '서울외국환중개 환율을 아직 못 받음(미래 날짜 등)' }
         else {
           if ($null -ne $wr.환율 -and [Math]::Abs($wr.환율 - $want) -ge 0.001) { $msg += "기초자료 환율 $($wr.환율.ToString('N2'))원이 서울외국환중개 BL일 환율 $($want.ToString('N2'))원과 다름(기초자료에 빨간칠)"; $lvl = '에러' }
           if ($wr.계산환율 -is [double] -and [Math]::Abs($wr.계산환율 - $want) -ge 0.001) { $msg += "결과 시트 환율 $($wr.계산환율.ToString('N2'))원(환율 시트 값)이 서울외국환중개와 다름(빨간칠)"; $lvl = '에러' } } }
       if ($null -ne $wr.원화 -and [Math]::Abs((N $wr.계산) - $wr.원화) -ge 1) { $msg += "결과 원화가 기초자료보다 $(((N $wr.계산) - $wr.원화).ToString('N0'))원"; if ($lvl -eq '맞음') { $lvl = '확인' } } }
-    if ($wr.값고정) { $msg += '원화수출이라 원화는 기초자료 금액 그대로' }
+    if ($wr.값고정) { $msg += '원화수출이라 원화는 기초자료 금액 그대로(기초자료 환율 1,350원은 회계 고정 환율이라 서울외국환중개와 비교 안 함, 결과 시트 환율 칸은 BL일 환율)' }
     [pscustomobject]@{ 행 = [int]$wr.행; 거래처 = $wr.거래처; 종류 = $wr.종류; 구분 = $kName[$wr.종류]; 인보이스 = $wr.인보이스; BL상세 = $(if ($dA) { $dA.BL } elseif ($jp) { $jp.BL }); BL라인 = $(if ($dB) { $dB.BL }); 환율상세 = $(if ($dA) { $dA.환율 } elseif ($jp) { $jp.환율 }); 환율라인 = $(if ($dB) { $dB.환율 }); 서울환율 = $want
       외화상세 = $(if ($dA) { $dA.외화 } elseif ($jp) { $jp.엔화 }); 외화라인 = $(if ($dB) { $dB.외화 }); 원화상세 = $(if ($dA) { $dA.원화 } elseif ($jp) { $jp.원화 }); 원화라인 = $(if ($dB) { $dB.원화 }); 작업원화 = (N $wr.계산); 결과 = $lvl; 내용 = ($msg -join ' / ') } }
   $cmp = @($cmp)
