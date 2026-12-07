@@ -168,6 +168,8 @@ try {
   if (Test-Path -LiteralPath $newF) {
     Copy-Item -LiteralPath $newF (Join-Path $bak "$([IO.Path]::GetFileNameWithoutExtension($newF))_다시만들기전_$ts.xlsx")
     $kb = $xl.Workbooks.Open($newF, 0, $true); $ks = SheetOf $kb $newSheet
+    $projGone = @(@($kb.Worksheets) | ForEach-Object { $_.Name } | Where-Object { $_ -match "^$($M)월 (수출|국내)매출\(프로젝트별\)$" })   # ⑨가 만든 시트는 바탕 파일에 없어 다시 만들면 빠짐
+    if ($projGone) { Note '알림' '프로젝트별 시트' $null "결과 파일을 다시 만들면서 '$($projGone -join "', '")' 시트가 빠졌습니다(바탕 수출 파일에서 새로 만들기 때문)." "'⑦ 해외매출 자동전표' → '⑨ 프로젝트별 실적표'를 다시 눌러 주세요." }
     if ($ks) { $kh = FindRow $ks 1 '^◆' 5 80; for ($q = $kh + 3; $q -le 600; $q++) { if ($ks.Cells($q, 1).Text -like '총*계*') { break }; $ki = "$($ks.Cells($q,3).Value2)".Trim(); if (-not $ki) { continue }
         $KEEP[$ki] = @{ 면장 = $ks.Cells($q, 4).Value2; 유니패스 = $ks.Cells($q, 5).Value2; 메모 = $ks.Cells($q, 13).Value2 } } }
     $kb.Close($false)
