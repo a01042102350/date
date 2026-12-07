@@ -788,8 +788,13 @@ try {
         $cU = if ($c0 -and $c0 -notmatch '소급') { $c0 } else { $u0 = ''; for ($j = $i - 1; $j -ge 2 -and -not $u0; $j--) { $t0 = "$($dv[$j,2])".Trim(); if ($t0 -and $t0 -notmatch '소급') { $u0 = $t0 } }; $u0 }
         if ($cU) { $c0 = $cU; $retroNo = $true; if (-not $pn) { $pn = @(@("$($dv[$i,3])".Trim(), "$($dv[$i,2])".Trim()) | ? { $_ })[0] } }
       }
+      # 선급금·선급금공제 줄(품명에 '선급금', 금액 있음, 합계 식 아님) = 출고가 아니라 계약·공제라 그달 세금계산서에 들어감 (2026-12-07)
+      #   예: 4월 현대로템 방산 81행 '선급금공제' -27,754,163(업체명 빈칸 → 위 거래처), 5월 72·73행, 6월 63~65행(소계 범위 밖이라 이월로 잡혔음)
+      $advNo = "$($dv[$i,3])|$($dv[$i,4])" -match '선급금' -and [double](Num $dv[$i,8]) -ne 0 -and "$($dfm[$i,1])" -notmatch '^=\+?(SUM|SUBTOTAL)\('
+      if ($advNo -and -not $c0) { $u0 = ''; for ($j = $i - 1; $j -ge 2 -and -not $u0; $j--) { $u0 = "$($dv[$j,2])".Trim() }; $c0 = $u0 }
+      if ($advNo -and -not $pn) { $pn = "$($dv[$i,3])".Trim() }
       if (-not $c0) { continue }
-      if (-not $retroNo -and -not ($d0 -is [double]) -and -not $pn) { continue }   # 소계 줄
+      if (-not $retroNo -and -not $advNo -and -not ($d0 -is [double]) -and -not $pn) { continue }   # 소계 줄
       $k0 = & $kNorm $c0; if ($pdfCustK[$k0]) { continue }       # 신코·코마츠 = 해외매출(PDF 기준)
       $ymD = if ($d0 -is [double]) { $dd = [DateTime]::FromOADate($d0); $dd.Year * 100 + $dd.Month } else { 0 }
       $b0 = "$($dv[$i,9])".Trim(); $q0 = [double](Num $dv[$i,6]); $a0 = [double](Num $dv[$i,8])
@@ -801,6 +806,7 @@ try {
              elseif ($b0 -match '불량반출') { 'bad' }
              elseif ($b0 -match "^$($nextNo)월\s*이월" -or $dKv -match "^$($nextNo)월\s*이월") { if ($dKv) { $b0 = (@("매출이월여부: $dKv") + @($(if ($b0) { $b0 }))) -join ' / ' }; 'carry' }
              elseif ($isBd) { if ($ymD -eq $closeYM) { 'cur' } elseif ($ymD) { 'prev' } else { 'nodate' } }
+             elseif ($advNo) { if (-not $b0) { $b0 = '선급금 줄 = 그달 세금계산서에 들어감(소계 범위 밖이어도 이월 아님)' }; 'cur' }
              elseif ($subK[$k0] -and -not $covD[$i]) { if (-not $b0) { $b0 = '(비고 없음 · 일별마감 소계 범위 밖)' }; 'carry' } elseif ($b0 -match '소급') { 'retro' } elseif ($a0 -lt 0 -or $q0 -lt 0) { 'ret' } elseif ($ymD -eq $closeYM) { 'cur' } elseif ($ymD) { 'prev' } else { 'nodate' }
       # 불량대체: 일별마감 금액 칸(또는 비고)에 '불량대체', 원래 금액은 비고에 적힘 (예: 맥시스 금액 '불량대체' / 비고 9219000) → 매출 아님, MES와 차이 설명용
       $bd0 = if ("$($dv[$i,8])$b0" -match '불량\s*대체') { $n0 = Num ($b0 -replace '[^\d\.]', ''); if ($n0) { [double]$n0 } else { 0.0 } } else { $null }
@@ -1094,15 +1100,16 @@ try {
   #   합치면 같음 → 각 줄 차이는 연한 노랑 + 참고 / 합쳐도 다름 → 에러 1줄(합친 이름)
   foreach ($jg in @($jRes | group J)) {
     $ms = @($jg.Group); if (-not @($ms | ? { $_.Sale -or $_.Sup }).Count) { continue }
-    $sS = [double](($ms | measure Sale -Sum).Sum); $sT = [double](($ms | measure Sup -Sum).Sum); $dJ = $sT - $sS; $nmJ = (@($ms | % Cust)) -join ' + '
-    $msgJ = if ([math]::Abs($dJ) -lt 1) { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합치면 {2} 매출 {3:N0}원 = 공급가액 {4:N0}원으로 같음 → 정상 (한 장에 같이 들어간 세금계산서, 참고)" -f $jg.Name, $nmJ, $mLab, $sS, $sT }
+    $sS = [double](($ms | measure Sale -Sum).Sum); $sT = [double](($ms | measure Sup -Sum).Sum); $dJ = $sT - $sS; $nmJ = (@($ms | % Cust)) -join ' + '; $okJ = [math]::Abs($dJ) -le 1.5   # 1원 = 끝자리 단수 차이(1월 현대로템, 2026-12-07)
+    $msgJ = if ([math]::Abs($dJ) -ge 1 -and $okJ) { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합치면 공급가액 {2:N0}원, {3} 매출 {4:N0}원과 {5:N0}원 차이 = 원 단위 끝자리(단수) 차이 → 정상 (참고)" -f $jg.Name, $nmJ, $sT, $mLab, $sS, $dJ }
+            elseif ([math]::Abs($dJ) -lt 1) { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합치면 {2} 매출 {3:N0}원 = 공급가액 {4:N0}원으로 같음 → 정상 (한 장에 같이 들어간 세금계산서, 참고)" -f $jg.Name, $nmJ, $mLab, $sS, $sT }
             else { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합쳐도 공급가액 {2:N0}원이 {3} 매출 {4:N0}원과 {5:N0}원 다름 → 계산서 금액 확인(수정세금계산서 필요 여부) (전자세금계산서 금액 오류 시트)" -f $jg.Name, $nmJ, $sT, $mLab, $sS, $dJ }
     foreach ($m in $ms) {
       $d1 = $m.Sup - $m.Sale
-      if ([math]::Abs($d1) -ge 1) { $ks.Cells($m.Row, 19).Value2 = [double]$d1; $ks.Cells($m.Row, 19).Interior.Color = $(if ([math]::Abs($dJ) -lt 1) { 10284031 } else { $RED }) }
+      if ([math]::Abs($d1) -ge 1) { $ks.Cells($m.Row, 19).Value2 = [double]$d1; $ks.Cells($m.Row, 19).Interior.Color = $(if ($okJ) { 10284031 } else { $RED }) }
       $old0 = "$($ks.Cells($m.Row, $nK).Value2)"; $ks.Cells($m.Row, $nK).Value2 = [string]((@($(if ($old0) { $old0 })) + @($msgJ)) -join ' / ')
     }
-    if ([math]::Abs($dJ) -ge 1) { $taxErr += [pscustomobject]@{ Cust = "$nmJ (합쳐 비교)"; Sale = $sS; Mes = [double](($ms | measure Mes -Sum).Sum); Sup = $sT; Diff = $dJ; N = [int](($ms | measure N -Sum).Sum); D = ((@($ms | % D | ? { $_ } | select -Unique)) -join ', '); Ser = ((@($ms | % Ser | ? { $_ } | select -Unique)) -join "`n"); Why = $msgJ } }
+    if (-not $okJ) { $taxErr += [pscustomobject]@{ Cust = "$nmJ (합쳐 비교)"; Sale = $sS; Mes = [double](($ms | measure Mes -Sum).Sum); Sup = $sT; Diff = $dJ; N = [int](($ms | measure N -Sum).Sum); D = ((@($ms | % D | ? { $_ } | select -Unique)) -join ', '); Ser = ((@($ms | % Ser | ? { $_ } | select -Unique)) -join "`n"); Why = $msgJ } }
     "세금계산서 합쳐 비교: $nmJ → 차이 $('{0:N0}' -f $dJ)"
   }
   # 맨 아래 따로 (2026-12-07): 세금계산서에만 있는 기타매출(스크랩·외주가공비 등) · 거래처를 못 찾은 정한 금액 · 장부 맞추기용
