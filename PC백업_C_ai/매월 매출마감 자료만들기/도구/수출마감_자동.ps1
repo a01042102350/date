@@ -221,7 +221,7 @@ try {
     $inv = $x.인보이스; if ($kind -eq '툴링' -and $inv -notmatch '툴링') { $inv = "$inv(툴링비)" }
     $dno = if ($kind -eq '관세') { '관세' } elseif ($x.면장) { $x.면장 } elseif ($c -eq 'ATLAS KOREA') { '전자세금계산서' } else { '툴링비' }
     if ($null -eq $x.외화 -and $c -ne 'ATLAS KOREA') { Note '알림' "외화 금액 없음: $($x.인보이스)" $null "라인별 매출 '$($x.시트)' 시트 $($x.행)행에 외화 금액이 비어 있습니다." '기초자료를 확인해 주세요.' }
-    $rows.Add([pscustomobject]@{ 거래처 = $c; 종류 = $kind; 인보이스 = $inv; 원인보이스 = $x.인보이스; 면장 = $dno; BL = $x.BL; 환율 = $x.환율; 외화 = $x.외화; 원화 = $x.원화; 값고정 = ($c -eq 'BERGEN ENG'); 빈줄 = $false; 엔화 = $false; 고품 = [int]($x.거래처 -match '고\s*품'); 메모 = $(if ($x.거래처 -match '고\s*품') { "고품 회수$(if ($x.비고) { " ($($x.비고))" })" } else { $null }) }) | Out-Null }
+    $rows.Add([pscustomobject]@{ 거래처 = $c; 종류 = $kind; 인보이스 = $inv; 원인보이스 = $x.인보이스; 면장 = $dno; BL = $x.BL; 환율 = $x.환율; 외화 = $x.외화; 원화 = $x.원화; 값고정 = ($c -eq 'BERGEN ENG'); 원화그대로 = (($x.거래처 -match '고\s*품') -and $null -ne $x.원화 -and $null -ne $x.외화 -and $null -ne $x.환율 -and [Math]::Abs([Math]::Truncate([double]$x.외화 * [double]$x.환율) - [double]$x.원화) -ge 1); 빈줄 = $false; 엔화 = $false; 고품 = [int]($x.거래처 -match '고\s*품'); 메모 = $(if ($x.거래처 -match '고\s*품') { "고품 회수$(if ($x.비고) { " ($($x.비고))" })" } else { $null }) }) | Out-Null }
   $gp = @($rows | ? 고품); if ($gp) { Note '참고' "고품 회수 $($gp.Count)건" (($gp | Measure-Object 원화 -Sum).Sum) (($gp | % { "$($_.인보이스) → $($_.거래처) 당월에 마이너스로 넣음" }) -join "`n") '라인별 매출 거래처 칸이 고품 회수라서 인보이스별 상세 고품회수 시트의 거래처 칸으로 실제 거래처를 찾았습니다. 메모 칸에 고품 회수라고 적었습니다.' }
   foreach ($nc in $newCust) { Note '알림' "새 거래처 $nc" $null "지난달 시트에 없는 거래처입니다. 요약표와 상세에 '$($fac[$nc])' 공장으로 줄을 새로 넣었습니다." '공장 구분과 줄 위치가 맞는지 확인해 주세요.' }
   foreach ($nm in 'SHINKO', 'JS TECH(코마츠)') { $g = @($JPL | ? 고객 -eq $nm)
@@ -258,7 +258,8 @@ try {
       if ($x.BL -match '^\d{4}-') { SetV $ws.Cells($r, 6) ([DateTime]::Parse($x.BL).ToOADate()) } else { SetV $ws.Cells($r, 6) ($x.BL) }
       if ($x.엔화) { SetV $ws.Cells($r, 7) ($x.환율) } elseif ($x.거래처 -ne 'ATLAS KOREA') { $ws.Cells($r, 7).Formula = "=VLOOKUP(F$r,환율!A:B,2,0)" }
       SetV $ws.Cells($r, 8) ($x.외화) }
-    if ($x.거래처 -eq 'ATLAS KOREA' -or $x.값고정) { SetV $ws.Cells($r, 9) ($x.원화) } else { $ws.Cells($r, 9).Formula = "=ROUNDDOWN(H$r*G$r,0)" }
+    # 고품 회수는 기초자료 원화가 달러×환율과 다르면(수입신고 원화 등) 기초자료 금액 그대로 (11월 해외영업팀 수정, 2026-12-08)
+    if ($x.거래처 -eq 'ATLAS KOREA' -or $x.값고정 -or $x.원화그대로) { SetV $ws.Cells($r, 9) ($x.원화) } else { $ws.Cells($r, 9).Formula = "=ROUNDDOWN(H$r*G$r,0)" }
     if ($x.종류 -eq '이월') { $ws.Cells($r, 11).Formula = "=I$r" } else { $ws.Cells($r, 10).Formula = "=I$r" }
     $kv = if ($x.인보이스) { $KEEP[$x.인보이스] } else { $null }
     if ($kv) { $hit = $false; if ($kv.유니패스) { SetV $ws.Cells($r, 5) ($kv.유니패스); $hit = $true }; if ($kv.메모) { SetV $ws.Cells($r, 13) ($kv.메모); $hit = $true }; if ($kv.면장 -and -not $x.면장) { SetV $ws.Cells($r, 4) ($kv.면장); $hit = $true }; if ($hit) { $restored++ } }
@@ -366,6 +367,7 @@ try {
           if ($null -ne $wr.환율 -and [Math]::Abs($wr.환율 - $want) -ge 0.001) { $msg += "기초자료 환율 $($wr.환율.ToString('N2'))원이 서울외국환중개 BL일 환율 $($want.ToString('N2'))원과 다름(기초자료에 빨간칠)"; $lvl = '에러' }
           if ($wr.계산환율 -is [double] -and [Math]::Abs($wr.계산환율 - $want) -ge 0.001) { $msg += "결과 시트 환율 $($wr.계산환율.ToString('N2'))원(환율 시트 값)이 서울외국환중개와 다름(빨간칠)"; $lvl = '에러' } } }
       if ($null -ne $wr.원화 -and [Math]::Abs((N $wr.계산) - $wr.원화) -ge 1) { $msg += "결과 원화가 기초자료보다 $(((N $wr.계산) - $wr.원화).ToString('N0'))원"; if ($lvl -eq '맞음') { $lvl = '확인' } } }
+    if ($wr.원화그대로) { $msg += "고품 회수 원화는 기초자료 금액 그대로 넣음(달러×환율로 계산하면 $([Math]::Truncate([double]$wr.외화 * [double]$wr.환율).ToString('N0'))원이라 다름 — 해외영업팀이 정한 금액)" }
     if ($wr.값고정) { $msg += '원화수출이라 원화는 기초자료 금액 그대로(기초자료 환율 1,350원은 회계 고정 환율이라 서울외국환중개와 비교 안 함, 결과 시트 환율 칸은 BL일 환율)' }
     [pscustomobject]@{ 행 = [int]$wr.행; 거래처 = $wr.거래처; 종류 = $wr.종류; 구분 = $kName[$wr.종류]; 인보이스 = $wr.인보이스; BL상세 = $(if ($dA) { $dA.BL } elseif ($jp) { $jp.BL }); BL라인 = $(if ($dB) { $dB.BL }); 환율상세 = $(if ($dA) { $dA.환율 } elseif ($jp) { $jp.환율 }); 환율라인 = $(if ($dB) { $dB.환율 }); 서울환율 = $want
       외화상세 = $(if ($dA) { $dA.외화 } elseif ($jp) { $jp.엔화 }); 외화라인 = $(if ($dB) { $dB.외화 }); 원화상세 = $(if ($dA) { $dA.원화 } elseif ($jp) { $jp.원화 }); 원화라인 = $(if ($dB) { $dB.원화 }); 작업원화 = (N $wr.계산); 결과 = $lvl; 내용 = ($msg -join ' / ') } }
