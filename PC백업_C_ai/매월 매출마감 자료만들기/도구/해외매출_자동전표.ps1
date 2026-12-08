@@ -97,6 +97,9 @@ try {
 
   # ── ③ 전표 만들기 ──
   $LINES = New-Object Collections.Generic.List[object]; $VCH = New-Object Collections.Generic.List[object]; $seqByDate = @{}
+  # 마이너스 줄(고품 회수 등)은 다른 사람이 손으로 전표를 치므로 업로드 파일에서 뺌 (사용자 지정 2026-12-08)
+  #  줄 목록 csv·검토 파일에는 남김 → ⑨ 프로젝트별 실적표 금액은 그대로. 작성번호는 9000번대로 따로 매겨 업로드 번호(1000~)를 안 건드림
+  $handRows = @{}; $seqNeg = @{}
   $projFor = @{ 사형 = '101'; 자동 = '102'; 가공1 = '401'; 가공2 = '402'; 가공3 = '403' }
   foreach ($x in ($SALES | Sort-Object { $_.BL }, 행)) {
     $cu = $CUST[$x.키]; if (-not $cu) { Chk '에러' $x.인보이스 "거래처 설정(해외전표_거래처.csv)에 '$($x.키)'가 없습니다. 이 인보이스는 넣지 않았습니다."; continue }
@@ -105,7 +108,9 @@ try {
     if ($null -eq $x.원화 -or [Math]::Abs([double]$x.원화) -lt 1) { Chk '알림' $x.인보이스 '원화가 0원(무상 샘플 등)이라 전표를 만들지 않았습니다.'; continue }
     if (-not $cu.거래처코드) { Chk '확인' $x.인보이스 "거래처 '$($cu.거래처명)'의 거래처코드가 없습니다(새 거래처). 업로드 전에 거래처코드를 넣어 주세요." }
     # 작성번호: 날짜마다 $StartNo(1000)부터 1씩 (사용자 지정 2026-11-11 — 손으로 넣는 전표 번호와 안 겹치게)
-    $d8 = $x.BL.ToString('yyyyMMdd'); if (-not $seqByDate.ContainsKey($d8)) { $seqByDate[$d8] = $StartNo - 1 }; $seqByDate[$d8]++; $no = $seqByDate[$d8]
+    $d8 = $x.BL.ToString('yyyyMMdd'); $neg = ([double]$x.원화 -lt 0)
+    if ($neg) { $handRows[$x.행] = 1; if (-not $seqNeg.ContainsKey($d8)) { $seqNeg[$d8] = 8999 }; $seqNeg[$d8]++; $no = $seqNeg[$d8] }
+    else { if (-not $seqByDate.ContainsKey($d8)) { $seqByDate[$d8] = $StartNo - 1 }; $seqByDate[$d8]++; $no = $seqByDate[$d8] }
     $invTxt = $x.인보이스 -replace '\s', ''
     # 적요 = "인보이스 금액*@환율" — 품명 없음, 달러 환율은 수출 파일 환율 칸에 보이는 그대로 (사용자 지정 2026-11-11)
     # 엔화 환율은 100엔 기준(수출 파일 값 × 100, 소수 넷째 자리) — 아마란스 JPY 환율이 100엔 기준(9월 엔화 전표 14줄 확인), 사용자 지정 2026-11-11
@@ -157,7 +162,9 @@ try {
     $ln++
     $LINES.Add([pscustomobject]@{ 회계단위 = '1000'; 작성일자 = $d8; 작성번호 = $no; 라인순번 = $ln; 차대구분 = 3; 계정과목 = 1080000; 거래처 = $cu.거래처코드; 거래처명 = $cu.거래처명; 계정금액 = [double]$krw; 증빙코드 = '9'; 적요 = $base; 부가세사업장 = ''; 세무구분 = ''; 공급가액 = $null; 환종 = ''; 외화금액 = $null; 환율 = $null; 수출신고번호 = ''; 프로젝트 = ''; 관리환율 = $rtT; 관리외화 = $fxTot; 관리세무 = $TaxType; 통화 = $cu.통화; 행 = $x.행; 품의내역 = $base; 전표유형 = '3'; 관리환종 = $cu.통화; 인보이스 = $x.인보이스 }) | Out-Null
     $VCH.Add([pscustomobject]@{ 행 = $x.행; 작성일자 = $d8; 작성번호 = $no; 인보이스 = $x.인보이스; 거래처 = $cu.거래처명; 공장 = $x.공장; 부가세사업장 = $(if ($siteRow) { "$($siteRow.부가세사업장코드) $($siteRow.사업장명)" }); 원화 = $krw; 외화 = $x.외화; 환율 = $x.환율; 면장 = $ctNo
-        라인 = (($parts.Keys | ForEach-Object { "$_ $('{0:N0}' -f $parts[$_])" }) -join ' / '); 라인출처 = $(if ($sp0) { "$($sp0.출처) '$($sp0.시트)' $($sp0.행)행" } else { '없음' }); 적요 = $base }) | Out-Null }
+        라인 = (($parts.Keys | ForEach-Object { "$_ $('{0:N0}' -f $parts[$_])" }) -join ' / '); 라인출처 = $(if ($sp0) { "$($sp0.출처) '$($sp0.시트)' $($sp0.행)행" } else { '없음' }); 적요 = $base; 업로드 = $(if ($neg) { '안 함(마이너스 - 손 전표)' } else { '함' }) }) | Out-Null }
+  if ($handRows.Count) { $hv = @($VCH | Where-Object { $handRows.ContainsKey($_.행) })
+    Chk '참고' '' "마이너스 줄 $($hv.Count)건은 다른 사람이 손으로 전표를 치므로 업로드 파일에서 뺐습니다(검토 파일·⑨ 실적표에는 들어 있음): $((($hv | ForEach-Object { "$($_.인보이스) $('{0:N0}' -f $_.원화)원" }) -join ', '))" }
   $saleSum = ($SALES | Where-Object { $_.원화 } | Measure-Object 원화 -Sum).Sum; $vSum = ($VCH | Measure-Object 원화 -Sum).Sum
   Chk '참고' '' "외상매출금 합계 $('{0:N0}' -f $vSum)원 / 수출 파일 당월매출(다음 달 이월·ATLAS 제외) $('{0:N0}' -f $saleSum)원 / 차이 $('{0:N0}' -f ($vSum - $saleSum))원 (차이가 있으면 위의 0원·정정 줄·엔화 매출내역서 금액 때문)"
   # 차대 점검
@@ -166,8 +173,11 @@ try {
   # 줄 순서 = 수출 파일 순서(거래처별, 거래처 안에서는 전월이월 → 당월) — 분개장·엑셀 보기 편하게 (사용자 지정 2026-11-11)
   #  작성번호는 그대로(날짜마다 1000부터, 같은 날짜 안에서는 수출 파일 순서)
   $LINES = @($LINES | Sort-Object 행, 라인순번); $VCH = @($VCH | Sort-Object 행)
+  $UPL = @($LINES | Where-Object { -not $handRows.ContainsKey($_.행) }); $upV = @($VCH | Where-Object { -not $handRows.ContainsKey($_.행) })
+  $upSum = ($upV | Measure-Object 원화 -Sum).Sum
   $LINES | Export-Csv (Join-Path $OutDir "해외매출_자동전표_$($YM)_줄.csv") -NoTypeInformation -Encoding UTF8
   Say "  전표 $($VCH.Count)장, $($LINES.Count)줄, 외상매출금 합계 $('{0:N0}' -f (($VCH | Measure-Object 원화 -Sum).Sum))" 'Green'
+  if ($handRows.Count) { Say "  그중 업로드: $($upV.Count)장, $($UPL.Count)줄, 외상매출금 $('{0:N0}' -f $upSum) (마이너스 $($VCH.Count - $upV.Count)장은 손 전표라 뺌)" 'Green' }
 
   # ── ④ 업로드 엑셀 (아마란스 '자동전표처리(일반)' 전체 칸 양식, 4행부터) ──
   #  칸 위치가 아니라 2행의 칸 코드(IN_DIV_CD 등)를 보고 넣음 → 양식 칸 순서가 바뀌어도 맞음. 3행 설명이 '타입 : 문자'인 칸은 텍스트로 (2026-11-11)
@@ -188,17 +198,17 @@ try {
     VAT_DIV_CD = '부가세사업장'; ISS_DT = '신고기준일'; TAX_FG = '세무구분'; SUP_AM = '공급가액'; DUMMY1 = '환종'; CASH_AM = '외화금액'; BILL_AM = '환율'; CT_NB = '수출신고번호'; PJT_CD = '프로젝트'
     EXCH_RT = '관리환율'; FORE_AM = '관리외화'; CT_DEAL = '관리세무'; EXCH_CD = '관리환종' }
   foreach ($cd in $codeMap.Keys) { if (-not $colOf.ContainsKey($cd)) { Chk $(if ($cd -in 'ISS_DT', 'VAT_DIV_CD', 'TAX_FG', 'SUP_AM') { '에러' } else { '확인' }) '' "업로드 양식에 '$cd' 칸이 없어 '$($codeMap[$cd])' 값을 넣지 못했습니다. 아마란스에서 받은 전체 칸 양식을 '해외자동전표\자동전표처리(일반) 양식.xlsx'로 넣어 주세요." } }
-  $n = $LINES.Count
+  $n = $UPL.Count
   if ($n) {
     foreach ($cd in $codeMap.Keys) { if ($colOf.ContainsKey($cd) -and $isText[$colOf[$cd]]) { $sh.Range($sh.Cells(4, $colOf[$cd]), $sh.Cells(3 + $n, $colOf[$cd])).NumberFormat = '@' } }
     $data = New-Object 'object[,]' $n, $maxC
-    for ($i = 0; $i -lt $n; $i++) { $l = $LINES[$i]
+    for ($i = 0; $i -lt $n; $i++) { $l = $UPL[$i]
       foreach ($cd in $codeMap.Keys) { if (-not $colOf.ContainsKey($cd)) { continue }; $val = $l.($codeMap[$cd]); if ($null -eq $val -or "$val" -eq '') { continue }; $cx = $colOf[$cd] - 1
         if ($isText[$colOf[$cd]]) { $data.SetValue([object][string]$val, [int]$i, [int]$cx) } else { $data.SetValue([object][double]$val, [int]$i, [int]$cx) } } }
     $sh.Range($sh.Cells(4, 1), $sh.Cells(3 + $n, $maxC)).Value2 = $data
     # 쉼표 표시 (값은 숫자 그대로): 계정금액·공급가액 원 단위, 외화금액 소수 둘째(엔화·원화 줄은 소수 없음), 환율 소수 둘째~넷째 (사용자 지정 2026-11-11)
     foreach ($fm in @(@('ACCT_AM', '#,##0'), @('SUP_AM', '#,##0'), @('CASH_AM', '#,##0.00'), @('FORE_AM', '#,##0.00'), @('BILL_AM', '#,##0.00##'), @('EXCH_RT', '#,##0.00##'))) { if ($colOf.ContainsKey($fm[0])) { $sh.Range($sh.Cells(4, $colOf[$fm[0]]), $sh.Cells(3 + $n, $colOf[$fm[0]])).NumberFormat = $fm[1] } }
-    for ($i = 0; $i -lt $n; $i++) { if ($LINES[$i].통화 -eq 'JPY' -or $LINES[$i].통화 -eq 'KRW') { foreach ($cd in 'CASH_AM', 'FORE_AM') { if ($colOf.ContainsKey($cd)) { $sh.Cells(4 + $i, $colOf[$cd]).NumberFormat = '#,##0' } } } } }
+    for ($i = 0; $i -lt $n; $i++) { if ($UPL[$i].통화 -eq 'JPY' -or $UPL[$i].통화 -eq 'KRW') { foreach ($cd in 'CASH_AM', 'FORE_AM') { if ($colOf.ContainsKey($cd)) { $sh.Cells(4 + $i, $colOf[$cd]).NumberFormat = '#,##0' } } } } }
   $wb.Save(); $wb.Close($false)
   # 저장 확인: 임시 파일을 다시 열어 마지막 줄이 줄 수와 맞는지 본 뒤 제자리로 옮김
   $wbC = $xl.Workbooks.Open($tmpUp, 0, $true); $lastC = $wbC.Worksheets.Item(1).Cells($wbC.Worksheets.Item(1).Rows.Count, 1).End(-4162).Row; $wbC.Close($false)
@@ -235,7 +245,8 @@ try {
     $ri = 0; foreach ($rw in $rows) { $ri++; for ($c = 0; $c -lt $props.Count; $c++) { $val = $rw.($props[$c]); if ($null -eq $val) { continue }; $val = $val.psobject.BaseObject; if ($val -is [double] -or $val -is [int] -or $val -is [long] -or $val -is [decimal]) { $dd.SetValue([object][double]$val, $ri, $c) } else { $dd.SetValue([object][string]$val, $ri, $c) } } }
     $sh.Range($sh.Cells(1, 1), $sh.Cells($nr + 1, $hdrs.Count)).Value2 = $dd; $hh = $sh.Range($sh.Cells(1, 1), $sh.Cells(1, $hdrs.Count)); $hh.Font.Bold = $true; $hh.Interior.Color = 0xF2E6DD; [void]$sh.Columns.AutoFit() }
   $s1 = $wb.Worksheets.Item(1); $s1.Name = '전표 목록'
-  FillSheet $s1 @('작성일자', '작성번호', '인보이스', '거래처', '공장', '부가세 사업장', '원화(외상매출금)', '외화', '환율', '수출신고번호', '라인별 금액', '라인 금액 출처', '적요') @($VCH | ForEach-Object { $_ }) @('작성일자', '작성번호', '인보이스', '거래처', '공장', '부가세사업장', '원화', '외화', '환율', '면장', '라인', '라인출처', '적요')
+  FillSheet $s1 @('작성일자', '작성번호', '인보이스', '거래처', '공장', '부가세 사업장', '원화(외상매출금)', '외화', '환율', '수출신고번호', '라인별 금액', '라인 금액 출처', '적요', '업로드') @($VCH | ForEach-Object { $_ }) @('작성일자', '작성번호', '인보이스', '거래처', '공장', '부가세사업장', '원화', '외화', '환율', '면장', '라인', '라인출처', '적요', '업로드')
+  for ($ri = 0; $ri -lt $VCH.Count; $ri++) { if ($handRows.ContainsKey($VCH[$ri].행)) { $s1.Range($s1.Cells($ri + 2, 1), $s1.Cells($ri + 2, 14)).Interior.Color = 0xD9D9D9 } }   # 업로드 안 하는 손 전표 줄은 회색
   $s1.Range('G:G').NumberFormat = '#,##0'; $s1.Range('H:H').NumberFormat = '#,##0.00'
   $s2 = $wb.Worksheets.Item(2); $s2.Name = '확인할 것'
   if ($CHK.Count) { FillSheet $s2 @('구분', '인보이스', '내용') @($CHK | ForEach-Object { $_ }) @('구분', '인보이스', '내용'); $s2.Columns('C').ColumnWidth = 120 } else { $s2.Range('A1').Value2 = '확인할 것 없음' }
@@ -245,7 +256,7 @@ try {
   Say "  검토 파일: $review" 'Green'
 }
 finally { if ($xl) { try { foreach ($w0 in @($xl.Workbooks)) { $w0.Close($false) } } catch { }; $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) } }
-  Done 'OK' ("전표 $($VCH.Count)장, $($LINES.Count)줄, 외상매출금 합계 $('{0:N0}' -f (($VCH | Measure-Object 원화 -Sum).Sum))원`r`n확인할 것: $(@($CHK | Where-Object { $_.구분 -ne '참고' }).Count)건 (검토 파일 '확인할 것' 시트)`r`n업로드 파일: $upload"); $code = 0
+  Done 'OK' ("전표 $($VCH.Count)장, $($LINES.Count)줄, 외상매출금 합계 $('{0:N0}' -f (($VCH | Measure-Object 원화 -Sum).Sum))원$(if ($handRows.Count) { "`r`n업로드 파일: $($upV.Count)장, $($UPL.Count)줄, 외상매출금 $('{0:N0}' -f $upSum)원 (마이너스 $($VCH.Count - $upV.Count)장은 손 전표라 뺌)" })`r`n확인할 것: $(@($CHK | Where-Object { $_.구분 -ne '참고' }).Count)건 (검토 파일 '확인할 것' 시트)`r`n업로드 파일: $upload"); $code = 0
 }
 catch { $m0 = "중간에 멈췄습니다: $($_.Exception.Message) (스크립트 $($_.InvocationInfo.ScriptLineNumber)행)"; Say $m0 'Red'; Done 'ERROR' $m0; $code = 1 }
 exit $code
