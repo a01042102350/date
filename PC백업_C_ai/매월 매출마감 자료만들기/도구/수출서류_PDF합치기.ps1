@@ -52,11 +52,11 @@ try {
   if (-not $ws) { $wb.Close($false); throw "결과 파일에 '$sheetName' 시트가 없습니다." }
   $hdr = 0; for ($q = 5; $q -le 80; $q++) { if ($ws.Cells($q, 1).Text -match '^◆') { $hdr = $q; break } }
   if (-not $hdr) { $wb.Close($false); throw "'$sheetName' 시트에서 '◆ 국외매출 업체별 상세내역' 줄을 못 찾았습니다." }
-  $TG = New-Object Collections.Generic.List[object]; $skipN = @{ 이월 = 0; 관세 = 0; 국내 = 0 }
+  $TG = New-Object Collections.Generic.List[object]; $skipN = @{ 이월 = 0; 관세 = 0; 국내 = 0 }; $JP = New-Object Collections.Generic.List[string]   # 일본(신코·코마츠) 이번 달 인보이스
   for ($q = $hdr + 3; $q -le 800; $q++) { $a1 = "$($ws.Cells($q,1).Value2)".Trim(); if ($a1 -match '총\s*계') { break }
     $inv = "$($ws.Cells($q,3).Value2)".Trim(); if (-not $inv) { continue }
     if ("$($ws.Cells($q,11).Formula)".Trim()) { $skipN.이월++; continue }
-    if ($a1 -match '^(SHINKO|JS TECH|ATLAS)') { $skipN.국내++; continue }
+    if ($a1 -match '^(SHINKO|JS TECH|ATLAS)') { $skipN.국내++; if ($a1 -match '^(SHINKO|JS TECH)') { $JP.Add(($inv -replace '\((툴링비|관세)\)', '').Trim()) | Out-Null }; continue }
     $col = $ws.Cells($q, 3).Interior.Color
     # 관세 줄 = 매출에 관세가 있는 것 → 그 자리에 관세 인보이스만 넣음 (사용자 2026-12-08)
     $kind = if ($inv -match '관세') { $skipN.관세++; '관세' } elseif ($col -eq 10213316) { '전월이월' } elseif ($inv -match '툴링') { '툴링' } else { '당월' }
@@ -182,6 +182,38 @@ try {
   Log "  저장: $outPdf (총 $($got)쪽, 계산 $($page)쪽)" 'Green'
   if ($got -ne $page) { Chk '' '쪽수' "합친 PDF 쪽수($got)가 계산($page)과 다릅니다." }
 
+  # ───── ⑤-2 일본(신코·코마츠) 따로 한 파일 (2026-12-08 사용자: 매달 신코.pdf·코마츠.pdf로 따로 옴) ─────
+  # 받은 PDF 안에 인보이스마다 면장 → 인보이스 → 패킹 → BL 순서로 이미 들어 있음 → 맨 앞 지출품의서 표지만 빼고 신코 → 코마츠 순서로 이어 붙임
+  $jpPdf = Join-Path $outDir "$($YM)_일본_수출서류_인쇄용.pdf"; $jpGot = 0; $jpSum = ''
+  $jpDir = Join-Path $PdfRoot "$($YM)해외pdf"
+  $jpFiles = @(if (Test-Path -LiteralPath $jpDir) { Get-ChildItem -LiteralPath $jpDir -File | ? { $_.Extension -match '^\.pdf$' -and $_.BaseName -match '(?i)신코|코마츠|SHINKO|KOMATSU' } | Sort-Object @{ e = { if ($_.BaseName -match '(?i)신코|SHINKO') { 0 } else { 1 } } }, Name })
+  if ($JP.Count -or $jpFiles.Count) {
+    Log '④ 일본(신코·코마츠) 서류 따로 합치기' 'Cyan'
+    if (-not $jpFiles.Count) { Chk '일본' '빠진 서류' "결과 파일에 일본 인보이스 $($JP.Count)건($($JP -join ', '))이 있는데 '$($YM)해외pdf' 폴더에 신코.pdf·코마츠.pdf가 없습니다." }
+    else {
+      if (Test-Path -LiteralPath $jpPdf) { try { $h = [IO.File]::Open($jpPdf, 'Open', 'ReadWrite', 'None'); $h.Close() } catch { throw "'$([IO.Path]::GetFileName($jpPdf))'이(가) 열려 있습니다. 닫고 다시 실행해 주세요." } }
+      $jargs = New-Object Collections.Generic.List[string]; $jpPage = 0; $seenInv = @{}; $k = 0
+      foreach ($jf in $jpFiles) { $k++; $np = Pages $jf.FullName; $from = 1
+        $t1 = OcrText $jf.FullName 0 1.0
+        if ($t1 -notmatch '수출신고필증|SHIPPER|INVOICE|PACKING') { $from = 2; Log "  $($jf.Name): 1쪽(지출품의서 표지)은 뺌" }
+        # 쪽마다 인보이스 번호 읽기 (글자 인식이 0을 O, 1을 I로 읽는 것 바로잡음)
+        for ($pg = $from - 1; $pg -lt $np; $pg++) { $t = OcrText $jf.FullName $pg 1.0
+          foreach ($mm in [regex]::Matches($t, 'DSM\s*(\d{4})\s*[-•·~—]?\s*(SK|JS)\s*([0-9OIL]{2})')) { $seenInv["DSM$($mm.Groups[1].Value)-$($mm.Groups[2].Value)$(($mm.Groups[3].Value -replace 'O', '0') -replace '[IL]', '1')"] = 1 } }
+        if ($from -le $np) { $d = Join-Path $tmp ("j{0:D2}.pdf" -f $k); Copy-Item -LiteralPath $jf.FullName $d; $jargs.Add($d) | Out-Null; $jargs.Add("$from-z") | Out-Null; $jpPage += $np - $from + 1 }
+        Log "  $($jf.Name): $($from)~$($np)쪽 넣음" }
+      $jArgF = Join-Path $tmp 'jargs.txt'
+      [IO.File]::WriteAllLines($jArgF, [string[]](@('--empty', '--pages') + @($jargs) + @('--', (Join-Path $tmp 'jp.pdf'))), (New-Object Text.UTF8Encoding($false)))
+      & $qpdf --warning-exit-0 "@$jArgF"; if ($LASTEXITCODE -ne 0) { throw "일본 PDF 합치기(qpdf) 실패: 종료코드 $LASTEXITCODE" }
+      $jpGot = [int]("$(& $qpdf --show-npages (Join-Path $tmp 'jp.pdf') 2>$null | Select-Object -Last 1)".Trim())
+      Copy-Item (Join-Path $tmp 'jp.pdf') $jpPdf -Force
+      Log "  저장: $jpPdf (총 $($jpGot)쪽)" 'Green'
+      if ($jpGot -ne $jpPage) { Chk '일본' '쪽수' "일본 PDF 쪽수($jpGot)가 계산($jpPage)과 다릅니다." }
+      $noPdf = @($JP | ? { -not $seenInv.ContainsKey($_) }); $noXls = @($seenInv.Keys | ? { $JP -notcontains $_ } | Sort-Object)
+      foreach ($x in $noPdf) { Chk $x '일본' "결과 파일엔 있는데 신코·코마츠 PDF에서 이 인보이스 번호를 글자 인식으로 못 찾았습니다. PDF에 서류가 있는지 확인해 주세요." }
+      foreach ($x in $noXls) { Chk $x '일본' "신코·코마츠 PDF에는 있는데 결과 파일 이번 달 매출(이월 제외)에 없는 인보이스입니다. 다음 달 이월분이거나 지난달 것이면 빼고 인쇄해 주세요." }
+      $jpSum = "일본 PDF: $([IO.Path]::GetFileName($jpPdf)) (총 $($jpGot)쪽, 인보이스 $($JP.Count)건 중 PDF에서 확인 $($JP.Count - $noPdf.Count)건)"
+    } }
+
   # ───── ⑥ 목록 엑셀 ─────
   function Fill($sh, $hdrs, $rows, $props) { $data = New-Object 'object[,]' ($rows.Count + 1), $hdrs.Count
     for ($c = 0; $c -lt $hdrs.Count; $c++) { $data.SetValue([object][string]$hdrs[$c], [int]0, [int]$c) }
@@ -200,6 +232,7 @@ try {
   $s1.Activate(); $wb2.SaveAs($outXls, 51); $wb2.Close($false)
   Log "  목록: $outXls" 'Green'
   $sum = @("PDF: $([IO.Path]::GetFileName($outPdf)) (총 $($got)쪽)", "대상 인보이스 $($TG.Count)건, 서류 $($PARTS.Count)개", "빠진 서류가 있는 인보이스: $($MISS.Count)건", "확인할 것: $($CHECK.Count)건")
+  if ($jpSum) { $sum += $jpSum }
   $sum | % { Log $_ }
   Done 'OK' ($sum -join "`r`n"); $code = 0
 }
