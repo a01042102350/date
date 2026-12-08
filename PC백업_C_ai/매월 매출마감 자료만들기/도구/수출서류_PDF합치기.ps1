@@ -119,6 +119,8 @@ try {
     $ivc = @($c | ? k -eq '인보이스'); $duty = @($ivc | ? { $_.f.Name -match '관세' }); $ivc = @($ivc | ? { $_.f.Name -notmatch '관세' })
     $sepI = @($ivc | ? { $_.f.Name -match '_INV' }); $sepP = @($ivc | ? { $_.f.Name -match '_PCKL' })
     $bl = @($c | ? k -eq 'BL')
+    # 한 인보이스 안에 같은 BL 번호 파일이 2개면 하나만 (11월 DSM2610-AL08). 다른 인보이스와 같은 BL은 인보이스마다 따로 넣음 (사용자 2026-12-08)
+    $seenBL = @{}; if ($w.구분 -ne '관세') { $bl = @($bl | ? { $k = [regex]::Match($_.f.BaseName, '[A-Za-z]{2,}\d{6,}|\d{8,}').Value.ToUpper(); if (-not $k) { $true } elseif ($seenBL.ContainsKey($k)) { Chk $inv 'BL' "같은 BL($k) 파일이 2개라 '$($_.f.Name)'은(는) 뺐습니다."; $false } else { $seenBL[$k] = 1; $true } }) }
     if ($w.구분 -eq '관세') { $mj = @(); $ivc = @(); $sepI = @(); $sepP = @(); $bl = @() } else { $duty = @() }   # 관세 줄은 관세 인보이스만, 일반 줄에는 관세 인보이스 안 넣음
     $pick = @(); $how = ''
     if ($sepI.Count -or $sepP.Count) { $pick = @($sepI | Select-Object -First 1) + @($sepP | Select-Object -First 1); $how = '인보이스·패킹 따로 된 파일' }
