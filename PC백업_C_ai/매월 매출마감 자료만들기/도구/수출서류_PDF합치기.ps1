@@ -7,6 +7,8 @@
 #  - 같은 인보이스 파일이 여러 버전이면 OCR로 금액을 읽어 수출 파일 외화 금액과 같은 버전을 고름(없으면 REV·정정·'-' 규칙, '확인할 것'에 남김)
 #    (파일이 하나뿐이면 금액은 확인 안 함 — 좁은 글꼴 숫자는 OCR이 자주 틀려서, 2026-11-10)
 # 결과: 해외pdf\인쇄용_YYYYMM\YYYYMM_해외_수출서류_인쇄용.pdf + …_인쇄순서.xlsx(인쇄 순서·빠진 서류·확인할 것)
+# 일본(2026-12-08~): 해외pdf\YYYYMM해외pdf 안 신코*.pdf·코마츠*.pdf(이미 인보이스마다 면장→인보이스→패킹→BL 순서) → 1쪽 지출품의서 표지만 빼고
+#   신코 → 코마츠 순서로 YYYYMM_일본_수출서류_인쇄용.pdf 따로 만듦. 결과 파일 일본 인보이스(이월 제외)가 PDF에 다 있는지 글자 인식으로 확인
 param([Parameter(Mandatory = $true)][string]$YM, [string]$ResultFile, [string]$PdfRoot = 'C:\ai\매월 매출마감 자료만들기\해외pdf')
 $ErrorActionPreference = 'Stop'
 $root = 'C:\ai\매월 매출마감 자료만들기'
@@ -198,7 +200,8 @@ try {
         if ($t1 -notmatch '수출신고필증|SHIPPER|INVOICE|PACKING') { $from = 2; Log "  $($jf.Name): 1쪽(지출품의서 표지)은 뺌" }
         # 쪽마다 인보이스 번호 읽기 (글자 인식이 0을 O, 1을 I로 읽는 것 바로잡음)
         for ($pg = $from - 1; $pg -lt $np; $pg++) { $t = OcrText $jf.FullName $pg 1.0
-          foreach ($mm in [regex]::Matches($t, 'DSM\s*(\d{4})\s*[-•·~—]?\s*(SK|JS)\s*([0-9OIL]{2})')) { $seenInv["DSM$($mm.Groups[1].Value)-$($mm.Groups[2].Value)$(($mm.Groups[3].Value -replace 'O', '0') -replace '[IL]', '1')"] = 1 } }
+          foreach ($mm in [regex]::Matches($t, '[D0O][S5\$]M\s*(\d{4})\s*[-•·~—]?\s*([S5\$]K|J[S5\$])\s*([0-9OIL]{2})')) {   # S를 5·$로 읽는 일이 잦음 (11월 SK04 = D5M2611-5K04)
+            $seenInv["DSM$($mm.Groups[1].Value)-$(if ($mm.Groups[2].Value -match '^J') { 'JS' } else { 'SK' })$(($mm.Groups[3].Value -replace 'O', '0') -replace '[IL]', '1')"] = 1 } }
         if ($from -le $np) { $d = Join-Path $tmp ("j{0:D2}.pdf" -f $k); Copy-Item -LiteralPath $jf.FullName $d; $jargs.Add($d) | Out-Null; $jargs.Add("$from-z") | Out-Null; $jpPage += $np - $from + 1 }
         Log "  $($jf.Name): $($from)~$($np)쪽 넣음" }
       $jArgF = Join-Path $tmp 'jargs.txt'
