@@ -90,7 +90,7 @@ try {
       $res = Await ($ocr.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult]); $OCRC[$key] = (((@($res.Lines) | ForEach-Object { $_.Text }) -join ' ') -replace '\s+', ' ').ToUpper() }   # .Text는 엑셀을 쓴 뒤 비어 나와서 줄마다 모음
     $OCRC[$key] }
   function PageKind($path, [int]$pg) { $t = OcrText $path $pg 0.3; if ($t -match 'PACKING') { '패킹' } elseif ($t -match 'INVOICE') { '인보이스' } else { '모름' } }
-  function HasAmount($path, $amt) { if ($null -eq $amt) { return $null }; $want = ('{0:0.00}' -f $amt) -replace '\.', ''
+  function HasAmount($path, $amt) { if ($null -eq $amt) { return $null }; $want = ('{0:0.00}' -f [Math]::Abs([double]$amt)) -replace '\.', ''   # 고품 회수는 마이너스라 부호 빼고 찾음 (11월 DSM2609-AL05·SM02, 2026-12-08)
     for ($pg = 0; $pg -lt (Pages $path); $pg++) { $d = ((OcrText $path $pg 1.0) -replace 'O', '0' -replace '[IL]', '1') -replace '[^0-9]', ''; if ($d.Contains($want)) { return $true } }; $false }
 
   # ───── ④ PDF 찾기·고르기 ─────
@@ -127,7 +127,8 @@ try {
     elseif ($ivc.Count -eq 1) { $pick = @($ivc[0]); $how = '파일 1개' }
     elseif ($ivc.Count -gt 1) {
       $hit = @($ivc | ? { HasAmount $_.f.FullName $w.외화 })
-      if ($hit.Count -ge 1) { $pick = @($hit | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = "금액 $('{0:N2}' -f $w.외화) 일치" }
+      if ($hit.Count -ge 1) { $pick = @($hit | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = "금액 $('{0:N2}' -f $w.외화) 일치"
+        if ($pick[0].f.Name -match '^\(X\)') { Chk $inv '버전' "회계 금액($('{0:N2}' -f $w.외화))과 맞는 인보이스가 이름에 (X) 표시가 있는 '$($pick[0].f.Name)'뿐이라 이것을 넣었습니다. 맞는지 확인해 주세요." } }
       else { $pick = @($ivc | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = '금액으로 못 가려 이름(REV·정정·-) 규칙'
         Chk $inv '버전' "인보이스 파일 $($ivc.Count)개 중 금액($('{0:N2}' -f $w.외화))이 맞는 파일을 못 찾아 '$($pick[0].f.Name)'을(를) 넣었습니다. 맞는지 확인해 주세요." }
       Log "  $inv : 인보이스 파일 $($ivc.Count)개 중 '$($pick[0].f.Name)' ($how), 안 씀: $((@($ivc | ? { $_ -ne $pick[0] }) | % { $_.f.Name }) -join ' / ')" }
