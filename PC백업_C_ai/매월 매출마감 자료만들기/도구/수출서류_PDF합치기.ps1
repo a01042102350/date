@@ -92,6 +92,15 @@ try {
   function PageKind($path, [int]$pg) { $t = OcrText $path $pg 0.3; if ($t -match 'PACKING') { '패킹' } elseif ($t -match 'INVOICE') { '인보이스' } else { '모름' } }
   function HasAmount($path, $amt) { if ($null -eq $amt) { return $null }; $want = ('{0:0.00}' -f [Math]::Abs([double]$amt)) -replace '\.', ''   # 고품 회수는 마이너스라 부호 빼고 찾음 (11월 DSM2609-AL05·SM02, 2026-12-08)
     for ($pg = 0; $pg -lt (Pages $path); $pg++) { $d = ((OcrText $path $pg 1.0) -replace 'O', '0' -replace '[IL]', '1') -replace '[^0-9]', ''; if ($d.Contains($want)) { return $true } }; $false }
+  # PDF 옆 같은 이름 엑셀(.xlsx/.xls)에 그 금액이 있나 (읽기 전용으로 열고 바로 닫음)
+  function XlsHasAmount($path, $amt) { if ($null -eq $amt) { return $false }; $want = [Math]::Round([Math]::Abs([double]$amt), 2)
+    $base = [IO.Path]::Combine([IO.Path]::GetDirectoryName($path), [IO.Path]::GetFileNameWithoutExtension($path))
+    $xf = @('.xlsx', '.xls', '.xlsm' | % { "$base$_" } | ? { Test-Path -LiteralPath $_ }) | Select-Object -First 1; if (-not $xf) { return $false }
+    $found = $false; $xb = $null
+    try { $xl.AutomationSecurity = 3; $xb = $xl.Workbooks.Open($xf, 0, $true)
+      foreach ($xs in $xb.Worksheets) { $v = $xs.UsedRange.Value2; if ($v -is [Array]) { foreach ($c in $v) { if ($c -is [double] -and [Math]::Abs([Math]::Round([Math]::Abs($c), 2) - $want) -lt 0.005) { $found = $true; break } } } elseif ($v -is [double] -and [Math]::Abs([Math]::Abs($v) - $want) -lt 0.005) { $found = $true }; if ($found) { break } } }
+    catch { } finally { if ($xb) { $xb.Close($false) } }
+    $found }
 
   # ───── ④ PDF 찾기·고르기 ─────
   Log '② PDF 찾아서 서류 종류 나누기' 'Cyan'
@@ -126,8 +135,9 @@ try {
     if ($sepI.Count -or $sepP.Count) { $pick = @($sepI | Select-Object -First 1) + @($sepP | Select-Object -First 1); $how = '인보이스·패킹 따로 된 파일' }
     elseif ($ivc.Count -eq 1) { $pick = @($ivc[0]); $how = '파일 1개' }
     elseif ($ivc.Count -gt 1) {
-      $hit = @($ivc | ? { HasAmount $_.f.FullName $w.외화 })
-      if ($hit.Count -ge 1) { $pick = @($hit | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = "금액 $('{0:N2}' -f $w.외화) 일치"
+      $hit = @($ivc | ? { HasAmount $_.f.FullName $w.외화 }); $byXls = $false
+      if (-not $hit.Count) { $hit = @($ivc | ? { XlsHasAmount $_.f.FullName $w.외화 }); $byXls = $hit.Count -gt 0 }   # 좁은 글꼴은 글자 인식이 못 읽어 같은 이름 엑셀로 (11월 DSM2609-AL05 REV)
+      if ($hit.Count -ge 1) { $pick = @($hit | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = "금액 $('{0:N2}' -f $w.외화) 일치$(if ($byXls) { '(같은 이름 엑셀로 확인)' })"
         if ($pick[0].f.Name -match '^\(X\)') { Chk $inv '버전' "회계 금액($('{0:N2}' -f $w.외화))과 맞는 인보이스가 이름에 (X) 표시가 있는 '$($pick[0].f.Name)'뿐이라 이것을 넣었습니다. 맞는지 확인해 주세요." } }
       else { $pick = @($ivc | Sort-Object @{ e = 's'; Descending = $true }, @{ e = { $_.f.LastWriteTime }; Descending = $true } | Select-Object -First 1); $how = '금액으로 못 가려 이름(REV·정정·-) 규칙'
         Chk $inv '버전' "인보이스 파일 $($ivc.Count)개 중 금액($('{0:N2}' -f $w.외화))이 맞는 파일을 못 찾아 '$($pick[0].f.Name)'을(를) 넣었습니다. 맞는지 확인해 주세요." }
