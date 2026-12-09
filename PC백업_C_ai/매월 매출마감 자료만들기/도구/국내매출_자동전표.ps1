@@ -155,6 +155,15 @@ try {
             else { Chk '확인' '' "홈택스 매출 합계표는 $($cnt)장 $('{0:N0}' -f $sup)원인데 전자세금계산서 목록은 $($TAX.Count)장 $('{0:N0}' -f $tsum)원입니다. 목록을 다시 받아 주세요." }
             break } }
         break } catch { } } }
+  # 세금계산서 한 장이 매출마감 확정에 여러 줄로 적힌 경우: 번호 있는 줄 금액이 목록과 다르고, 바로 아래 같은 거래처의 번호 없는 줄들을 더하면 목록 금액과 같으면 한 장으로 합침
+  #  (2026-12-09 11월 두원중공업: 161행 물품대 34,809,400(번호 …ckztb) + 162행 금형비 77,805,000(번호 없음) = 세금계산서 1장 112,614,400)
+  if ($TAX.Count) { $L0 = New-Object Collections.Generic.List[object]; foreach ($x in $INVS) { $L0.Add($x) }
+    for ($i = 0; $i -lt $L0.Count; $i++) { $iv = $L0[$i]; $iss = IssNo $iv.번호; if (-not $iss -or -not $TAXBY.ContainsKey($iss)) { continue }
+      $want = $TAXBY[$iss].공급가액; if ([Math]::Abs($want - $iv.금액) -lt 0.5) { continue }
+      $s = $iv.금액; $take = @(); for ($j = $i + 1; $j -lt $L0.Count; $j++) { $nx = $L0[$j]; if ($nx.번호 -or $nx.키 -ne $iv.키) { break }; $s += $nx.금액; $take += $nx; if ([Math]::Abs($want - $s) -lt 0.5) { break } }
+      if ($take.Count -and [Math]::Abs($want - $s) -lt 0.5) { foreach ($nx in $take) { $iv.금액 += $nx.금액; $iv.종류 += $nx.종류; $iv.행 += $nx.행; [void]$L0.Remove($nx) }
+        Chk '참고' $iv.이름 "매출마감 확정 $($iv.행 -join '·')행($($iv.종류 -join ' + '))은 세금계산서 한 장(승인번호 $iss, 공급가액 $('{0:N0}' -f $want)원)이라 전표 1장으로 합쳤습니다." } }
+    $INVS = $L0.ToArray() }
   $setOfI = @{}; foreach ($iv in $INVS) { $st = $BYMG[$iv.키]; if (-not $st) { $st = $CUST[$iv.키] }; $setOfI[$iv.번호 + '|' + $iv.키] = $st }
   # 짝: ① 승인번호가 같고 공급가액도 같음 → ② 같은 거래처·같은 공급가액·같은 날짜 → ③ 같은 거래처·같은 공급가액(이번 달 안에서 하나뿐)
   #  9월 예: 엘에스엠트론 BL 칸 9/20이지만 실제 세금계산서 9/30, 브이텍스 매출마감 번호는 수정 전(오류발행) 세금계산서 번호
@@ -229,10 +238,13 @@ try {
   # 작성번호: 날짜마다 $StartNo(2000)부터, 같은 날짜 안에서는 라인별 매출확정 순서
   $numOf = @{}; foreach ($g in ($ordered | Sort-Object { $d0 = GDate $_; if ($d0) { $d0.ToString('yyyyMMdd') } else { '99999999' } }, { GFirst $_ }, { $_.I[0].행[0] })) {
     $d = GDate $g; if (-not $d) { continue }; $d8 = $d.ToString('yyyyMMdd')
-    if (-not $seqByDate.ContainsKey($d8)) { $seqByDate[$d8] = $StartNo - 1 }; $seqByDate[$d8]++; $numOf[$g.Id] = @($d8, $seqByDate[$d8]) }
+    # 마이너스 세금계산서(단가소급 등)만 있는 전표는 다른 사람이 손 전표로 침 → 업로드에서 빼고 작성번호 9000번대(2026-12-09 사용자: 11월 명화공업 단가소급 −1,999,128 전표 만들지 마)
+    $neg = (($g.I | Measure-Object 금액 -Sum).Sum -lt 0); $k8 = $(if ($neg) { "N$d8" } else { $d8 })
+    if (-not $seqByDate.ContainsKey($k8)) { $seqByDate[$k8] = $(if ($neg) { 9000 } else { $StartNo }) - 1 }; $seqByDate[$k8]++; $numOf[$g.Id] = @($d8, $seqByDate[$k8]) }
   foreach ($g in $ordered) { $st = $g.설정; $who = $g.L[0].이름
     if (-not $numOf.ContainsKey($g.Id)) { continue }
     $d8 = $numOf[$g.Id][0]; $no = $numOf[$g.Id][1]
+    if ($no -ge 9000) { Chk '참고' $who "마이너스 세금계산서($((($g.I | ForEach-Object { "$($_.날짜.ToString('MM-dd')) $('{0:N0}' -f $_.금액)" }) -join ', '))원, 단가소급 등)라 업로드 파일에서 뺐습니다(손 전표). 검토 파일·줄 csv에는 남겨 프로젝트별 실적표 금액엔 들어갑니다." }
     if ($st.근거 -like '추정*') { Chk '확인' $who "거래처 설정이 추정입니다($($st.근거)). 거래처코드 $($st.거래처코드), 부가세사업장 $($st.부가세사업장), 적요를 확인해 주세요." }
     # 라인별 금액 (사람이 나눈 표가 있으면 그 표, 없으면 라인별 매출확정)
     $pjOf = @{}; $rmkOf = @{}; $tot = ($g.I | Measure-Object 금액 -Sum).Sum
@@ -273,7 +285,7 @@ try {
     $VCH.Add([pscustomobject]@{ 순서 = $g.L[0].행; 작성일자 = $d8; 작성번호 = $no; 거래처 = $who; 거래처코드 = $st.거래처코드; 아마란스거래처 = $st.거래처명
         부가세사업장 = (($ivInfo | ForEach-Object { $_.사업장 } | Select-Object -Unique) -join ','); 세금계산서 = (($ivInfo | ForEach-Object { "$($_.iv.날짜.ToString('MM-dd')) $($_.iv.번호)" }) -join ' / ')
         공급가액 = [double]$tot; 세액 = [double]$vatSum; 합계 = [double]($tot + $vatSum); 세액출처 = (($ivInfo | ForEach-Object { $_.출처 } | Select-Object -Unique) -join ',')
-        라인 = (($parts.Keys | ForEach-Object { "$_ $('{0:N0}' -f $parts[$_])" }) -join ' / '); 라인별행 = (($g.L | ForEach-Object { "$($_.행)행 $($_.이름)" }) -join ', '); 마감행 = (($g.I | ForEach-Object { $_.행 -join ',' }) -join ' / '); 품의내역 = $st.품의내역; 묶음 = $g.Id }) | Out-Null }
+        라인 = (($parts.Keys | ForEach-Object { "$_ $('{0:N0}' -f $parts[$_])" }) -join ' / '); 라인별행 = (($g.L | ForEach-Object { "$($_.행)행 $($_.이름)" }) -join ', '); 마감행 = (($g.I | ForEach-Object { $_.행 -join ',' }) -join ' / '); 품의내역 = $st.품의내역; 묶음 = $g.Id; 업로드 = $(if ($no -ge 9000) { '안 함(손 전표)' } else { '넣음' }) }) | Out-Null }
 
   # 차대 점검
   foreach ($gg in ($LINES | Group-Object 작성일자, 작성번호)) { $dr = 0.0; $cr = 0.0; foreach ($l in $gg.Group) { if ($l.차대구분 -eq 3) { $dr += $l.계정금액 } else { $cr += $l.계정금액 } }
@@ -320,11 +332,11 @@ try {
   $codeMap = [ordered]@{ IN_DIV_CD = '회계단위'; MENU_DT = '작성일자'; MENU_SQ = '작성번호'; MENU_LN_SQ = '라인순번'; ISU_DOC = '품의내역'; DOCU_TY = '전표유형'; DRCR_FG = '차대구분'; ACCT_CD = '계정과목'; TR_CD = '거래처'; TR_NM = '거래처명'; ACCT_AM = '계정금액'; ATTR_CD = '증빙코드'; RMK_DC = '적요'
     VAT_DIV_CD = '부가세사업장'; ISS_DT = '신고기준일'; TAX_FG = '세무구분'; SUP_AM = '공급가액'; JEONJA_YN = '전자'; ISS_NO = '승인번호'; PJT_CD = '프로젝트' }
   foreach ($cd in $codeMap.Keys) { if (-not $colOf.ContainsKey($cd)) { Chk $(if ($cd -in 'ISS_DT', 'VAT_DIV_CD', 'TAX_FG', 'SUP_AM') { '에러' } else { '확인' }) '' "업로드 양식에 '$cd' 칸이 없어 '$($codeMap[$cd])' 값을 넣지 못했습니다. 아마란스에서 받은 전체 칸 양식을 넣어 주세요." } }
-  $n = $LINES.Count
+  $UPL = @($LINES | Where-Object { [int]$_.작성번호 -lt 9000 }); $n = $UPL.Count
   if ($n) {
     foreach ($cd in $codeMap.Keys) { if ($colOf.ContainsKey($cd) -and $isText[$colOf[$cd]]) { $sh.Range($sh.Cells(4, $colOf[$cd]), $sh.Cells(3 + $n, $colOf[$cd])).NumberFormat = '@' } }
     $data = New-Object 'object[,]' $n, $maxC
-    for ($i = 0; $i -lt $n; $i++) { $l = $LINES[$i]
+    for ($i = 0; $i -lt $n; $i++) { $l = $UPL[$i]
       foreach ($cd in $codeMap.Keys) { if (-not $colOf.ContainsKey($cd)) { continue }; $val = $l.($codeMap[$cd]); if ($null -eq $val -or "$val" -eq '') { continue }; $cx = $colOf[$cd] - 1
         if ($isText[$colOf[$cd]]) { $data.SetValue([object][string]$val, [int]$i, [int]$cx) } else { $data.SetValue([object][double]$val, [int]$i, [int]$cx) } } }
     $sh.Range($sh.Cells(4, 1), $sh.Cells(3 + $n, $maxC)).Value2 = $data
@@ -369,7 +381,7 @@ try {
     $ri = 0; foreach ($rw in $rows) { $ri++; for ($c = 0; $c -lt $props.Count; $c++) { $val = $rw.($props[$c]); if ($null -eq $val) { continue }; $val = $val.psobject.BaseObject; if ($val -is [double] -or $val -is [int] -or $val -is [long] -or $val -is [decimal]) { $dd.SetValue([object][double]$val, $ri, $c) } else { $dd.SetValue([object][string]$val, $ri, $c) } } }
     $sh.Range($sh.Cells(1, 1), $sh.Cells($nr + 1, $hdrs.Count)).Value2 = $dd; $hh = $sh.Range($sh.Cells(1, 1), $sh.Cells(1, $hdrs.Count)); $hh.Font.Bold = $true; $hh.Interior.Color = 0xF2E6DD; [void]$sh.Columns.AutoFit() }
   $s1 = $wb.Worksheets.Item(1); $s1.Name = '전표 목록'
-  FillSheet $s1 @('작성일자', '작성번호', '거래처(라인별 매출확정)', '거래처코드', '아마란스 거래처', '부가세 사업장', '세금계산서(날짜 번호)', '공급가액', '세액', '합계(외상매출금)', '세액 출처', '라인별 금액', '라인별 매출확정 행', '매출마감 확정 행', '품의내역') @($VCH) @('작성일자', '작성번호', '거래처', '거래처코드', '아마란스거래처', '부가세사업장', '세금계산서', '공급가액', '세액', '합계', '세액출처', '라인', '라인별행', '마감행', '품의내역')
+  FillSheet $s1 @('작성일자', '작성번호', '거래처(라인별 매출확정)', '거래처코드', '아마란스 거래처', '부가세 사업장', '세금계산서(날짜 번호)', '공급가액', '세액', '합계(외상매출금)', '세액 출처', '라인별 금액', '라인별 매출확정 행', '매출마감 확정 행', '품의내역', '업로드') @($VCH) @('작성일자', '작성번호', '거래처', '거래처코드', '아마란스거래처', '부가세사업장', '세금계산서', '공급가액', '세액', '합계', '세액출처', '라인', '라인별행', '마감행', '품의내역', '업로드')
   $s1.Range('H:J').NumberFormat = '#,##0'
   $s2 = $wb.Worksheets.Item(2); $s2.Name = '확인할 것'
   if ($CHK.Count) { $ord = @{ '에러' = 0; '확인' = 1; '알림' = 2; '참고' = 3 }; FillSheet $s2 @('구분', '거래처', '내용') @($CHK | Sort-Object { $ord[$_.구분] }, 순) @('구분', '거래처', '내용'); $s2.Columns('C').ColumnWidth = 140; $s2.Columns('C').WrapText = $true } else { $s2.Range('A1').Value2 = '확인할 것 없음' }
