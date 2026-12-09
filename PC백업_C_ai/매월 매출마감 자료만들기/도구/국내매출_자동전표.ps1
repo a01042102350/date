@@ -16,14 +16,17 @@ $root = 'C:\ai\매월 매출마감 자료만들기'; $toolDir = Split-Path $MyIn
 $Y = [int]$YM.Substring(0, 4); $M = [int]$YM.Substring(4, 2); $cur = [DateTime]::new($Y, $M, 1); $ym4 = $cur.ToString('yyMM')
 $baseDir = Join-Path $root '국내자동전표'; $monDir = Join-Path $baseDir $YM
 function FindFile([string[]]$pats, [string[]]$dirs) { foreach ($d in $dirs) { if (-not (Test-Path -LiteralPath $d)) { continue }; foreach ($p in $pats) { $f = Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like $p -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($f) { return $f.FullName } } }; $null }
-if (-not $LineFile) { $LineFile = FindFile @("*$($Y)년$($M)월*라인별*매출확정*.xlsx", "*$($Y)년 $($M)월*라인별*매출확정*.xlsx", '*라인별*매출확정*.xlsx') @($monDir, $baseDir) }
-if (-not $CloseFile) { $CloseFile = FindFile @("*$($Y)년$($M)월*매출마감*확정*.xlsx", "*$($Y)년 $($M)월*매출마감*확정*.xlsx", '*매출마감*확정*.xlsx') @($monDir, $baseDir) }
+# 그 달 이름이 붙은 파일을 먼저 모든 폴더에서 찾고(국내자동전표\YYYYMM → 국내자동전표 → 수출 월 폴더 YYYYMM → 국내 해외 노빅스개발\YYYYMM),
+#  이름에 달이 없는 파일은 국내자동전표\YYYYMM 에서만 씀 (2026-12-09: 국내자동전표 폴더의 10월 파일을 11월로 잘못 집을 뻔함)
+$findDirs = @($monDir, $baseDir, (Join-Path $root $YM), "C:\ai\국내 해외 노빅스개발\$YM")
+if (-not $LineFile) { $LineFile = FindFile @("*$($Y)년$($M)월*라인별*매출확정*.xlsx", "*$($Y)년 $($M)월*라인별*매출확정*.xlsx") $findDirs; if (-not $LineFile) { $LineFile = FindFile @('*라인별*매출확정*.xlsx') @($monDir) } }
+if (-not $CloseFile) { $CloseFile = FindFile @("*$($Y)년$($M)월*매출마감*확정*.xlsx", "*$($Y)년 $($M)월*매출마감*확정*.xlsx") $findDirs; if (-not $CloseFile) { $CloseFile = FindFile @('*매출마감*확정*.xlsx') @($monDir) } }
 # 세금계산서 목록 후보: ① 홈택스 '매출전자세금계산서목록' (가장 정확, 수정세금계산서까지 다 있음) → ② 아마란스 세금계산서 목록 acb2050…
 #  이번 달 작성분이 들어 있는 첫 파일을 씀 (다른 달 파일이 같은 폴더에 있어도 괜찮게)
 $taxCands = @(); $sumCands = @()
 if ($TaxFile) { $taxCands = @($TaxFile) } else {
-  foreach ($pat in '*매출전자세금계산서목록*.xls*', 'acb2050*.xlsx') { foreach ($d in @($monDir, $baseDir, "C:\ai\국내 해외 노빅스개발\$YM")) { if (Test-Path -LiteralPath $d) { $taxCands += @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like $pat -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName }) } } } }
-foreach ($d in @($monDir, $baseDir, "C:\ai\국내 해외 노빅스개발\$YM")) { if (Test-Path -LiteralPath $d) { $sumCands += @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like '*매출명세서목록*.xls*' -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName }) } }
+  foreach ($pat in '*매출전자세금계산서목록*.xls*', 'acb2050*.xlsx') { foreach ($d in $findDirs) { if (Test-Path -LiteralPath $d) { $taxCands += @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like $pat -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName }) } } } }
+foreach ($d in $findDirs) { if (Test-Path -LiteralPath $d) { $sumCands += @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like '*매출명세서목록*.xls*' -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName }) } }
 # 홈택스 공급자 종사업장번호 → 아마란스 부가세사업장 (2026-10 홈택스 목록: 종사업장 1 = 다이헨·맥시스·알멕 물품대·신우테크윈·아트라스 = 아마란스 '대신금속(주)마산3', 빈칸 = 본점)
 $JongMap = @{ '' = '1000'; '1' = '4000' }
 if (-not $LineSheet) { $LineSheet = "$($M)월" }; if (-not $CloseSheet) { $CloseSheet = $ym4 }
