@@ -89,7 +89,14 @@ function SetV($cell, $v) { $a = New-Object 'object[,]' 1, 1; ArrSet $a 0 0 $v; $
 function XT($node) { if ($null -eq $node) { return '' }; if ($node -is [string]) { return $node }; if ($node -is [Array]) { return ((@($node) | ForEach-Object { XT $_ }) -join '') }; return [string]$node.InnerText }
 $script:xlApp = $null
 function Get-Xl {
-  if (-not $script:xlApp) { $script:xlApp = New-Object -ComObject Excel.Application; Wait-ExcelReady $script:xlApp; $script:xlApp.Visible = $false; $script:xlApp.DisplayAlerts = $false }
+  if (-not $script:xlApp) {
+    # 새 엑셀을 띄움. 혹시 이미 켜져 있던 엑셀(사용자 창)에 붙으면 숨기기·닫기를 하지 않고 바로 멈춤 (버튼 파일에서 돌 때 사용자 엑셀이 켜져 있으므로)
+    $pre = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
+    $app = New-Object -ComObject Excel.Application; Wait-ExcelReady $app
+    [uint32]$p0 = 0; try { [void][XlPidNs.XlPid]::GetWindowThreadProcessId([IntPtr]$app.Hwnd, [ref]$p0) } catch {}
+    if ($p0 -and $pre -contains [int]$p0) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app) } catch {}; throw '도구가 새 엑셀을 띄우지 못하고 이미 켜져 있던 엑셀에 붙었습니다. 사용자 엑셀은 건드리지 않고 멈춥니다 — 엑셀 창을 모두 저장하고 닫은 뒤 다시 실행해 주세요.' }
+    $script:xlPre = $pre; $script:xlApp = $app; $script:xlApp.Visible = $false; $script:xlApp.DisplayAlerts = $false
+  }
   return $script:xlApp
 }
 function Close-MyExcel($app) {
@@ -98,7 +105,7 @@ function Close-MyExcel($app) {
   try { foreach ($w0 in @($app.Workbooks)) { if ($w0) { $w0.Close($false) } } } catch {}
   try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($app) } catch {}
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
-  if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
+  if ($xp -and @($script:xlPre) -notcontains [int]$xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }   # 내가 띄운 창 없는 엑셀만
 }
 function Read-BookCom([string]$path, $sheetNames) {
   $app = Get-Xl; $out = [ordered]@{}
