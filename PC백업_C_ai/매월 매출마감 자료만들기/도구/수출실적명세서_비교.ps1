@@ -8,7 +8,8 @@
 #   · 아마란스: '(13)수출신고번호'·'전표정보' 칸이 있는 수출실적명세서 조회 엑셀 (예: grid_excel_2026-12-10_16-32.xlsx)
 # 결과 = 자료 폴더\'YYYY년 M월 수출실적명세서 비교.xlsx' 시트 '비교' 한 장
 #   A~G 홈택스 그대로 | H~O 같은 신고번호의 아마란스 수출재화(신고번호의 '-'는 빼서 홈택스와 같은 모양)
-#   P 신고번호 =IF(I2=B2,"ok") · Q 선적일자 =IF(J2=C2,"ok") · R 환율 =IF(L2=E2,"ok") → 다르면 FALSE(빨간 칸)
+#   P 신고번호 =IF(I2=B2,"ok") · Q 선적일자 =IF(J2=C2,"ok") · R 환율 =IF(L2=E2,"ok") · S 외화금액 =IF(M2=F2,"ok") → 다르면 FALSE(빨간 칸)
+#     (외화금액 칸은 2026-12-10 사용자 요청으로 추가)
 #   원화 수출(KRW)은 홈택스 환율이 0, 아마란스가 1이라 R 칸은 'ok(원화)'
 #   한쪽에만 있는 번호는 맨 아래, 같은 번호가 여러 줄이면 날짜 순서로 짝. 아마란스 기타영세(신고번호 없음)·합계 줄은 넣지 않음
 #   원래 두 파일은 손대지 않음. 결과 파일이 있으면 자료 폴더\백업\ 에 복사해 두고 새로 만듦(작업 폴더 임시 파일에서 만든 뒤 바꿈)
@@ -240,7 +241,7 @@ try {
   foreach ($p in $pairs) { if (-not ($p.H -and $p.A)) { $rowsOut.Add($p) } }   # 한쪽에만 있는 번호는 맨 아래
 
   # ⑤ 엑셀 식과 같은 판단으로 세어 둠 (실행 기록·버튼 파일용)
-  $nNo = 0; $nDate = 0; $nRate = 0; $nKrw = 0; $nBad = 0
+  $nNo = 0; $nDate = 0; $nRate = 0; $nKrw = 0; $nFx = 0; $nBad = 0
   foreach ($p in $rowsOut) {
     $h = $p.H; $a = $p.A
     if (-not ($h -and $a)) {
@@ -254,36 +255,40 @@ try {
     $okR = (($null -ne $h.Rate -and $null -ne $a.Rate -and [double]$h.Rate -eq [double]$a.Rate) -or $krw)
     if ($okD) { $nDate++ }
     if ($okR) { $nRate++; if ($krw -and -not ($null -ne $h.Rate -and $null -ne $a.Rate -and [double]$h.Rate -eq [double]$a.Rate)) { $nKrw++ } }
-    if (-not ($okD -and $okR)) {
+    $okF = ([double]$h.Fx -eq [double]$a.Fx)   # 엑셀 식 =IF(M2=F2,"ok") 과 같게 딱 같을 때만
+    if ($okF) { $nFx++ }
+    if (-not ($okD -and $okR -and $okF)) {
       $nBad++
       $parts = @()
       if (-not $okD) { $parts += "선적일자 홈택스 $(DTxt $h.Date) · 아마란스 $(DTxt $a.Date)" }
       if (-not $okR) { $parts += "환율 홈택스 $(RTxt $h.Rate) · 아마란스 $(RTxt $a.Rate)" }
+      if (-not $okF) { $parts += "외화금액 홈택스 $(([double]$h.Fx).ToString('#,##0.00', $INV)) · 아마란스 $(([double]$a.Fx).ToString('#,##0.00', $INV))" }
       if ([Math]::Abs($a.Won - $h.Won) -ge 0.5) { $parts += "원화 차이 $(Won ($a.Won - $h.Won))" }
       Note "$(ShowNo $p.Key): $($parts -join ' / ')"
     }
   }
 
-  # ⑥ 결과 엑셀: A~G 홈택스 | H~O 아마란스 | P~R 확인 식
+  # ⑥ 결과 엑셀: A~G 홈택스 | H~O 아마란스 | P~S 확인 식
   Say '결과 엑셀 만드는 중...'
   $xl = Get-Xl
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
   $ws = $wb.Worksheets.Item(1); $ws.Name = '비교'
   $ws.Cells.Font.Name = '맑은 고딕'; $ws.Cells.Font.Size = 10
-  $heads = @('홈택스 일련번호', '수출신고번호', '선적일자', '통화코드', '환율', '외화금액', '원화환산금액', '아마란스 No', '(13)수출신고번호', '(14)선(기)적일자', '(15)통화코드', '(16)환율', '(17)외화', '(18)원화', '전표정보', '신고번호', '선적일자', '환율')
+  $heads = @('홈택스 일련번호', '수출신고번호', '선적일자', '통화코드', '환율', '외화금액', '원화환산금액', '아마란스 No', '(13)수출신고번호', '(14)선(기)적일자', '(15)통화코드', '(16)환율', '(17)외화', '(18)원화', '전표정보', '신고번호', '선적일자', '환율', '외화금액')
   $n = $rowsOut.Count; $last = $n + 1
-  $arr = New-Object 'object[,]' ($n + 1), 18
-  for ($j = 0; $j -lt 18; $j++) { ArrSet $arr 0 $j $heads[$j] }
+  $arr = New-Object 'object[,]' ($n + 1), 19
+  for ($j = 0; $j -lt 19; $j++) { ArrSet $arr 0 $j $heads[$j] }
   for ($i = 0; $i -lt $n; $i++) {
     $h = $rowsOut[$i].H; $a = $rowsOut[$i].A; $r = $i + 1
     if ($h) { ArrSet $arr $r 0 $h.No; ArrSet $arr $r 1 $h.Key; if ($h.Date) { ArrSet $arr $r 2 $h.Date.ToOADate() }; ArrSet $arr $r 3 $h.Cur; ArrSet $arr $r 4 $h.Rate; ArrSet $arr $r 5 $h.Fx; ArrSet $arr $r 6 $h.Won }
     if ($a) { ArrSet $arr $r 7 $a.No; ArrSet $arr $r 8 $a.Key; if ($a.Date) { ArrSet $arr $r 9 $a.Date.ToOADate() }; ArrSet $arr $r 10 $a.Cur; ArrSet $arr $r 11 $a.Rate; ArrSet $arr $r 12 $a.Fx; ArrSet $arr $r 13 $a.Won; ArrSet $arr $r 14 $a.Doc }
   }
-  $ws.Range($ws.Cells.Item(1, 1), $ws.Cells.Item($last, 18)).Value2 = $arr
+  $ws.Range($ws.Cells.Item(1, 1), $ws.Cells.Item($last, 19)).Value2 = $arr
   if ($n -gt 0) {
     $ws.Range("P2:P$last").Formula = '=IF(I2=B2,"ok")'
     $ws.Range("Q2:Q$last").Formula = '=IF(J2=C2,"ok")'
     $ws.Range("R2:R$last").Formula = '=IF(L2=E2,"ok",IF(AND(D2="KRW",K2="KRW"),"ok(원화)"))'
+    $ws.Range("S2:S$last").Formula = '=IF(M2=F2,"ok")'
   }
   # 합계 줄
   $t1 = $last + 1; $t2 = $last + 2
@@ -294,26 +299,27 @@ try {
   $ws.Cells.Item($t1, 16).Formula = "=COUNTIF(P2:P$last,""ok"")"
   $ws.Cells.Item($t1, 17).Formula = "=COUNTIF(Q2:Q$last,""ok"")"
   $ws.Cells.Item($t1, 18).Formula = "=COUNTIF(R2:R$last,""ok*"")"
+  $ws.Cells.Item($t1, 19).Formula = "=COUNTIF(S2:S$last,""ok"")"
   SetV $ws.Cells.Item($t2, 1) '차이 (아마란스 - 홈택스)'
   $ws.Cells.Item($t2, 14).Formula = "=N$t1-G$t1"
-  $ws.Range("A$($t1):R$($t2)").Font.Bold = $true
+  $ws.Range("A$($t1):S$($t2)").Font.Bold = $true
   # 모양
-  $rgH = $ws.Range('A1:R1'); $rgH.Font.Bold = $true; $rgH.HorizontalAlignment = -4108; $rgH.VerticalAlignment = -4108; $rgH.WrapText = $true
-  $ws.Range('A1:G1').Interior.Color = (BGR 0xDD 0xEB 0xF7); $ws.Range('H1:O1').Interior.Color = (BGR 0xE2 0xEF 0xDA); $ws.Range('P1:R1').Interior.Color = (BGR 0xFF 0xF2 0xCC)
+  $rgH = $ws.Range('A1:S1'); $rgH.Font.Bold = $true; $rgH.HorizontalAlignment = -4108; $rgH.VerticalAlignment = -4108; $rgH.WrapText = $true
+  $ws.Range('A1:G1').Interior.Color = (BGR 0xDD 0xEB 0xF7); $ws.Range('H1:O1').Interior.Color = (BGR 0xE2 0xEF 0xDA); $ws.Range('P1:S1').Interior.Color = (BGR 0xFF 0xF2 0xCC)
   $ws.Rows.Item(1).RowHeight = 30
   $ws.Range("C2:C$last").NumberFormat = 'yyyy-mm-dd'; $ws.Range("J2:J$last").NumberFormat = 'yyyy-mm-dd'
   $ws.Range("E2:E$last").NumberFormat = '#,##0.0000'; $ws.Range("L2:L$last").NumberFormat = '#,##0.0000'
   $ws.Range("F2:F$last").NumberFormat = '#,##0.00'; $ws.Range("M2:M$last").NumberFormat = '#,##0.00'
   $ws.Range("G2:G$t2").NumberFormat = '#,##0'; $ws.Range("N2:N$t2").NumberFormat = '#,##0'
   $ws.Range("A2:A$last").HorizontalAlignment = -4108; $ws.Range("H2:H$last").HorizontalAlignment = -4108; $ws.Range("D2:D$last").HorizontalAlignment = -4108; $ws.Range("K2:K$last").HorizontalAlignment = -4108
-  $ws.Range("P2:R$t1").HorizontalAlignment = -4108
-  $rgAll = $ws.Range("A1:R$last"); $rgAll.Borders.LineStyle = 1; $rgAll.Borders.Weight = 2
+  $ws.Range("P2:S$t1").HorizontalAlignment = -4108
+  $rgAll = $ws.Range("A1:S$last"); $rgAll.Borders.LineStyle = 1; $rgAll.Borders.Weight = 2
   foreach ($cL in @('H', 'P')) { $bd = $ws.Range("$($cL)1:$($cL)$last").Borders.Item(7); $bd.LineStyle = 1; $bd.Weight = -4138 }   # 홈택스 | 아마란스 | 확인 칸 사이 굵은 선
-  if ($n -gt 0) { $fc = $ws.Range("P2:R$last").FormatConditions.Add(1, 3, '=FALSE'); $fc.Interior.Color = (BGR 0xFF 0xC7 0xCE); $fc.Font.Color = (BGR 0x9C 0x00 0x06) }   # FALSE = 빨간 칸
-  $widths = @(8, 17, 11, 7, 11, 14, 15, 8, 17, 11, 7, 11, 14, 15, 22, 9, 9, 10)
+  if ($n -gt 0) { $fc = $ws.Range("P2:S$last").FormatConditions.Add(1, 3, '=FALSE'); $fc.Interior.Color = (BGR 0xFF 0xC7 0xCE); $fc.Font.Color = (BGR 0x9C 0x00 0x06) }   # FALSE = 빨간 칸
+  $widths = @(8, 17, 11, 7, 11, 14, 15, 8, 17, 11, 7, 11, 14, 15, 22, 9, 9, 10, 9)
   for ($j = 0; $j -lt $widths.Count; $j++) { $ws.Columns.Item($j + 1).ColumnWidth = $widths[$j] }
   try { $ws.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.SplitColumn = 0; $xl.ActiveWindow.FreezePanes = $true; $xl.ActiveWindow.Zoom = 90 } catch { }
-  try { [void]$ws.Range("A1:R$last").AutoFilter() } catch { }
+  try { [void]$ws.Range("A1:S$last").AutoFilter() } catch { }
   $ws.Cells.Item(1, 1).Select() | Out-Null
 
   # 임시 파일로 저장 → 성공하면 결과 파일과 바꿈
@@ -327,7 +333,7 @@ try {
   Move-Item -LiteralPath $tmpOut $outF -Force
   Say "결과: $outF" 'Green'
 
-  $sum = "홈택스 $($homeList.Count)건 · 아마란스 수출재화 $($amaList.Count)건`r`n신고번호 ok $nNo · 선적일자 ok $nDate · 환율 ok $nRate$(if ($nKrw) { " (원화 수출 $($nKrw)건 포함)" })`r`n다른 줄 $($nBad)건 (결과 파일에 FALSE, 빨간 칸)`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won ($aWon - $hWon)))`r`n결과 파일: $outF"
+  $sum = "홈택스 $($homeList.Count)건 · 아마란스 수출재화 $($amaList.Count)건`r`n신고번호 ok $nNo · 선적일자 ok $nDate · 환율 ok $nRate$(if ($nKrw) { " (원화 수출 $($nKrw)건 포함)" }) · 외화금액 ok $nFx`r`n다른 줄 $($nBad)건 (결과 파일에 FALSE, 빨간 칸)`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won ($aWon - $hWon)))`r`n결과 파일: $outF"
   Say ''; Say $sum 'Cyan'
   Done 'OK' $sum
 } catch {
