@@ -119,12 +119,12 @@ Private Sub ShowLog(ByVal folder As String, ByVal rc As Long)
     Dim ok As Boolean: ok = (rc = 0 And Left(res, 2) = "OK")
     Dim msg As String: msg = Mid(res, InStr(res & vbLf, vbLf) + 1)
     If ok Then
-        If InStr(msg, "에러 0건") > 0 Then
-            ws.Range("C6").Value = "완료 - 에러 없음 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 노랑 줄은 결과 파일 '요약' 시트에서 확인"
+        If InStr(msg, "다른 줄 0건") > 0 Then
+            ws.Range("C6").Value = "완료 - 모두 ok (" & Format(Now, "yyyy-mm-dd hh:nn") & ")"
             ws.Range("C6").Interior.Color = RGB(198, 239, 206)
         Else
-            ws.Range("C6").Value = "완료 - 에러가 있습니다 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 결과 파일 '요약' 시트를 봐 주세요"
-            ws.Range("C6").Interior.Color = RGB(255, 199, 206)
+            ws.Range("C6").Value = "완료 - 다른 줄이 있습니다 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 결과 파일의 FALSE(빨간 칸) 확인"
+            ws.Range("C6").Interior.Color = RGB(255, 235, 156)
         End If
         If Len(msg) > 900 Then msg = Left(msg, 900) & vbCrLf & "... (아래 실행 기록에 전부 있음)"
         If MsgBox("비교를 만들었습니다." & vbCrLf & vbCrLf & Plain(msg) & vbCrLf & vbCrLf & "결과 파일을 열까요?", vbYesNo + vbInformation, TTL) = vbYes Then Open_Result
@@ -171,13 +171,10 @@ try {
     '     · 아마란스 수출실적명세서 조회 엑셀 (예: grid_excel_2026-12-10_16-32.xlsx)',
     '     · 파일 이름은 그대로 두어도 됨 (칸 이름으로 어느 쪽 파일인지 알아봄, 같은 종류가 여러 개면 가장 최근 파일을 씀)',
     '2. ② 비교 만들기 → 같은 폴더에 "YYYY년 M월 수출실적명세서 비교.xlsx" (원본 두 파일은 그대로, 전에 만든 결과는 백업 폴더로)',
-    '     · 수출신고번호로 한 줄씩 맞춰 봄: 같음 / 선적일만 다름(금액 같음) / 선적일·환율 다름 / 에러(외화·통화·환율·선적 달이 다름, 한쪽에만 있음)',
-    '     · 같은 달 안 1~4일 선적일 차이는 BL 날짜 그대로 친 것(작업 규칙)이라 고칠 것 없음 → 원화 차이만 봄',
-    '     · 아마란스 환율이 그날 서울외국환중개 매매기준율과 다르면 에러',
-    '     · 기타영세(툴링비·관세·고품 회수처럼 신고번호 없는 것)는 해외매출 자동전표(⑦) 자료와 건수·금액을 맞춰 봄',
-    '     · 그 달 수출 결과 파일(…_M월반영.xlsx)이 있으면 거래처·인보이스·유니패스 날짜·이월 여부도 같이 보여 줌',
-    '3. ③ 결과 파일 열기 → "요약" 시트부터 보기 (분홍 = 에러, 노랑 = 확인할 것, 연한 녹색 = 참고)',
-    '     · 같지 않은 건은 "비교" 시트에서 아마란스 쪽 다른 칸에 색이 칠해져 있음, 두 원본도 시트로 들어 있음'
+    '     · A~G 홈택스 그대로, H~O 같은 수출신고번호의 아마란스(번호의 "-"는 빼서 홈택스와 같은 모양)',
+    '     · P 신고번호 =IF(I2=B2,"ok") · Q 선적일자 =IF(J2=C2,"ok") · R 환율 =IF(L2=E2,"ok") → 다르면 FALSE(빨간 칸)',
+    '     · 원화 수출은 홈택스 환율이 0이라 R 칸은 "ok(원화)", 한쪽에만 있는 번호는 맨 아래 줄, 맨 아래에 ok 개수·원화 합계',
+    '3. ③ 결과 파일 열기 → FALSE 줄 확인 (같은 달 안 1~4일 선적일 차이는 BL 날짜 그대로 친 것 = 작업 규칙)'
   )
   for ($i = 0; $i -lt $help.Count; $i++) { $ws.Cells.Item($helpRow + $i, 2).Value2 = $help[$i] }
   $ws.Cells.Item($helpRow, 2).Font.Bold = $true
@@ -193,7 +190,12 @@ try {
 } finally {
   $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl); $xl = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   $mine = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id }); $t0 = Get-Date
-  while (@($mine | Where-Object { -not $_.HasExited }).Count -and ((Get-Date) - $t0).TotalSeconds -lt 30) { Start-Sleep -Milliseconds 500 }   # 엑셀이 닫히며 설정을 다시 써 넣으므로 다 닫힐 때까지 기다림
-  if ($null -eq $old) { Remove-ItemProperty $key -Name AccessVBOM -ErrorAction SilentlyContinue } else { Set-ItemProperty $key -Name AccessVBOM -Value $old -Type DWord }
-  "VBA 접근 설정 되돌림: $(if ($null -eq $old) { '원래 없음 → 지움' } else { "원래 값 $old" })"
+  while (@($mine | Where-Object { -not $_.HasExited }).Count -and ((Get-Date) - $t0).TotalSeconds -lt 120) { Start-Sleep -Milliseconds 500 }   # 엑셀이 닫히며 설정을 다시 써 넣으므로 다 닫힐 때까지 기다림 (30초로는 모자라 다시 1로 써진 적 있음, 2026-12-10)
+  if (@($mine | Where-Object { -not $_.HasExited }).Count) { '주의: 만들 때 쓴 엑셀이 2분 안에 닫히지 않음 — 닫힌 뒤 VBA 접근 설정(AccessVBOM) 값을 꼭 확인' }
+  for ($k = 0; $k -lt 2; $k++) {   # 되돌린 뒤 엑셀이 늦게 다시 써 넣는 일이 있어 3초 뒤 한 번 더
+    if ($null -eq $old) { Remove-ItemProperty $key -Name AccessVBOM -ErrorAction SilentlyContinue } else { Set-ItemProperty $key -Name AccessVBOM -Value $old -Type DWord }
+    Start-Sleep -Seconds 3
+  }
+  $now = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
+  "VBA 접근 설정 되돌림: $(if ($null -eq $old) { '원래 없음 → 지움' } else { "원래 값 $old" }), 지금 $(if ($null -eq $now) { '없음' } else { $now })"
 }
