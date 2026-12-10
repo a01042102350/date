@@ -388,6 +388,9 @@ try {
   if ($PAINT.Count) { Note '에러' "기초자료 환율 틀린 칸 $($PAINT.Count)곳" $null (($PAINT | % { "$([IO.Path]::GetFileName($_.파일)) '$($_.시트)' 시트 $($_.행)행 $($_.인보이스) BL $($_.BL): 적힌 $($_.적힌) → 서울외국환중개 $($_.맞는)" }) -join "`n") '값은 고치지 않고 빨간색만 칠했습니다. 해외영업팀에 확인해 주세요.' }
 
   try { $old = SheetOf $wb $verName; if ($old) { $old.Delete() } } catch { }
+  # 다른 달(지난달 등) 'N월 기초자료 검증' 시트 지우기 — 이번 달 것만 남김 (사용자 요청 2026-12-10)
+  $delV = @(); foreach ($s0 in $wb.Worksheets) { if ($s0.Name -match '^\s*\d{1,2}월 기초자료 검증\s*$' -and $s0.Name -ne $verName) { $delV += $s0 } }
+  foreach ($s0 in $delV) { $nm = $s0.Name; try { $s0.Delete(); Log "  다른 달 시트 지움: '$nm'" } catch { } }
   $s = $wb.Worksheets.Add([Type]::Missing, $ws); $s.Name = $verName
   $s.Cells.Font.Name = '맑은 고딕'; $s.Cells.Font.Size = 10
   Put $s 1 @("$($Y)년 $($M)월 해외 기초자료 검증 (자동, $(Get-Date -f 'yyyy-MM-dd HH:mm'))"); $s.Cells(1, 1).Font.Size = 14; $s.Cells(1, 1).Font.Bold = $true
