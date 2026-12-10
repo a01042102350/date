@@ -1,0 +1,199 @@
+﻿# 수출실적명세서_비교_실행.xlsm (수출실적명세서 비교 버튼 파일) 다시 만들기 — 버튼·매크로를 고칠 때만 실행
+# 매월마감_실행.xlsm 과 따로 둠 (2026-12-10 사용자: 매달 쓰는 버튼 파일에 넣지 말고 수출실적명세서비교 폴더 안에 따로)
+# 버튼: ① 자료 폴더 열기 / ② 비교 만들기(도구\수출실적명세서_비교.ps1 -YM) / ③ 결과 파일 열기
+# 실행 기록은 자료 폴더\작업\비교_실행기록.txt · 비교_결과.txt 를 읽어 시트 아래에 보여 줌
+$ErrorActionPreference = 'Stop'
+$dir = 'C:\ai\매월 매출마감 자료만들기\수출실적명세서비교'
+$out = Join-Path $dir '수출실적명세서_비교_실행.xlsm'
+$vba = @'
+Option Explicit
+Private Const CMP_ROOT As String = "C:\ai\매월 매출마감 자료만들기\수출실적명세서비교"
+Private Const PS_FILE As String = "C:\ai\매월 매출마감 자료만들기\도구\수출실적명세서_비교.ps1"
+Private Const TTL As String = "수출실적명세서 비교"
+Private Const LOG_ROW As Long = 38
+
+Private Function MonthText() As String
+    MonthText = Trim(CStr(ThisWorkbook.Worksheets(1).Range("C4").Value))
+End Function
+
+Private Function MonthFolder(ByVal ym As String) As String
+    MonthFolder = CMP_ROOT & "\" & ym
+End Function
+
+Private Function ResultPath(ByVal ym As String) As String
+    ResultPath = MonthFolder(ym) & "\" & Left(ym, 4) & "년 " & CStr(CLng(Right(ym, 2))) & "월 수출실적명세서 비교.xlsx"
+End Function
+
+Private Function CheckMonth(ByVal ym As String) As Boolean
+    If Len(ym) = 6 And IsNumeric(ym) Then
+        If Val(Right(ym, 2)) >= 1 And Val(Right(ym, 2)) <= 12 Then CheckMonth = True: Exit Function
+    End If
+    MsgBox "마감월을 6자리 숫자로 넣어 주세요. 예: 202611", vbExclamation, TTL
+End Function
+
+Private Function Plain(ByVal s As String) As String
+    ' 메시지 창에서 ? 로 깨지는 긴 줄표를 보통 줄표로
+    Plain = Replace(Replace(s, ChrW(8212), "-"), ChrW(8211), "-")
+End Function
+
+Public Sub Open_Folder()
+    Dim ym As String: ym = MonthText()
+    If Not CheckMonth(ym) Then Exit Sub
+    Dim f As String: f = MonthFolder(ym)
+    If Dir(CMP_ROOT, vbDirectory) = "" Then MkDir CMP_ROOT
+    If Dir(f, vbDirectory) = "" Then MkDir f
+    Shell "explorer.exe """ & f & """", vbNormalFocus
+End Sub
+
+Public Sub Run_Compare()
+    Dim ym As String: ym = MonthText()
+    If Not CheckMonth(ym) Then Exit Sub
+    Dim f As String: f = MonthFolder(ym)
+    If Dir(f, vbDirectory) = "" Then
+        MsgBox "폴더가 없습니다: " & f & vbCrLf & "'① 자료 폴더 열기'를 눌러 폴더를 만들고 홈택스·아마란스 엑셀을 넣어 주세요.", vbExclamation, TTL: Exit Sub
+    End If
+    If Dir(PS_FILE) = "" Then MsgBox "도구 파일이 없습니다: " & PS_FILE, vbCritical, TTL: Exit Sub
+    If Not CloseResult(ym) Then Exit Sub
+    Dim ws As Worksheet: Set ws = ThisWorkbook.Worksheets(1)
+    ws.Range("A" & LOG_ROW & ":A2000").EntireRow.Delete
+    ws.Range("C6").Value = "비교 만드는 중... (검은 창이 닫힐 때까지 기다려 주세요, 1분 안팎)"
+    ws.Range("C6").Interior.Color = RGB(255, 242, 204)
+    DoEvents
+    On Error Resume Next
+    Kill f & "\작업\비교_결과.txt"
+    Kill f & "\작업\비교_실행기록.txt"
+    On Error GoTo 0
+    Dim rc As Long: rc = CreateObject("WScript.Shell").Run("powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & PS_FILE & """ -YM " & ym, 1, True)
+    ShowLog f, rc
+End Sub
+
+Public Sub Open_Result()
+    Dim ym As String: ym = MonthText()
+    If Not CheckMonth(ym) Then Exit Sub
+    Dim p As String: p = ResultPath(ym)
+    If Dir(p) = "" Then MsgBox "아직 결과 파일이 없습니다. '② 비교 만들기'를 먼저 눌러 주세요.", vbInformation, TTL: Exit Sub
+    Workbooks.Open p
+End Sub
+
+Private Function CloseResult(ByVal ym As String) As Boolean
+    Dim p As String: p = LCase(ResultPath(ym))
+    Dim i As Long, wb As Workbook
+    For i = Application.Workbooks.Count To 1 Step -1
+        Set wb = Application.Workbooks(i)
+        If LCase(wb.FullName) = p Then
+            If MsgBox("지난번 비교 결과 파일이 열려 있습니다." & vbCrLf & "  - " & wb.Name & vbCrLf & vbCrLf & _
+                      "닫고 새로 만들까요?" & vbCrLf & "(고친 내용이 있으면 저장해서 백업 폴더에 남기고, 새 결과에는 들어가지 않습니다)", vbOKCancel + vbQuestion, TTL) <> vbOK Then Exit Function
+            If wb.ReadOnly Then wb.Close SaveChanges:=False Else wb.Close SaveChanges:=True
+        End If
+    Next
+    CloseResult = True
+End Function
+
+Private Function ReadUtf8(ByVal p As String) As String
+    If Dir(p) = "" Then Exit Function
+    Dim st As Object: Set st = CreateObject("ADODB.Stream")
+    st.Type = 2: st.Charset = "utf-8": st.Open: st.LoadFromFile p
+    ReadUtf8 = st.ReadText: st.Close
+End Function
+
+Private Sub ShowLog(ByVal folder As String, ByVal rc As Long)
+    Dim ws As Worksheet: Set ws = ThisWorkbook.Worksheets(1)
+    Dim logTxt As String: logTxt = ReadUtf8(folder & "\작업\비교_실행기록.txt")
+    Dim res As String: res = ReadUtf8(folder & "\작업\비교_결과.txt")
+    Dim lines() As String, i As Long, r As Long, s As String
+    lines = Split(Replace(logTxt, vbCr, ""), vbLf)
+    r = LOG_ROW
+    ws.Cells(r, 1).Value = "실행 기록 (" & Format(Now, "yyyy-mm-dd hh:nn") & ")": ws.Cells(r, 1).Font.Bold = True: r = r + 1
+    For i = 0 To UBound(lines)
+        s = lines(i)
+        If Len(Trim(s)) > 0 Then
+            ws.Cells(r, 1).Value = "'" & s
+            If InStr(s, "[에러]") > 0 Or InStr(s, "멈췄") > 0 Then
+                ws.Range(ws.Cells(r, 1), ws.Cells(r, 8)).Interior.Color = RGB(255, 199, 206)
+            ElseIf InStr(s, "[알림]") > 0 Then
+                ws.Range(ws.Cells(r, 1), ws.Cells(r, 8)).Interior.Color = RGB(255, 235, 156)
+            End If
+            r = r + 1
+        End If
+    Next
+    Dim ok As Boolean: ok = (rc = 0 And Left(res, 2) = "OK")
+    Dim msg As String: msg = Mid(res, InStr(res & vbLf, vbLf) + 1)
+    If ok Then
+        If InStr(msg, "에러 0건") > 0 Then
+            ws.Range("C6").Value = "완료 - 에러 없음 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 노랑 줄은 결과 파일 '요약' 시트에서 확인"
+            ws.Range("C6").Interior.Color = RGB(198, 239, 206)
+        Else
+            ws.Range("C6").Value = "완료 - 에러가 있습니다 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 결과 파일 '요약' 시트를 봐 주세요"
+            ws.Range("C6").Interior.Color = RGB(255, 199, 206)
+        End If
+        If Len(msg) > 900 Then msg = Left(msg, 900) & vbCrLf & "... (아래 실행 기록에 전부 있음)"
+        If MsgBox("비교를 만들었습니다." & vbCrLf & vbCrLf & Plain(msg) & vbCrLf & vbCrLf & "결과 파일을 열까요?", vbYesNo + vbInformation, TTL) = vbYes Then Open_Result
+    Else
+        ws.Range("C6").Value = "멈췄습니다 - 아래 빨간 줄을 확인해 주세요"
+        ws.Range("C6").Interior.Color = RGB(255, 199, 206)
+        If msg = "" Then msg = "결과를 읽지 못했습니다. 검은 창에 나온 내용을 알려 주세요."
+        If Len(msg) > 900 Then msg = Left(msg, 900) & vbCrLf & "... (아래 실행 기록에 전부 있음)"
+        MsgBox Plain(msg), vbExclamation, TTL
+    End If
+End Sub
+'@
+
+$key = 'HKCU:\Software\Microsoft\Office\16.0\Excel\Security'
+$old = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
+Set-ItemProperty $key -Name AccessVBOM -Value 1 -Type DWord
+$before = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
+$xl = New-Object -ComObject Excel.Application; . 'C:\ai\도구\엑셀_준비대기.ps1'; Wait-ExcelReady $xl; $xl.DisplayAlerts = $false
+try {
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
+  $ws = $wb.Worksheets.Item(1); $ws.Name = '수출실적명세서 비교'
+  $ws.Cells.Font.Name = '맑은 고딕'; $ws.Cells.Font.Size = 10
+  $ws.Columns.Item(1).ColumnWidth = 3; $ws.Columns.Item(2).ColumnWidth = 16; $ws.Columns.Item(3).ColumnWidth = 70
+  for ($c = 4; $c -le 8; $c++) { $ws.Columns.Item($c).ColumnWidth = 12 }
+  $ws.Range('B2').Value2 = '수출실적명세서 비교 (홈택스 ↔ 아마란스)'; $ws.Range('B2').Font.Size = 16; $ws.Range('B2').Font.Bold = $true
+  $ws.Range('B4').Value2 = '마감월'; $ws.Range('C4').Formula = '=TEXT(EDATE(TODAY(),-1),"yyyymm")'
+  $ws.Range('C4').Interior.Color = 0x99FFFF; $ws.Range('C4').Font.Size = 14; $ws.Range('C4').Font.Bold = $true; $ws.Range('C4').HorizontalAlignment = -4131
+  $ws.Range('D4').Value2 = '← 자동으로 지난달. 다른 달이면 6자리로 직접 입력 (예: 202611)'; $ws.Range('D4').Font.Color = 0x808080
+  $ws.Range('B5').Value2 = '자료 폴더'; $ws.Range('C5').Formula = '="C:\ai\매월 매출마감 자료만들기\수출실적명세서비교\"&C4'
+  $ws.Range('D5').Value2 = '← 여기에 홈택스·아마란스 엑셀 두 개를 넣음'; $ws.Range('D5').Font.Color = 0x808080
+  $ws.Range('B6').Value2 = '상태'; $ws.Range('C6').Value2 = '대기'
+  $ws.Range('B4:B6').Font.Bold = $true
+  # 버튼 (한 줄에 3개)
+  $top = $ws.Range('B8').Top; $h = 34; $w = 170; $x0 = $ws.Range('B8').Left
+  $btns = @(@('① 자료 폴더 열기', 'Open_Folder'), @('② 비교 만들기', 'Run_Compare'), @('③ 결과 파일 열기', 'Open_Result'))
+  for ($i = 0; $i -lt $btns.Count; $i++) { $b = $ws.Buttons().Add($x0 + $i * ($w + 10), $top, $w, $h); $b.Characters().Text = $btns[$i][0]; $b.OnAction = $btns[$i][1]; $b.Font.Size = 12; $b.Font.Bold = $true; $b.Name = $btns[$i][1] }
+  # 버튼 아래부터 쓰는 방법
+  $btnBottom = $top + $h + 8; $helpRow = 9; while ($ws.Rows.Item($helpRow).Top -lt $btnBottom + 4) { $helpRow++ }
+  $help = @(
+    '쓰는 방법 (매달)',
+    '1. 마감월 확인 → ① 자료 폴더 열기 → 그 폴더(수출실적명세서비교\YYYYMM)에 두 파일 넣기',
+    '     · 홈택스 수출실적 엑셀 (예: 6098107963_20261210_2026_11월.xlsx)',
+    '     · 아마란스 수출실적명세서 조회 엑셀 (예: grid_excel_2026-12-10_16-32.xlsx)',
+    '     · 파일 이름은 그대로 두어도 됨 (칸 이름으로 어느 쪽 파일인지 알아봄, 같은 종류가 여러 개면 가장 최근 파일을 씀)',
+    '2. ② 비교 만들기 → 같은 폴더에 "YYYY년 M월 수출실적명세서 비교.xlsx" (원본 두 파일은 그대로, 전에 만든 결과는 백업 폴더로)',
+    '     · 수출신고번호로 한 줄씩 맞춰 봄: 같음 / 선적일만 다름(금액 같음) / 선적일·환율 다름 / 에러(외화·통화·환율·선적 달이 다름, 한쪽에만 있음)',
+    '     · 같은 달 안 1~4일 선적일 차이는 BL 날짜 그대로 친 것(작업 규칙)이라 고칠 것 없음 → 원화 차이만 봄',
+    '     · 아마란스 환율이 그날 서울외국환중개 매매기준율과 다르면 에러',
+    '     · 기타영세(툴링비·관세·고품 회수처럼 신고번호 없는 것)는 해외매출 자동전표(⑦) 자료와 건수·금액을 맞춰 봄',
+    '     · 그 달 수출 결과 파일(…_M월반영.xlsx)이 있으면 거래처·인보이스·유니패스 날짜·이월 여부도 같이 보여 줌',
+    '3. ③ 결과 파일 열기 → "요약" 시트부터 보기 (분홍 = 에러, 노랑 = 확인할 것, 연한 녹색 = 참고)',
+    '     · 같지 않은 건은 "비교" 시트에서 아마란스 쪽 다른 칸에 색이 칠해져 있음, 두 원본도 시트로 들어 있음'
+  )
+  for ($i = 0; $i -lt $help.Count; $i++) { $ws.Cells.Item($helpRow + $i, 2).Value2 = $help[$i] }
+  $ws.Cells.Item($helpRow, 2).Font.Bold = $true
+  $logRow = $helpRow + $help.Count + 2
+  if ($vba -notmatch 'Private Const LOG_ROW As Long = 38') { throw 'VBA 안의 LOG_ROW 줄을 찾지 못했습니다.' }
+  $vba = $vba.Replace('Private Const LOG_ROW As Long = 38', "Private Const LOG_ROW As Long = $logRow")
+  "버튼 $($btns.Count)개, 쓰는 방법 $($helpRow)행부터, 실행 기록 $($logRow)행부터"
+  $m = $wb.VBProject.VBComponents.Add(1); $m.Name = 'ExportCompare'; $m.CodeModule.AddFromString($vba)
+  $xl.ActiveWindow.DisplayGridlines = $false; $ws.Range('C4').Select() | Out-Null
+  if (Test-Path -LiteralPath $out) { $bak = Join-Path $dir '백업'; New-Item -ItemType Directory -Force $bak | Out-Null; Copy-Item -LiteralPath $out (Join-Path $bak "수출실적명세서_비교_실행_이전_$(Get-Date -f yyyyMMdd_HHmmss).xlsm") }
+  $wb.SaveAs($out, 52); $wb.Close($false)
+  "저장: $out"
+} finally {
+  $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl); $xl = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+  $mine = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id }); $t0 = Get-Date
+  while (@($mine | Where-Object { -not $_.HasExited }).Count -and ((Get-Date) - $t0).TotalSeconds -lt 30) { Start-Sleep -Milliseconds 500 }   # 엑셀이 닫히며 설정을 다시 써 넣으므로 다 닫힐 때까지 기다림
+  if ($null -eq $old) { Remove-ItemProperty $key -Name AccessVBOM -ErrorAction SilentlyContinue } else { Set-ItemProperty $key -Name AccessVBOM -Value $old -Type DWord }
+  "VBA 접근 설정 되돌림: $(if ($null -eq $old) { '원래 없음 → 지움' } else { "원래 값 $old" })"
+}

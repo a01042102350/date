@@ -13,7 +13,7 @@
 #   원래 두 파일은 손대지 않음. 결과 파일이 있으면 자료 폴더\백업\ 에 복사해 두고 새로 만듦(작업 폴더 임시 파일에서 만든 뒤 바꿈)
 # 판단: 같음 / 선적일만 다름(금액 같음 — 고칠 것 없음) / 선적일·환율 다름(같은 달 안 1~4일은 BL 날짜 그대로 치는 작업 규칙 — 원화 차이만 확인)
 #       / 에러(외화·통화·환율·선적 달 다름, 아마란스 환율이 매매기준율과 다름, 한쪽에만 있음)
-# 기록: 월 폴더\작업\비교_실행기록.txt, 비교_결과.txt (버튼에서 읽을 수 있게)
+# 기록: 자료 폴더\작업\비교_실행기록.txt, 비교_결과.txt → 버튼 파일 '수출실적명세서비교\수출실적명세서_비교_실행.xlsm'(매월마감_실행.xlsm 과 따로, 2026-12-10 사용자)이 읽어 보여 줌
 param([string]$YM, [string]$Folder)
 $ErrorActionPreference = 'Stop'
 $ROOT = 'C:\ai\매월 매출마감 자료만들기'
@@ -31,8 +31,7 @@ if (-not $YM) {
 if ($YM -notmatch '^\d{6}$') { Write-Host '-YM 은 202611 처럼 6자리로 적어 주세요.' -ForegroundColor Red; exit 1 }
 $Yr = [int]$YM.Substring(0, 4); $Mo = [int]$YM.Substring(4, 2); $first = [DateTime]::new($Yr, $Mo, 1)
 $src = if ($Folder) { $Folder } else { Join-Path $CMPROOT $YM }
-$monthDir = if ($Folder) { $Folder } else { Join-Path $ROOT $YM }
-$workDir = Join-Path $monthDir '작업'; New-Item -ItemType Directory -Force $workDir | Out-Null
+$workDir = Join-Path $src '작업'; New-Item -ItemType Directory -Force $workDir | Out-Null   # 자료 폴더가 없으면 이때 같이 생김(두 파일을 넣을 곳)
 $logF = Join-Path $workDir '비교_실행기록.txt'; $doneF = Join-Path $workDir '비교_결과.txt'; $U8 = New-Object Text.UTF8Encoding($true)
 [IO.File]::WriteAllText($logF, "$($Yr)년 $($Mo)월 수출실적명세서 비교 ($(Get-Date -f 'yyyy-MM-dd HH:mm:ss'))`r`n", $U8)
 if (Test-Path -LiteralPath $doneF) { Remove-Item -LiteralPath $doneF }
@@ -70,8 +69,8 @@ $WKD = @('일', '월', '화', '수', '목', '금', '토')
 # 날짜 → '11월 11일(수)'  (함수 이름을 'MD'로 하면 폴더 만들기(md) 별명이 대신 실행됨 — 2026-12-10)
 function DayTxt($d) { if ($null -eq $d) { return '(날짜 없음)' }; "$($d.Month)월 $($d.Day)일($($WKD[[int]$d.DayOfWeek]))" }
 function IsWeekend($d) { ($null -ne $d) -and ($d.DayOfWeek -eq [DayOfWeek]::Saturday -or $d.DayOfWeek -eq [DayOfWeek]::Sunday) }
-function SumOf($list, [string]$prop) { $t = 0.0; foreach ($o in $list) { $t += N0 $o.$prop }; $t }
-function SumCur($list, [string]$cur) { $t = 0.0; foreach ($o in $list) { if ($o.Cur -eq $cur) { $t += N0 $o.Fx } }; $t }
+function SumOf($list, [string]$prop) { $t = 0.0; foreach ($o in $list) { $t += N0 $o.$prop }; [Math]::Round($t, 2) }   # 소수 찌꺼기(0.0000000005 같은 것) 없애려고 둘째 자리에서 반올림
+function SumCur($list, [string]$cur) { $t = 0.0; foreach ($o in $list) { if ($o.Cur -eq $cur) { $t += N0 $o.Fx } }; [Math]::Round($t, 2) }
 function BGR([int]$rr, [int]$gg, [int]$bb) { $rr + 256 * $gg + 65536 * $bb }
 # 엑셀에 값 넣기: PowerShell이 감싼 값(PSObject)은 엑셀로 못 넘어가므로 숫자는 [double], 나머지는 [string]으로 벗겨서 넣음 (다른 도구들과 같은 방식)
 function ArrSet($arr, [int]$i, [int]$j, $v) {
@@ -522,7 +521,7 @@ try {
   SetV $wsE.Cells.Item($er2, 2) "아마란스 기타영세 $(if ($amaEtc) { "($($amaEtc.Cnt)건)" } else { '(줄 없음)' })"; if ($amaEtc) { SetV $wsE.Cells.Item($er2, 6) $amaEtc.Fx; SetV $wsE.Cells.Item($er2, 8) $amaEtc.Won }
   $er3 = $er + 2
   SetV $wsE.Cells.Item($er3, 2) '차이 (아마란스 − 자료)'
-  if ($amaEtc) { SetV $wsE.Cells.Item($er3, 6) ($amaEtc.Fx - $eFxSum); SetV $wsE.Cells.Item($er3, 8) ($amaEtc.Won - $eWonSum) }
+  if ($amaEtc) { SetV $wsE.Cells.Item($er3, 6) ([Math]::Round($amaEtc.Fx - $eFxSum, 2)); SetV $wsE.Cells.Item($er3, 8) ([Math]::Round($amaEtc.Won - $eWonSum, 2)) }
   (Rg $wsE $er 1 $er3 10).Font.Bold = $true; (Rg $wsE $er 1 $er3 10).Interior.Color = $CLR.head
   if ($etcLvl -ne 'ok') { (Rg $wsE $er3 1 $er3 10).Interior.Color = $CLR[$etcLvl] }
   Box (Rg $wsE 4 1 $er3 10)
@@ -579,7 +578,7 @@ try {
     $bh = $rw
     foreach ($pr4 in @(@(1, '수출신고번호 · 거래처 · 인보이스'), @(2, '결과'), @(3, '원화 차이'), @(4, '확인할 것'))) { SetV $wsS.Cells.Item($rw, $pr4[0]) $pr4[1] }
     (Rg $wsS $rw 4 $rw 7).Merge(); $rgB = Rg $wsS $rw 1 $rw 7; $rgB.Font.Bold = $true; $rgB.Interior.Color = $CLR.head; $rw++
-    foreach ($q in ($bad | Sort-Object @{ Expression = { -$LVORDER[$_.Lvl] } })) {
+    foreach ($q in ($bad | Sort-Object @{ Expression = { -$LVORDER[$_.Lvl] } }, @{ Expression = { $_.Key } })) {
       SetV $wsS.Cells.Item($rw, 1) ("$(ShowNo $q.Key)`n$($q.Cust) $($q.Inv)".Trim()); $wsS.Cells.Item($rw, 1).WrapText = $true
       SetV $wsS.Cells.Item($rw, 2) $q.Res; $wsS.Cells.Item($rw, 2).Interior.Color = $CLR[$q.Lvl]; $wsS.Cells.Item($rw, 2).WrapText = $true
       SetV $wsS.Cells.Item($rw, 3) $q.WonDiff; $wsS.Cells.Item($rw, 3).NumberFormat = '#,##0'
@@ -594,7 +593,7 @@ try {
   SetV $wsS.Cells.Item($rw, 1) '기타영세(신고번호 없음) 대조'; $wsS.Cells.Item($rw, 1).Font.Bold = $true; $wsS.Cells.Item($rw, 1).Font.Size = 11; $rw++
   $rgE2 = Rg $wsS $rw 1 $rw 7; $rgE2.Merge(); SetV $rgE2.Cells.Item(1, 1) $(if ($etcMsg) { $etcMsg } else { '기타영세 줄 없음' }); $rgE2.WrapText = $true; $wsS.Rows.Item($rw).RowHeight = 45; $rgE2.VerticalAlignment = -4160
   if ($etcLvl -ne 'ok') { $rgE2.Interior.Color = $CLR[$etcLvl] }; $rw += 2
-  $others = @($NOTES | Where-Object { $_ -notmatch '^\[(에러|알림|참고)\] \d{5}-\d{2}-' })
+  $others = @($NOTES | Where-Object { $_ -notmatch '^\[(에러|알림|참고)\] \d{5}-\d{2}-' -and -not ($etcMsg -and $_.EndsWith($etcMsg)) -and -not ($totMsg -and $_.EndsWith($totMsg)) })   # 줄마다 알림·기타영세·합계 알림은 위에 이미 있음
   if ($others.Count) {
     SetV $wsS.Cells.Item($rw, 1) '실행하며 남긴 메모'; $wsS.Cells.Item($rw, 1).Font.Bold = $true; $rw++
     foreach ($t in $others) { $rgN = Rg $wsS $rw 1 $rw 7; $rgN.Merge(); SetV $rgN.Cells.Item(1, 1) $t; $rgN.WrapText = $true; $wsS.Rows.Item($rw).RowHeight = [Math]::Min(60, 14 * [Math]::Max(1, [Math]::Ceiling($t.Length / 110)) + 4); $rw++ }
@@ -625,8 +624,9 @@ try {
   Say "결과: $outF" 'Green'
 
   $cntTxt = ($groups | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ' · '
-  $nErr = @($cmpRows | Where-Object { $_.Lvl -eq 'err' }).Count
-  $sum = "홈택스 $($homeList.Count)건 ↔ 아마란스 수출재화 $($amaList.Count)건: $cntTxt`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won $dWon))`r`n$etcMsg`r`n에러 $($nErr)건`r`n결과 파일: $outF"
+  $nErr = @($NOTES | Where-Object { $_.StartsWith('[에러]') }).Count    # 줄마다 에러 + 기타영세 에러 등 전부 (버튼 파일이 '에러 0건'으로 끝 상태를 정함)
+  $nWarn = @($NOTES | Where-Object { $_.StartsWith('[알림]') }).Count
+  $sum = "홈택스 $($homeList.Count)건 ↔ 아마란스 수출재화 $($amaList.Count)건: $cntTxt`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won $dWon))`r`n$etcMsg`r`n에러 $($nErr)건 · 알림(확인할 것) $($nWarn)건`r`n결과 파일: $outF"
   Say ''; Say $sum 'Cyan'
   Done 'OK' $sum
 } catch {
