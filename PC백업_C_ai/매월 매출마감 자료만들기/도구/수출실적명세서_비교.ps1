@@ -1,5 +1,5 @@
 ﻿# 수출실적명세서 비교 — 매달 (2026-12-10~)
-# 홈택스 '수출실적'(관세청 자료) ↔ 아마란스 '수출실적명세서'를 수출신고번호로 한 줄씩 맞춰 세우고, 수출신고번호·선적일자·환율이 같은지 =IF(I2=B2,"ok") 식으로 봄
+# 홈택스 '수출실적'(관세청 자료) ↔ 아마란스 '수출실적명세서'를 수출신고번호로 한 줄씩 맞춰 세우고, 수출신고번호·외화금액(중요)·선적일자·환율이 같은지 =IF(I2=B2,"ok") 식으로 봄
 #   2026-12-10 사용자: "간단하게 수출신고번호랑 선적일자랑 환율만 체크" — 10월에 손으로 하던 =IF(I20=B20,"ok") 모양
 # 사용: powershell -ExecutionPolicy Bypass -File 수출실적명세서_비교.ps1 -YM 202611 [-Folder 다른폴더]
 #   -YM 을 빼면 수출실적명세서비교 폴더에서 엑셀이 들어 있는 가장 최근 달
@@ -8,9 +8,12 @@
 #   · 아마란스: '(13)수출신고번호'·'전표정보' 칸이 있는 수출실적명세서 조회 엑셀 (예: grid_excel_2026-12-10_16-32.xlsx)
 # 결과 = 자료 폴더\'YYYY년 M월 수출실적명세서 비교.xlsx' 시트 '비교' 한 장
 #   A~G 홈택스 그대로 | H~O 같은 신고번호의 아마란스 수출재화(신고번호의 '-'는 빼서 홈택스와 같은 모양)
-#   P 신고번호 =IF(I2=B2,"ok") · Q 선적일자 =IF(J2=C2,"ok") · R 환율 =IF(L2=E2,"ok") · S 외화금액 =IF(M2=F2,"ok") → 다르면 FALSE(빨간 칸)
-#     (외화금액 칸은 2026-12-10 사용자 요청으로 추가)
-#   원화 수출(KRW)은 홈택스 환율이 0, 아마란스가 1이라 R 칸은 'ok(원화)'
+#   중요(2026-12-11 사용자: "수출신고번호랑 외화금액이 제일 중요해"): P 신고번호 =IF(I2=B2,"ok") · Q 외화금액 =IF(M2=F2,"ok") → 다르면 FALSE(빨간 칸) = [에러]
+#   참고: R 선적일자 =IF(J2=C2,"ok") · S 환율 =IF(L2=E2,"ok") → 다르면 FALSE(노란 칸)
+#     같은 달 안 1~4일 차이 = BL 날짜로 전표를 친 것(작업 규칙) → [참고], 날짜는 같은데 환율만 다름·5일 넘게 차이·다른 달 → [알림]
+#     (외화금액 칸은 2026-12-10 사용자 요청으로 추가, 12-11 중요 칸을 앞으로)
+#   원화 수출(KRW)은 홈택스 환율이 0, 아마란스가 1이라 S 칸은 'ok(원화)'
+#   버튼 파일용 결과 첫 줄 = OK|KEY=중요 칸 다른 줄|REF=참고 칸만 다른 줄|CHK=그중 BL 날짜 규칙으로 설명 안 되는 줄|
 #   한쪽에만 있는 번호는 맨 아래, 같은 번호가 여러 줄이면 날짜 순서로 짝. 아마란스 기타영세(신고번호 없음)·합계 줄은 넣지 않음
 #   원래 두 파일은 손대지 않음. 결과 파일이 있으면 자료 폴더\백업\ 에 복사해 두고 새로 만듦(작업 폴더 임시 파일에서 만든 뒤 바꿈)
 # 기록: 자료 폴더\작업\비교_실행기록.txt, 비교_결과.txt → 버튼 파일 '수출실적명세서비교\수출실적명세서_비교_실행.xlsm'(매월마감_실행.xlsm 과 따로)이 읽어 보여 줌
@@ -42,6 +45,8 @@ if (Test-Path -LiteralPath $doneF) { Remove-Item -LiteralPath $doneF }
 function Say([string]$t, [string]$fg = 'Gray') { Write-Host $t -ForegroundColor $fg; [IO.File]::AppendAllText($logF, "$t`r`n", $U8) }
 function Done([string]$st, [string]$msg) { [IO.File]::WriteAllText($doneF, "$st`r`n$msg", $U8) }
 function Note([string]$t) { Say "  [알림] $t" 'Yellow' }
+function SayErr([string]$t) { Say "  [에러] $t" 'Red' }
+function SayRef([string]$t) { Say "  [참고] $t" 'DarkGray' }
 function NK($s) { ("$s" -replace '[\s\u3000]', '') }
 function Num($v) {
   if ($null -eq $v) { return $null }
@@ -241,12 +246,13 @@ try {
   foreach ($p in $pairs) { if (-not ($p.H -and $p.A)) { $rowsOut.Add($p) } }   # 한쪽에만 있는 번호는 맨 아래
 
   # ⑤ 엑셀 식과 같은 판단으로 세어 둠 (실행 기록·버튼 파일용)
-  $nNo = 0; $nDate = 0; $nRate = 0; $nKrw = 0; $nFx = 0; $nBad = 0
+  #   중요 = 수출신고번호·외화금액 → 다르면 [에러] / 참고 = 선적일자·환율 → BL 날짜 규칙(같은 달 안 1~4일)이면 [참고], 아니면 [알림]
+  $nNo = 0; $nDate = 0; $nRate = 0; $nKrw = 0; $nFx = 0; $nKeyBad = 0; $nRef = 0; $nChk = 0
   foreach ($p in $rowsOut) {
     $h = $p.H; $a = $p.A
     if (-not ($h -and $a)) {
-      $nBad++
-      if ($h) { Note "$(ShowNo $p.Key): 홈택스에만 있음 — 아마란스 수출재화에 이 신고번호가 없음(원화 $(Won $h.Won))" } else { Note "$(ShowNo $p.Key): 아마란스에만 있음 — 홈택스 $($Mo)월 목록에 없음(원화 $(Won $a.Won), 전표 $($a.Doc))" }
+      $nKeyBad++
+      if ($h) { SayErr "$(ShowNo $p.Key): 홈택스에만 있음 — 아마란스 수출재화에 이 신고번호가 없음(외화 $(([double]$h.Fx).ToString('#,##0.00', $INV)) $($h.Cur), 원화 $(Won $h.Won))" } else { SayErr "$(ShowNo $p.Key): 아마란스에만 있음 — 홈택스 $($Mo)월 목록에 없음(외화 $(([double]$a.Fx).ToString('#,##0.00', $INV)) $($a.Cur), 원화 $(Won $a.Won), 전표 $($a.Doc))" }
       continue
     }
     $nNo++
@@ -257,24 +263,34 @@ try {
     if ($okR) { $nRate++; if ($krw -and -not ($null -ne $h.Rate -and $null -ne $a.Rate -and [double]$h.Rate -eq [double]$a.Rate)) { $nKrw++ } }
     $okF = ([double]$h.Fx -eq [double]$a.Fx)   # 엑셀 식 =IF(M2=F2,"ok") 과 같게 딱 같을 때만
     if ($okF) { $nFx++ }
-    if (-not ($okD -and $okR -and $okF)) {
-      $nBad++
-      $parts = @()
-      if (-not $okD) { $parts += "선적일자 홈택스 $(DTxt $h.Date) · 아마란스 $(DTxt $a.Date)" }
-      if (-not $okR) { $parts += "환율 홈택스 $(RTxt $h.Rate) · 아마란스 $(RTxt $a.Rate)" }
-      if (-not $okF) { $parts += "외화금액 홈택스 $(([double]$h.Fx).ToString('#,##0.00', $INV)) · 아마란스 $(([double]$a.Fx).ToString('#,##0.00', $INV))" }
-      if ([Math]::Abs($a.Won - $h.Won) -ge 0.5) { $parts += "원화 차이 $(Won ($a.Won - $h.Won))" }
-      Note "$(ShowNo $p.Key): $($parts -join ' / ')"
-    }
+    if ($okD -and $okR -and $okF) { continue }
+    $parts = @()
+    if (-not $okF) { $parts += "외화금액 홈택스 $(([double]$h.Fx).ToString('#,##0.00', $INV)) · 아마란스 $(([double]$a.Fx).ToString('#,##0.00', $INV))" }
+    if (-not $okD) { $parts += "선적일자 홈택스 $(DTxt $h.Date) · 아마란스 $(DTxt $a.Date)" }
+    if (-not $okR) { $parts += "환율 홈택스 $(RTxt $h.Rate) · 아마란스 $(RTxt $a.Rate)" }
+    if ([Math]::Abs($a.Won - $h.Won) -ge 0.5) { $parts += "원화 차이 $(Won ($a.Won - $h.Won))" }
+    if (-not $okF) { $nKeyBad++; SayErr "$(ShowNo $p.Key): $($parts -join ' / ')"; continue }
+    # 중요 칸(신고번호·외화금액)은 맞고 선적일자·환율만 다름
+    $nRef++; $why = ''; $dd = 0
+    if (-not $okD) {
+      if ($null -eq $h.Date -or $null -eq $a.Date) { $why = '선적일자가 한쪽에 없음 — 확인' }
+      else {
+        $dd = [int][Math]::Abs(($a.Date - $h.Date).TotalDays)
+        if ($a.Date.Year -ne $h.Date.Year -or $a.Date.Month -ne $h.Date.Month) { $why = "선적일자가 다른 달($($dd)일 차이) — 이월인지 확인" }
+        elseif ($dd -gt 4) { $why = "선적일자 $($dd)일 차이 — BL 날짜 규칙(같은 달 안 1~4일)보다 큼, 확인" }
+      }
+    } else { $why = '날짜는 같은데 환율만 다름 — 아마란스 전표 환율 확인' }
+    if ($why) { $nChk++; Note "$(ShowNo $p.Key): $why / $($parts -join ' / ')" }
+    else { SayRef "$(ShowNo $p.Key): 같은 달 안 $($dd)일 차이 = BL 날짜로 친 것 / $($parts -join ' / ')" }
   }
 
-  # ⑥ 결과 엑셀: A~G 홈택스 | H~O 아마란스 | P~S 확인 식
+  # ⑥ 결과 엑셀: A~G 홈택스 | H~O 아마란스 | P·Q 중요 확인 식 | R·S 참고 확인 식
   Say '결과 엑셀 만드는 중...'
   $xl = Get-Xl
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
   $ws = $wb.Worksheets.Item(1); $ws.Name = '비교'
   $ws.Cells.Font.Name = '맑은 고딕'; $ws.Cells.Font.Size = 10
-  $heads = @('홈택스 일련번호', '수출신고번호', '선적일자', '통화코드', '환율', '외화금액', '원화환산금액', '아마란스 No', '(13)수출신고번호', '(14)선(기)적일자', '(15)통화코드', '(16)환율', '(17)외화', '(18)원화', '전표정보', '신고번호', '선적일자', '환율', '외화금액')
+  $heads = @('홈택스 일련번호', '수출신고번호', '선적일자', '통화코드', '환율', '외화금액', '원화환산금액', '아마란스 No', '(13)수출신고번호', '(14)선(기)적일자', '(15)통화코드', '(16)환율', '(17)외화', '(18)원화', '전표정보', '신고번호 (중요)', '외화금액 (중요)', '선적일자', '환율')
   $n = $rowsOut.Count; $last = $n + 1
   $arr = New-Object 'object[,]' ($n + 1), 19
   for ($j = 0; $j -lt 19; $j++) { ArrSet $arr 0 $j $heads[$j] }
@@ -286,9 +302,9 @@ try {
   $ws.Range($ws.Cells.Item(1, 1), $ws.Cells.Item($last, 19)).Value2 = $arr
   if ($n -gt 0) {
     $ws.Range("P2:P$last").Formula = '=IF(I2=B2,"ok")'
-    $ws.Range("Q2:Q$last").Formula = '=IF(J2=C2,"ok")'
-    $ws.Range("R2:R$last").Formula = '=IF(L2=E2,"ok",IF(AND(D2="KRW",K2="KRW"),"ok(원화)"))'
-    $ws.Range("S2:S$last").Formula = '=IF(M2=F2,"ok")'
+    $ws.Range("Q2:Q$last").Formula = '=IF(M2=F2,"ok")'
+    $ws.Range("R2:R$last").Formula = '=IF(J2=C2,"ok")'
+    $ws.Range("S2:S$last").Formula = '=IF(L2=E2,"ok",IF(AND(D2="KRW",K2="KRW"),"ok(원화)"))'
   }
   # 합계 줄
   $t1 = $last + 1; $t2 = $last + 2
@@ -298,14 +314,14 @@ try {
   SetV $ws.Cells.Item($t1, 15) 'ok 개수'
   $ws.Cells.Item($t1, 16).Formula = "=COUNTIF(P2:P$last,""ok"")"
   $ws.Cells.Item($t1, 17).Formula = "=COUNTIF(Q2:Q$last,""ok"")"
-  $ws.Cells.Item($t1, 18).Formula = "=COUNTIF(R2:R$last,""ok*"")"
-  $ws.Cells.Item($t1, 19).Formula = "=COUNTIF(S2:S$last,""ok"")"
+  $ws.Cells.Item($t1, 18).Formula = "=COUNTIF(R2:R$last,""ok"")"
+  $ws.Cells.Item($t1, 19).Formula = "=COUNTIF(S2:S$last,""ok*"")"
   SetV $ws.Cells.Item($t2, 1) '차이 (아마란스 - 홈택스)'
   $ws.Cells.Item($t2, 14).Formula = "=N$t1-G$t1"
   $ws.Range("A$($t1):S$($t2)").Font.Bold = $true
   # 모양
   $rgH = $ws.Range('A1:S1'); $rgH.Font.Bold = $true; $rgH.HorizontalAlignment = -4108; $rgH.VerticalAlignment = -4108; $rgH.WrapText = $true
-  $ws.Range('A1:G1').Interior.Color = (BGR 0xDD 0xEB 0xF7); $ws.Range('H1:O1').Interior.Color = (BGR 0xE2 0xEF 0xDA); $ws.Range('P1:S1').Interior.Color = (BGR 0xFF 0xF2 0xCC)
+  $ws.Range('A1:G1').Interior.Color = (BGR 0xDD 0xEB 0xF7); $ws.Range('H1:O1').Interior.Color = (BGR 0xE2 0xEF 0xDA); $ws.Range('P1:Q1').Interior.Color = (BGR 0xF8 0xCB 0xAD); $ws.Range('R1:S1').Interior.Color = (BGR 0xFF 0xF2 0xCC)   # 중요 = 주황, 참고 = 연한 노랑
   $ws.Rows.Item(1).RowHeight = 30
   $ws.Range("C2:C$last").NumberFormat = 'yyyy-mm-dd'; $ws.Range("J2:J$last").NumberFormat = 'yyyy-mm-dd'
   $ws.Range("E2:E$last").NumberFormat = '#,##0.0000'; $ws.Range("L2:L$last").NumberFormat = '#,##0.0000'
@@ -314,9 +330,12 @@ try {
   $ws.Range("A2:A$last").HorizontalAlignment = -4108; $ws.Range("H2:H$last").HorizontalAlignment = -4108; $ws.Range("D2:D$last").HorizontalAlignment = -4108; $ws.Range("K2:K$last").HorizontalAlignment = -4108
   $ws.Range("P2:S$t1").HorizontalAlignment = -4108
   $rgAll = $ws.Range("A1:S$last"); $rgAll.Borders.LineStyle = 1; $rgAll.Borders.Weight = 2
-  foreach ($cL in @('H', 'P')) { $bd = $ws.Range("$($cL)1:$($cL)$last").Borders.Item(7); $bd.LineStyle = 1; $bd.Weight = -4138 }   # 홈택스 | 아마란스 | 확인 칸 사이 굵은 선
-  if ($n -gt 0) { $fc = $ws.Range("P2:S$last").FormatConditions.Add(1, 3, '=FALSE'); $fc.Interior.Color = (BGR 0xFF 0xC7 0xCE); $fc.Font.Color = (BGR 0x9C 0x00 0x06) }   # FALSE = 빨간 칸
-  $widths = @(8, 17, 11, 7, 11, 14, 15, 8, 17, 11, 7, 11, 14, 15, 22, 9, 9, 10, 9)
+  foreach ($cL in @('H', 'P', 'R')) { $bd = $ws.Range("$($cL)1:$($cL)$last").Borders.Item(7); $bd.LineStyle = 1; $bd.Weight = -4138 }   # 홈택스 | 아마란스 | 중요 확인 | 참고 확인 사이 굵은 선
+  if ($n -gt 0) {
+    $fc = $ws.Range("P2:Q$last").FormatConditions.Add(1, 3, '=FALSE'); $fc.Interior.Color = (BGR 0xFF 0xC7 0xCE); $fc.Font.Color = (BGR 0x9C 0x00 0x06)   # 중요 FALSE = 빨간 칸
+    $fc = $ws.Range("R2:S$last").FormatConditions.Add(1, 3, '=FALSE'); $fc.Interior.Color = (BGR 0xFF 0xEB 0x9C); $fc.Font.Color = (BGR 0x9C 0x57 0x00)   # 참고 FALSE = 노란 칸
+  }
+  $widths = @(8, 17, 11, 7, 11, 14, 15, 8, 17, 11, 7, 11, 14, 15, 22, 10, 10, 9, 10)
   for ($j = 0; $j -lt $widths.Count; $j++) { $ws.Columns.Item($j + 1).ColumnWidth = $widths[$j] }
   try { $ws.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.SplitColumn = 0; $xl.ActiveWindow.FreezePanes = $true; $xl.ActiveWindow.Zoom = 90 } catch { }
   try { [void]$ws.Range("A1:S$last").AutoFilter() } catch { }
@@ -333,9 +352,11 @@ try {
   Move-Item -LiteralPath $tmpOut $outF -Force
   Say "결과: $outF" 'Green'
 
-  $sum = "홈택스 $($homeList.Count)건 · 아마란스 수출재화 $($amaList.Count)건`r`n신고번호 ok $nNo · 선적일자 ok $nDate · 환율 ok $nRate$(if ($nKrw) { " (원화 수출 $($nKrw)건 포함)" }) · 외화금액 ok $nFx`r`n다른 줄 $($nBad)건 (결과 파일에 FALSE, 빨간 칸)`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won ($aWon - $hWon)))`r`n결과 파일: $outF"
+  $keyLine = if ($nKeyBad) { "→ 다른 줄 $($nKeyBad)건 (빨간 칸) 꼭 확인" } else { '→ 모두 맞음' }
+  $refLine = if (-not $nRef) { '→ 모두 맞음' } elseif ($nChk) { "→ 다른 줄 $($nRef)건 (노란 칸), 그중 BL 날짜 규칙으로 설명 안 되는 줄 $($nChk)건 확인" } else { "→ 다른 줄 $($nRef)건 (노란 칸) = 모두 같은 달 안 1~4일 차이(BL 날짜로 친 것)" }
+  $sum = "홈택스 $($homeList.Count)건 · 아마란스 수출재화 $($amaList.Count)건`r`n[중요] 수출신고번호 ok $nNo · 외화금액 ok $nFx $keyLine`r`n[참고] 선적일자 ok $nDate · 환율 ok $nRate$(if ($nKrw) { " (원화 수출 $($nKrw)건 포함)" }) $refLine`r`n원화 합계 홈택스 $(Won $hWon) · 아마란스 $(Won $aWon) (차이 $(Won ($aWon - $hWon)))`r`n결과 파일: $outF"
   Say ''; Say $sum 'Cyan'
-  Done 'OK' $sum
+  Done "OK|KEY=$nKeyBad|REF=$nRef|CHK=$nChk|" $sum
 } catch {
   $exitCode = 1
   $msg = $_.Exception.Message
