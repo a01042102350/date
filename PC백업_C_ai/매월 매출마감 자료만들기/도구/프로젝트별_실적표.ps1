@@ -159,15 +159,14 @@ try {
     foreach ($s0 in $wb.Worksheets) { if ($s0.Name -eq $curName) { continue }; if ($s0.Name -eq $want) { $hit = $s0 }
       $a1 = "$($s0.Range('A1').Value2)"; if ($a1 -match "$($kind)매출\(프로젝트별") { $last = $s0 } }
     if ($hit) { $hit } else { $last } }
-  $tplE = FindTpl '수출' $expName; $tplD = FindTpl '국내' $domName
-  if (-not $tplE) { throw "결과 파일에 지난달 '…수출매출(프로젝트별)' 시트가 없어 틀로 쓸 수 없습니다." }
   # 이미 있는 이번 달 시트: 비고 입력을 읽고 지움 (다시 만들기)
   $KEEPL = @{}; $KEEPH = @{}
   foreach ($pair in @(@($expName, 12, $KEEPL), @($domName, 8, $KEEPH))) { $old = $null; foreach ($s0 in $wb.Worksheets) { if ($s0.Name -eq $pair[0]) { $old = $s0 } }
     if ($old) { $ov = $old.Range('A1:L80').Value2; for ($r = 5; $r -le 80; $r++) { $k = NK $ov[$r, 1]; $t = "$($ov[$r, $pair[1]])".Trim()
         if ($k -and $t -and $k -notin '합계', '소계', '업체명' -and -not $old.Cells($r, $pair[1]).HasFormula -and -not $pair[2].ContainsKey($k)) { $pair[2][$k] = $ov[$r, $pair[1]] } }   # 사람이 적은 비고만 (합계 줄·수식 칸 빼고)
-      $old.Delete(); Say "  이미 있던 '$($pair[0])' 시트를 지우고 새로 만듦$(if ($pair[2].Count) { " (비고 $($pair[2].Count)칸 되살림)" })" 'Yellow' } }
-  $tplE = FindTpl '수출' $expName; $tplD = FindTpl '국내' $domName
+      $old.Name = "옛_$($pair[0])"; Say "  이미 있던 '$($pair[0])' 시트는 새로 만든 뒤 지움$(if ($pair[2].Count) { " (비고 $($pair[2].Count)칸 되살림)" })" 'Yellow' } }   # 지난달 시트를 지운 뒤 다시 누를 때 틀로 쓰려고 끝까지 남겨 둠 (2026-12-10)
+  $tplE = FindTpl '수출' $expName; $tplD = FindTpl '국내' $domName   # 지난달 시트가 없으면 이번 달 옛 시트(옛_…)를 틀로
+  if (-not $tplE) { throw "결과 파일에 '…수출매출(프로젝트별)' 시트가 하나도 없어 틀로 쓸 수 없습니다. 백업 폴더의 예전 결과 파일에서 시트를 복사해 넣어 주세요." }
   # 새 시트 위치: 프로젝트별 시트들 맨 뒤
   $lastP = $null; foreach ($s0 in $wb.Worksheets) { if ("$($s0.Range('A1').Value2)" -match '매출\(프로젝트별') { $lastP = $s0 } }
   $tplE.Copy([Type]::Missing, $lastP); $ws = $wb.Worksheets.Item($lastP.Index + 1); $ws.Name = $expName
@@ -244,6 +243,12 @@ try {
       if ([Math]::Abs($dTot - $domSum) -ge 1) { Note '에러' "국내 시트 합계 $(Won $dTot)원이 국내매출 자동전표 합계 $(Won $domSum)원과 다릅니다(표 칸에 없는 프로젝트 때문)." }
       Say "  국내 시트: $($n)곳, 합계 $(Won $dTot)원 (국내매출 자동전표 $($domVch)장과 같음)" 'Green' } }
 
+  # 다른 달(지난달 등) 프로젝트별 시트 지우기 — 이번 달 시트만 남김 (사용자 요청 2026-12-10)
+  #  국내 시트를 못 만들었으면(⑧ 전) 국내 틀은 남겨 둠 → ⑧ 뒤 ⑨를 다시 누를 때 씀
+  $madeD = $false; foreach ($s0 in $wb.Worksheets) { if ($s0.Name -eq $domName) { $madeD = $true } }
+  $delS = @(); foreach ($s0 in $wb.Worksheets) { if ($s0.Name -in $expName, $domName) { continue }; $a1 = "$($s0.Range('A1').Value2)"
+    if ($a1 -match '수출매출\(프로젝트별' -or ($madeD -and $a1 -match '국내매출\(프로젝트별')) { $delS += $s0 } }
+  foreach ($s0 in $delS) { $nm = $s0.Name; $s0.Delete(); Say "  다른 달 시트 지움: '$nm'" }
   $ws.Activate(); $ws.Range('A1').Select() | Out-Null
   $wb.Save(); $wb.Close($false); $wb = $null
   if (Locked $resF) { throw "결과 파일이 그 사이 엑셀에서 열렸습니다. 닫고 다시 눌러 주세요. (만든 것은 작업 폴더 $([IO.Path]::GetFileName($tmpF))에 있음)" }
