@@ -234,13 +234,21 @@ try {
       foreach ($iv in $ivs) { $ovUsed[$iv.번호] = $true; $UNITS.Add([pscustomobject]@{ Id = $UNITS.Count + 1; 설정 = $g.설정; L = $g.L; I = @($iv); 나눔 = $ovs[$iv.번호] }) | Out-Null } }
     else { $UNITS.Add([pscustomobject]@{ Id = $UNITS.Count + 1; 설정 = $g.설정; L = $g.L; I = $ivs; 나눔 = $null }) | Out-Null } }
   foreach ($k in $OVR.Keys) { $hit = $false; foreach ($iv in $INVS) { $k1 = ("$($iv.번호)" -replace '[-\s]', '').ToLower(); if ($k1 -eq $k -or ($iv.tx -and $iv.tx.승인번호 -eq $k)) { $hit = $true } }; if (-not $hit) { Chk '확인' '' "라인나누기.csv의 세금계산서 번호 '$k'가 이번 달 매출마감 확정에 없습니다." } }
+  # 마이너스 세금계산서를 업로드에 넣을 목록(그 달 폴더 '마이너스_넣기.csv', 칸: 세금계산서번호,거래처,메모)
+  $NEGIN = @{}; $negFile = @((Join-Path $OutDir '마이너스_넣기.csv'), (Join-Path $monDir '마이너스_넣기.csv')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if ($negFile) { foreach ($e in (Import-Csv -LiteralPath $negFile -Encoding UTF8)) { $k = ("$($e.세금계산서번호)" -replace '[-\s]', '').ToLower(); if ($k) { $NEGIN[$k] = 'wait' } }; Say "  마이너스_넣기 표: 세금계산서 $($NEGIN.Count)장" }
   $ordered = @($UNITS | Sort-Object { GFirst $_ }, { $_.I[0].행[0] })
   # 작성번호: 날짜마다 $StartNo(2000)부터, 같은 날짜 안에서는 라인별 매출확정 순서
   $numOf = @{}; foreach ($g in ($ordered | Sort-Object { $d0 = GDate $_; if ($d0) { $d0.ToString('yyyyMMdd') } else { '99999999' } }, { GFirst $_ }, { $_.I[0].행[0] })) {
     $d = GDate $g; if (-not $d) { continue }; $d8 = $d.ToString('yyyyMMdd')
     # 마이너스 세금계산서(단가소급 등)만 있는 전표는 다른 사람이 손 전표로 침 → 업로드에서 빼고 작성번호 9000번대(2026-12-09 사용자: 11월 명화공업 단가소급 −1,999,128 전표 만들지 마)
-    $neg = (($g.I | Measure-Object 금액 -Sum).Sum -lt 0); $k8 = $(if ($neg) { "N$d8" } else { $d8 })
+    $neg = (($g.I | Measure-Object 금액 -Sum).Sum -lt 0)
+    #  단, 그 달 폴더 '마이너스_넣기.csv'(세금계산서번호 칸)에 적힌 세금계산서는 자동전표에 넣음(2026-12-10 사용자: 11월 명화 단가소급 손 전표가 안 쳐져 있어 자동전표에 같이 넣기로)
+    if ($neg -and $NEGIN.Count) { foreach ($iv in $g.I) { foreach ($k in @(("$($iv.번호)" -replace '[-\s]', '').ToLower(), $(if ($iv.tx) { $iv.tx.승인번호 } else { '' }))) { if ($k -and $NEGIN.ContainsKey($k)) { $neg = $false; $NEGIN[$k] = 'used' } } }
+      if (-not $neg) { Chk '참고' $g.L[0].이름 "마이너스 세금계산서($((($g.I | ForEach-Object { "$($_.날짜.ToString('MM-dd')) $('{0:N0}' -f $_.금액)" }) -join ', '))원)지만 마이너스_넣기.csv에 적혀 있어 업로드 파일에 넣었습니다." } }
+    $k8 = $(if ($neg) { "N$d8" } else { $d8 })
     if (-not $seqByDate.ContainsKey($k8)) { $seqByDate[$k8] = $(if ($neg) { 9000 } else { $StartNo }) - 1 }; $seqByDate[$k8]++; $numOf[$g.Id] = @($d8, $seqByDate[$k8]) }
+  foreach ($k in @($NEGIN.Keys)) { if ($NEGIN[$k] -ne 'used') { Chk '확인' '' "마이너스_넣기.csv의 세금계산서 '$k'를 이번 달 마이너스 전표에서 찾지 못했습니다." } }
   foreach ($g in $ordered) { $st = $g.설정; $who = $g.L[0].이름
     if (-not $numOf.ContainsKey($g.Id)) { continue }
     $d8 = $numOf[$g.Id][0]; $no = $numOf[$g.Id][1]
