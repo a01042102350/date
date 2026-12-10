@@ -2,6 +2,9 @@
 # 매월마감_실행.xlsm 과 따로 둠 (2026-12-10 사용자: 매달 쓰는 버튼 파일에 넣지 말고 수출실적명세서비교 폴더 안에 따로)
 # 버튼: ① 자료 폴더 열기 / ② 비교 만들기(도구\수출실적명세서_비교.ps1 -YM) / ③ 결과 파일 열기
 # 실행 기록은 자료 폴더\작업\비교_실행기록.txt · 비교_결과.txt 를 읽어 시트 아래에 보여 줌
+# 엑셀 작업은 자식 창(-Child)에서 하고, 자식 창과 그 엑셀이 다 닫힌 뒤에 VBA 접근 설정을 되돌림
+#   (한 창 안에서 하면 그 창이 끝날 때까지 엑셀이 안 닫혀서, 되돌린 뒤 엑셀이 닫히며 설정을 다시 1로 써 넣음 — 2026-12-10·11 두 번)
+param([switch]$Child)
 $ErrorActionPreference = 'Stop'
 $dir = 'C:\ai\매월 매출마감 자료만들기\수출실적명세서비교'
 $out = Join-Path $dir '수출실적명세서_비교_실행.xlsm'
@@ -96,6 +99,17 @@ Private Function ReadUtf8(ByVal p As String) As String
     ReadUtf8 = st.ReadText: st.Close
 End Function
 
+Private Function TagNum(ByVal head As String, ByVal nm As String) As Long
+    ' 결과 첫 줄 "OK|KEY=0|REF=8|CHK=0|" 에서 숫자 꺼내기 (없으면 -1)
+    Dim p As Long, q As Long
+    p = InStr(head, "|" & nm & "=")
+    If p = 0 Then TagNum = -1: Exit Function
+    p = p + Len(nm) + 2
+    q = InStr(p, head, "|")
+    If q = 0 Then q = Len(head) + 1
+    TagNum = CLng(Val(Mid(head, p, q - p)))
+End Function
+
 Private Sub ShowLog(ByVal folder As String, ByVal rc As Long)
     Dim ws As Worksheet: Set ws = ThisWorkbook.Worksheets(1)
     Dim logTxt As String: logTxt = ReadUtf8(folder & "\작업\비교_실행기록.txt")
@@ -116,16 +130,28 @@ Private Sub ShowLog(ByVal folder As String, ByVal rc As Long)
             r = r + 1
         End If
     Next
-    Dim ok As Boolean: ok = (rc = 0 And Left(res, 2) = "OK")
+    Dim head As String: head = Replace(Split(res & vbLf, vbLf)(0), vbCr, "")
+    Dim ok As Boolean: ok = (rc = 0 And Left(head, 2) = "OK")
     Dim msg As String: msg = Mid(res, InStr(res & vbLf, vbLf) + 1)
     If ok Then
-        If InStr(msg, "다른 줄 0건") > 0 Then
-            ws.Range("C6").Value = "완료 - 모두 ok (" & Format(Now, "yyyy-mm-dd hh:nn") & ")"
-            ws.Range("C6").Interior.Color = RGB(198, 239, 206)
-        Else
-            ws.Range("C6").Value = "완료 - 다른 줄이 있습니다 (" & Format(Now, "yyyy-mm-dd hh:nn") & "), 결과 파일의 FALSE(빨간 칸) 확인"
+        ' 중요 = 수출신고번호·외화금액 (빨간 칸) / 참고 = 선적일자·환율 (노란 칸)
+        Dim nKey As Long, nRef As Long, nChk As Long, st As String
+        nKey = TagNum(head, "KEY"): nRef = TagNum(head, "REF"): nChk = TagNum(head, "CHK")
+        If nKey < 0 Then
+            st = "완료 - 결과 파일을 열어 FALSE 칸을 확인해 주세요"
             ws.Range("C6").Interior.Color = RGB(255, 235, 156)
+        ElseIf nKey > 0 Then
+            st = "완료 - 신고번호·외화금액 다른 줄 " & nKey & "건, 결과 파일의 빨간 칸 꼭 확인"
+            ws.Range("C6").Interior.Color = RGB(255, 199, 206)
+        ElseIf nChk > 0 Then
+            st = "완료 - 신고번호·외화금액 모두 ok / 선적일자·환율 확인할 줄 " & nChk & "건 (실행 기록의 노란 줄)"
+            ws.Range("C6").Interior.Color = RGB(255, 235, 156)
+        Else
+            st = "완료 - 신고번호·외화금액 모두 ok"
+            If nRef > 0 Then st = st & " (선적일자·환율 다른 " & nRef & "건 = 같은 달 BL 날짜, 노란 칸)"
+            ws.Range("C6").Interior.Color = RGB(198, 239, 206)
         End If
+        ws.Range("C6").Value = st & "  " & Format(Now, "yyyy-mm-dd hh:nn")
         If Len(msg) > 900 Then msg = Left(msg, 900) & vbCrLf & "... (아래 실행 기록에 전부 있음)"
         If MsgBox("비교를 만들었습니다." & vbCrLf & vbCrLf & Plain(msg) & vbCrLf & vbCrLf & "결과 파일을 열까요?", vbYesNo + vbInformation, TTL) = vbYes Then Open_Result
     Else
@@ -138,12 +164,43 @@ Private Sub ShowLog(ByVal folder As String, ByVal rc As Long)
 End Sub
 '@
 
-$key = 'HKCU:\Software\Microsoft\Office\16.0\Excel\Security'
-$old = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
-Set-ItemProperty $key -Name AccessVBOM -Value 1 -Type DWord
+if (-not $Child) {
+  # ── 부모: VBA 접근 설정 켜기 → 자식 창에서 엑셀 작업 → 자식 창이 끝나고 새로 켜진 엑셀이 다 닫힌 뒤 되돌림 ──
+  if (Test-Path -LiteralPath $out) { try { $fs0 = [IO.File]::Open($out, 'Open', 'ReadWrite', 'None'); $fs0.Close() } catch { throw "버튼 파일이 엑셀에서 열려 있습니다. 닫고 다시 실행해 주세요: $out" } }
+  $key = 'HKCU:\Software\Microsoft\Office\16.0\Excel\Security'
+  $old = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
+  $before = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
+  Set-ItemProperty $key -Name AccessVBOM -Value 1 -Type DWord
+  $rc = 1
+  try {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Child
+    $rc = $LASTEXITCODE
+  } finally {
+    $t0 = Get-Date
+    while (@(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id }).Count -and ((Get-Date) - $t0).TotalSeconds -lt 120) { Start-Sleep -Milliseconds 500 }
+    $left = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id })
+    if ($left.Count) { "주의: 새로 켜진 엑셀(PID $(($left | ForEach-Object Id) -join ','))이 2분 안에 닫히지 않음 — 닫힌 뒤 VBA 접근 설정(AccessVBOM) 값을 꼭 확인" }
+    for ($k = 0; $k -lt 2; $k++) {   # 되돌린 뒤 엑셀이 늦게 다시 써 넣는 일이 있어 3초 뒤 한 번 더
+      if ($null -eq $old) { Remove-ItemProperty $key -Name AccessVBOM -ErrorAction SilentlyContinue } else { Set-ItemProperty $key -Name AccessVBOM -Value $old -Type DWord }
+      Start-Sleep -Seconds 3
+    }
+    $now = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
+    "VBA 접근 설정 되돌림: $(if ($null -eq $old) { '원래 없음 → 지움' } else { "원래 값 $old" }), 지금 $(if ($null -eq $now) { '없음' } else { $now })"
+  }
+  exit $rc
+}
+
+# ── 자식(-Child): 엑셀로 버튼 파일 만들기 (설정은 부모가 켜고 끔) ──
+if (-not ('XlPidNs.XlPid' -as [type])) { Add-Type -Namespace XlPidNs -Name XlPid -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);' }
+. 'C:\ai\도구\엑셀_준비대기.ps1'
 $before = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
-$xl = New-Object -ComObject Excel.Application; . 'C:\ai\도구\엑셀_준비대기.ps1'; Wait-ExcelReady $xl; $xl.DisplayAlerts = $false
+$xl = $null; $attached = $false
 try {
+  $xl = New-Object -ComObject Excel.Application; Wait-ExcelReady $xl
+  # 이미 켜져 있던 사용자 엑셀에 붙으면 아무것도 하지 않고 멈춤 (끝에 Quit 하면 사용자 엑셀이 닫히므로, 2026-12-11)
+  [uint32]$xp = 0; try { [void][XlPidNs.XlPid]::GetWindowThreadProcessId([IntPtr]$xl.Hwnd, [ref]$xp) } catch {}
+  if ($xp -and $before -contains [int]$xp) { $attached = $true; throw '새 엑셀을 띄우지 못하고 이미 켜져 있던 엑셀에 붙었습니다. 사용자 엑셀은 건드리지 않고 멈춥니다 — 엑셀을 모두 저장하고 닫은 뒤 다시 실행해 주세요.' }
+  $xl.DisplayAlerts = $false
   New-Item -ItemType Directory -Force $dir | Out-Null
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
   $ws = $wb.Worksheets.Item(1); $ws.Name = '수출실적명세서 비교'
@@ -172,9 +229,10 @@ try {
     '     · 파일 이름은 그대로 두어도 됨 (칸 이름으로 어느 쪽 파일인지 알아봄, 같은 종류가 여러 개면 가장 최근 파일을 씀)',
     '2. ② 비교 만들기 → 같은 폴더에 "YYYY년 M월 수출실적명세서 비교.xlsx" (원본 두 파일은 그대로, 전에 만든 결과는 백업 폴더로)',
     '     · A~G 홈택스 그대로, H~O 같은 수출신고번호의 아마란스(번호의 "-"는 빼서 홈택스와 같은 모양)',
-    '     · P 신고번호 =IF(I2=B2,"ok") · Q 선적일자 =IF(J2=C2,"ok") · R 환율 =IF(L2=E2,"ok") · S 외화금액 =IF(M2=F2,"ok") → 다르면 FALSE(빨간 칸)',
-    '     · 원화 수출은 홈택스 환율이 0이라 R 칸은 "ok(원화)", 한쪽에만 있는 번호는 맨 아래 줄, 맨 아래에 ok 개수·원화 합계',
-    '3. ③ 결과 파일 열기 → FALSE 줄 확인 (같은 달 안 1~4일 선적일 차이는 BL 날짜 그대로 친 것 = 작업 규칙)'
+    '     · 중요: P 신고번호 =IF(I2=B2,"ok") · Q 외화금액 =IF(M2=F2,"ok") → 다르면 FALSE(빨간 칸) = 꼭 확인',
+    '     · 참고: R 선적일자 =IF(J2=C2,"ok") · S 환율 =IF(L2=E2,"ok") → 다르면 FALSE(노란 칸) = 같은 달 안 1~4일 차이면 BL 날짜로 친 것(정상)',
+    '     · 원화 수출은 홈택스 환율이 0이라 S 칸은 "ok(원화)", 한쪽에만 있는 번호는 맨 아래 줄, 맨 아래에 ok 개수·원화 합계',
+    '3. ③ 결과 파일 열기 → 빨간 칸(신고번호·외화금액)부터 확인, 노란 칸은 실행 기록에 [알림]이 없으면 BL 날짜 규칙대로'
   )
   for ($i = 0; $i -lt $help.Count; $i++) { $ws.Cells.Item($helpRow + $i, 2).Value2 = $help[$i] }
   $ws.Cells.Item($helpRow, 2).Font.Bold = $true
@@ -188,14 +246,6 @@ try {
   $wb.SaveAs($out, 52); $wb.Close($false)
   "저장: $out"
 } finally {
-  $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl); $xl = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
-  $mine = @(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id }); $t0 = Get-Date
-  while (@($mine | Where-Object { -not $_.HasExited }).Count -and ((Get-Date) - $t0).TotalSeconds -lt 120) { Start-Sleep -Milliseconds 500 }   # 엑셀이 닫히며 설정을 다시 써 넣으므로 다 닫힐 때까지 기다림 (30초로는 모자라 다시 1로 써진 적 있음, 2026-12-10)
-  if (@($mine | Where-Object { -not $_.HasExited }).Count) { '주의: 만들 때 쓴 엑셀이 2분 안에 닫히지 않음 — 닫힌 뒤 VBA 접근 설정(AccessVBOM) 값을 꼭 확인' }
-  for ($k = 0; $k -lt 2; $k++) {   # 되돌린 뒤 엑셀이 늦게 다시 써 넣는 일이 있어 3초 뒤 한 번 더
-    if ($null -eq $old) { Remove-ItemProperty $key -Name AccessVBOM -ErrorAction SilentlyContinue } else { Set-ItemProperty $key -Name AccessVBOM -Value $old -Type DWord }
-    Start-Sleep -Seconds 3
-  }
-  $now = (Get-ItemProperty $key -ErrorAction SilentlyContinue).AccessVBOM
-  "VBA 접근 설정 되돌림: $(if ($null -eq $old) { '원래 없음 → 지움' } else { "원래 값 $old" }), 지금 $(if ($null -eq $now) { '없음' } else { $now })"
-}
+  if ($xl -and -not $attached) { try { $xl.Quit() } catch { } }
+  if ($xl) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }; $xl = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+}   # 자식 창이 끝나면 엑셀도 닫힘 → 부모가 기다렸다가 설정을 되돌림
