@@ -139,7 +139,10 @@ if ($p0 -and $p1 -and $p0 -ne $p1) { $rf = @(& $git -C $repo -c core.quotepath=f
 #   → 작업폴더 파일 내용(git 해시)을 저장소 내용과 하나하나 비교해, 다른 것만 저장소 내용 그대로 다시 풂(바로 아래 GitHub → PC 복사로 이 PC 파일도 같아짐)
 #   v1(update-index --really-refresh)은 크기·시각만 보고 내용을 안 읽어 노트북 150개를 못 찾았음(12/11 17:04 상태 보고로 확인)
 #   v2(git hash-object --stdin-paths)는 PowerShell이 파일 이름 끝에 CR을 붙여 git이 하나도 못 읽음 → v3 = git과 같은 내용 해시(SHA-1 'blob 크기\0'+내용)를 직접 계산
-#   이 PC에서 고친 파일(PC 쪽이 작업폴더 사본과 크기·시각이 다름)은 건드리지 않음 → 평소처럼 올라감
+#   v3은 다른 파일 153개를 바로 찾았지만 'checkout-index -f'가 크기·시각이 색인과 같으면 다시 안 써서 그대로였음(12/11 17:24 노트북 보고)
+#   → v4 = 저장소 내용을 임시 파일로 꺼내(checkout-index --temp) 내용 해시를 확인하고, 줄바꿈(CR)만 다를 때만 작업폴더 파일과 바꿈
+#     (진짜 내용이 다른 파일 = 아직 안 올라간 이 PC 수정일 수 있으니 안 건드림 → 평소처럼 올라감)
+#   이 PC에서 고친 파일(PC 쪽이 작업폴더 사본과 크기·시각이 다름)도 건드리지 않음
 function Get-GitBlobHash([string]$path) {   # git hash-object --no-filters 와 같은 값 (12/11 파일 3개로 확인)
   $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
   try {
@@ -152,7 +155,7 @@ function Get-GitBlobHash([string]$path) {   # git hash-object --no-filters 와 �
     ([BitConverter]::ToString($sha.Hash) -replace '-', '').ToLower()
   } finally { $fs.Dispose() }
 }
-$eolMark = "$repo\.git\줄바꿈_그대로_v3.txt"
+$eolMark = "$repo\.git\줄바꿈_그대로_v4.txt"
 if ((Test-Path -LiteralPath "$repo\.gitattributes") -and -not (Test-Path -LiteralPath $eolMark)) {
   try {
     & $git -C $repo config core.autocrlf false
@@ -161,19 +164,28 @@ if ((Test-Path -LiteralPath "$repo\.gitattributes") -and -not (Test-Path -Litera
     if ($idx.Count -lt 100) { throw ("저장소 파일 목록을 못 읽음({0}개)" -f $idx.Count) }
     $chg = @(foreach ($k in $idx.Keys) { $wt0 = Join-Path $repo ($k -replace '/', '\'); if ((Test-Path -LiteralPath $wt0 -PathType Leaf) -and (Get-GitBlobHash $wt0) -ne $idx[$k]) { $k } })
     if ($chg.Count -gt [Math]::Max(400, $idx.Count / 2)) { throw ("저장소와 다른 파일이 너무 많음({0}/{1}) — 계산이 잘못됐을 수 있어 안 건드림" -f $chg.Count, $idx.Count) }
-    $fixed = 0; $kept = @()
+    $fixed = 0; $kept = @(); $diff = @()
+    $l1 = [Text.Encoding]::GetEncoding(28591)   # 바이트를 글자 하나씩 그대로 (CR만 빼고 비교하려고)
     foreach ($f in $chg) {
       $wt = Join-Path $repo ($f -replace '/', '\')
       $pcf = if ($f -like '기초자료/*') { Join-Path $local ($f.Substring(5) -replace '/', '\') } elseif ($f -like 'PC백업_C_ai/*') { Join-Path 'C:\ai' ($f.Substring(10) -replace '/', '\') } else { $null }
       $a = Get-Item -LiteralPath $wt -Force -ErrorAction SilentlyContinue
       $b = if ($pcf) { Get-Item -LiteralPath $pcf -Force -ErrorAction SilentlyContinue } else { $null }
       if ($a -and $b -and ($a.Length -ne $b.Length -or [Math]::Abs(($a.LastWriteTimeUtc - $b.LastWriteTimeUtc).TotalSeconds) -gt 2)) { $kept += $f; continue }
-      & $git -C $repo checkout-index -f -- $f 2>&1 | Out-Null
-      if ($LASTEXITCODE -eq 0) { $fixed++ } else { $kept += $f }
+      $tmpN = "$(& $git -C $repo -c core.quotepath=false checkout-index --temp -- $f 2>$null)".Split("`t")[0].Trim()
+      $tmpP = if ($tmpN) { Join-Path $repo $tmpN } else { $null }
+      try {
+        if (-not $tmpP -or -not (Test-Path -LiteralPath $tmpP -PathType Leaf) -or (Get-GitBlobHash $tmpP) -ne $idx[$f] -or $a.Length -gt 100MB) { $kept += $f; continue }
+        $sw = $l1.GetString([IO.File]::ReadAllBytes($wt)).Replace("`r", '')
+        $st = $l1.GetString([IO.File]::ReadAllBytes($tmpP)).Replace("`r", '')
+        if (-not [string]::Equals($sw, $st, [StringComparison]::Ordinal)) { $diff += $f; continue }   # 줄바꿈 말고 내용이 다름 → 안 건드림
+        Move-Item -LiteralPath $tmpP -Destination $wt -Force; $tmpP = $null
+        if ((Get-GitBlobHash $wt) -eq $idx[$f]) { $fixed++ } else { $kept += $f }
+      } finally { if ($tmpP -and (Test-Path -LiteralPath $tmpP)) { Remove-Item -LiteralPath $tmpP -Force -ErrorAction SilentlyContinue } }
     }
     & $git -C $repo update-index -q --refresh 2>&1 | Out-Null
-    [IO.File]::WriteAllText($eolMark, ("{0:yyyy-MM-dd HH:mm} 저장소 내용대로 다시 풂 {1}개 / 이 PC에서 고친 것이라 둠 {2}개`r`n{3}" -f (Get-Date), $fixed, $kept.Count, ($kept -join "`r`n")), [Text.Encoding]::UTF8)
-    if ($fixed -or $kept.Count) { Log ("줄바꿈 그대로 맞춤(한 번만): 저장소 내용대로 다시 풂 {0}개{1}" -f $fixed, $(if ($kept.Count) { " / 이 PC에서 고친 것이라 둠 {0}개: {1}" -f $kept.Count, (($kept | Select-Object -First 3) -join ', ') } else { '' })) }
+    [IO.File]::WriteAllText($eolMark, ("{0:yyyy-MM-dd HH:mm} 저장소 내용대로 다시 풂 {1}개 / 내용이 달라 둠 {2}개 / 이 PC에서 고친 것이라 둠 {3}개`r`n{4}" -f (Get-Date), $fixed, $diff.Count, $kept.Count, (@($diff) + @($kept) -join "`r`n")), [Text.Encoding]::UTF8)
+    if ($fixed -or $kept.Count -or $diff.Count) { Log ("줄바꿈 그대로 맞춤(한 번만): 저장소 내용대로 다시 풂 {0}개{1}{2}" -f $fixed, $(if ($diff.Count) { " / 내용이 달라 둠 {0}개: {1}" -f $diff.Count, (($diff | Select-Object -First 3) -join ', ') } else { '' }), $(if ($kept.Count) { " / 이 PC에서 고친 것이라 둠 {0}개: {1}" -f $kept.Count, (($kept | Select-Object -First 3) -join ', ') } else { '' })) }
   } catch {   # 한 번만 시도하고 결과를 남김(매 10분 실패 기록이 쌓이지 않게) — 상태 보고 머리 '#줄바꿈맞춤'으로 다른 PC에서도 보임
     Log ("실패: 줄바꿈 맞춤 중 오류 — {0}" -f $_.Exception.Message)
     try { [IO.File]::WriteAllText($eolMark, ("{0:yyyy-MM-dd HH:mm} 실패: {1}" -f (Get-Date), $_.Exception.Message), [Text.Encoding]::UTF8) } catch {}
