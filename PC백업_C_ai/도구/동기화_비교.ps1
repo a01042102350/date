@@ -22,7 +22,7 @@ function Read-State([string[]]$lines) {
         'PC' { $o.Pc = $c[1] }
         '사용자' { $o.User = $c[1] }
         '만든때' { $o.Time = [datetime]::ParseExact($c[1].Trim(), 'yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) }
-        '최근실패' { $o.Fail = $c[1] }      # 그 PC 동기화기록.txt의 7일 안 마지막 '실패' 줄 (없으면 '없음')
+        '이번실패' { $o.Fail = $c[1] }      # 그 PC가 마지막 상태 보고를 만든 동기화에서 난 실패 (없으면 '없음')
         '줄바꿈맞춤' { $o.Eol = $c[1] }     # 그 PC 줄바꿈 한 번 맞춤 결과
       }
       continue
@@ -97,12 +97,12 @@ foreach ($name in $others.Keys) {
       if ($otLate.Count) { "  ({0}이 켜져 있으면 10분 안에 받습니다)" -f $nick }
       foreach ($x in @($check | Select-Object -First 3)) { "  확인 필요: $x" }
     }
-    if ($ot.Fail -and $ot.Fail -ne '없음') { "  ({0} 최근 실패 기록: {1})" -f $nick, $ot.Fail }
+    if ($ot.Fail -and $ot.Fail -ne '없음') { "  확인 필요: {0} 동기화 실패 — {1}" -f $nick, $ot.Fail }
     continue
   }
   "■ {0} — 마지막 보고 {1:yyyy-MM-dd HH:mm} / 이 PC 보고 {2:yyyy-MM-dd HH:mm}" -f $lab, $ot.Time, $me.Time
   "   (보고는 파일 목록이 바뀔 때만 새로 올라옴 — 오래돼도 그 뒤 바뀐 게 없으면 정상)"
-  if ($ot.Fail) { "   {0} 최근 실패 기록(7일): {1}" -f $nick, $ot.Fail }
+  if ($ot.Fail) { "   {0} 마지막 보고 때 동기화 실패: {1}" -f $nick, $ot.Fail }
   if ($ot.Eol) { "   {0} 줄바꿈 한 번 맞춤: {1}" -f $nick, $ot.Eol }
   "   같음: {0:N0}개 (경로·크기·MD5 내용 지문까지 같음)" -f $same
   "   {0}이 아직 못 받음: {1}개{2}" -f $nick, $otLate.Count, $(if ($otLate.Count) { " — 이 PC에서 그 뒤에 바뀐 것, $($nick)이 켜져 있으면 10분 안에 받음" } else { '' })

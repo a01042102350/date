@@ -19,6 +19,7 @@ if (Test-Path $deskTool) {
 $git = "C:\Program Files\Git\cmd\git.exe"; $repo = "C:\ai_github\date"; $local = "C:\ai\국내 해외 노빅스개발"; $url = "https://github.com/a01042102350/date"
 $log = "C:\ai\도구\동기화기록.txt"
 function Log($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm}  {1}" -f (Get-Date), $m) -Encoding UTF8 }
+$logN0 = if (Test-Path -LiteralPath $log) { @([IO.File]::ReadAllLines($log, [Text.Encoding]::UTF8)).Count } else { 0 }   # 이번 실행에서 생긴 '실패' 줄만 상태 보고에 넣으려고 (맨 아래)
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # git이 내보내는 한글 파일 이름이 기록에서 깨지지 않게 (2026-12-11: 작업 스케줄러로 돈 13:48 줄이 깨졌었음)
 
 # 공개 저장소여도 올림 (사용자 결정 2026-10-29: "공개여도 상관없어")
@@ -262,14 +263,12 @@ if ((Test-Path "$prv\.git") -and $pairs) {
       }
     }
     $rows.Sort([StringComparer]::Ordinal)
-    # 머리에 이 PC 최근 실패(7일 안 마지막 '실패' 기록 줄)·줄바꿈 맞춤 결과도 — 동기화기록.txt는 PC마다 따로라 다른 PC에서 못 보므로 (바뀔 때만 다시 올라감)
-    $lastFail = '없음'
-    if (Test-Path -LiteralPath $log) {
-      $fl = @(Get-Content -LiteralPath $log -Encoding UTF8 -Tail 300 | Where-Object { $_ -match '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}\s+실패' })
-      if ($fl.Count) { $d0 = [datetime]::ParseExact($fl[-1].Substring(0, 10), 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture); if ($d0 -ge (Get-Date).Date.AddDays(-7)) { $lastFail = $fl[-1] } }
-    }
+    # 머리에 이번 동기화에서 난 실패(시각 뺀 글)·줄바꿈 맞춤 결과도 — 동기화기록.txt는 PC마다 따로라 다른 PC에서 못 보므로 (바뀔 때만 다시 올라감)
+    #   이미 지나간(해결된) 실패는 안 넣음: 다음 실행이 실패 없이 끝나면 '없음'으로 돌아감
+    $runFail = @(if (Test-Path -LiteralPath $log) { [IO.File]::ReadAllLines($log, [Text.Encoding]::UTF8) | Select-Object -Skip $logN0 | Where-Object { $_ -match '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}\s+실패' } | ForEach-Object { $_ -replace '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}\s+', '' } })
+    $failTxt = if ($runFail.Count) { $runFail -join ' / ' } else { '없음' }
     $eolTxt = if (Test-Path -LiteralPath $eolMark) { "$([IO.File]::ReadAllLines($eolMark, [Text.Encoding]::UTF8) | Select-Object -First 1)" } else { '아직 안 함' }
-    $core = @("#PC`t$($env:COMPUTERNAME)", "#사용자`t$($env:USERNAME)", "#파일수`t$($rows.Count)", "#최근실패`t$lastFail", "#줄바꿈맞춤`t$eolTxt", "구분`t경로`t크기`tMD5`t수정시각") + @($rows)
+    $core = @("#PC`t$($env:COMPUTERNAME)", "#사용자`t$($env:USERNAME)", "#파일수`t$($rows.Count)", "#이번실패`t$failTxt", "#줄바꿈맞춤`t$eolTxt", "구분`t경로`t크기`tMD5`t수정시각") + @($rows)
     $oldCore = @(if (Test-Path -LiteralPath $stFile) { [IO.File]::ReadAllLines($stFile, [Text.Encoding]::UTF8) | Where-Object { $_ -notlike '#만든때*' } })
     if (($oldCore -join "`n") -ne ($core -join "`n")) {   # 목록이 바뀌었을 때만 올림
       $txt = (@($core[0..2]) + @("#만든때`t{0:yyyy-MM-dd HH:mm}" -f (Get-Date)) + @($core[3..($core.Count - 1)])) -join "`n"

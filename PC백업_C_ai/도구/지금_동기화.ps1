@@ -34,7 +34,7 @@ $fail = @($lines | Where-Object { $_ -match '^실패' })
 # 다른 PC와 파일 하나하나 비교 (2026-12-11 — 각 PC가 동기화 때 올리는 파일 목록·MD5로)
 $cmp = @(try { & (Join-Path $PSScriptRoot '동기화_비교.ps1') -Short } catch { "다른 PC와 비교 못 함: $($_.Exception.Message)" })
 $cmpTxt = if ($cmp.Count) { "`n`n[다른 PC와 비교]`n" + ($cmp -join "`n") } else { '' }
-$cmpWarn = [bool]($cmp | Where-Object { $_ -match '확인 필요 [1-9]|비교 못 함' })
+$cmpWarn = [bool]($cmp | Where-Object { $_ -match '확인 필요 [1-9]|비교 못 함|동기화 실패' })
 if ($st -eq 'Running' -or $inf.LastRunTime -le $before) {
   Show-Result "5분이 지나도 안 끝났습니다. 인터넷을 확인하고 잠시 뒤 다시 눌러 주세요.`n계속되면 클로드에게 알려 주세요." '지금 동기화 — 확인 필요' $true
 } elseif ($fail.Count) {
