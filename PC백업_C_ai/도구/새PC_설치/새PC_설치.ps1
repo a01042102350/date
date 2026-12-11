@@ -33,11 +33,16 @@ if (-not (Test-Path $git)) { "   Git 설치 중..."; winget install --id Git.Git
 
 "3) 저장소 2개 받기 (GitHub 로그인 창이 뜨면 a01042102350 계정으로 로그인)"
 New-Item -ItemType Directory -Force "C:\ai_github" | Out-Null
+#   중간에 멈춰(Ctrl+C·창 닫기) 덜 받아진 저장소 폴더가 남았으면 지우고 다시 받음 (C:\ai_github 안의 받기용 폴더만 — 실제 자료는 C:\ai 쪽) (2026-12-11)
+function HasCommit($dir) { if (-not (Test-Path "$dir\.git")) { return $false }; $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & $git -C $dir rev-parse -q --verify HEAD 2>$null | Out-Null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $old; return $ok }
+function DropBroken($dir) { if ($dir -like 'C:\ai_github\*' -and (Test-Path -LiteralPath $dir) -and -not (HasCommit $dir)) { "   덜 받아진 것 지우고 다시 받음: $dir"; Remove-Item -LiteralPath $dir -Recurse -Force } }
+DropBroken $repo
 if (-not (Test-Path "$repo\.git")) { $null = G -c credential.helper=manager clone $repoUrl $repo } else { $null = G -C $repo -c credential.helper=manager pull --ff-only origin main }
-if (-not (Test-Path "$repo\.git")) { throw "date 저장소를 받지 못했습니다. 인터넷을 확인해 주세요." }
+if (-not (HasCommit $repo)) { throw "date 저장소를 받지 못했습니다. 인터넷을 확인하고 ↑(위쪽 화살표) → Enter 로 다시 해 주세요." }
 "   date 받음"
+DropBroken $prv
 if (-not (Test-Path "$prv\.git")) { $null = G -c credential.helper=manager clone -c core.autocrlf=false -c core.quotepath=false -c core.longpaths=true $prvUrl $prv } else { $null = G -C $prv -c credential.helper=manager pull --rebase origin main }
-if (-not (Test-Path "$prv\.git")) { throw "비공개 저장소(ai-private)를 받지 못했습니다. GitHub 로그인(a01042102350)을 확인해 주세요." }
+if (-not (HasCommit $prv)) { throw "비공개 저장소(ai-private)를 받지 못했습니다(GitHub 로그인 안 됨). ↑(위쪽 화살표) → Enter 로 다시 하고, GitHub 창에서 'Sign in with a code'를 눌러 보세요." }
 "   ai-private 받음"
 foreach ($r in $repo, $prv) { $null = G -C $r config user.name "a01042102350"; $null = G -C $r config user.email "rlrn1234@ds-al.com"; $null = G -C $r config core.quotepath false }
 
