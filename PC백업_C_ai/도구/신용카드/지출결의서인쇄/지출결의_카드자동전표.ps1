@@ -17,6 +17,7 @@
 #  · 카드 1건(가맹점) = 전표 1장 (같은 날이어도 거래처마다 따로)
 #  · 차변 비용(가맹점 거래처·사업자번호·프로젝트) / 부가세 있으면 차변 1350000 부가세대급금(세무구분 27, 신고기준일=카드 쓴 날, 공급가액, 카드번호) / 대변 2530000 미지급금(카드사)
 #  · 부가세대급금 없이 합계로(전표유형 일반): 접대비·주유·주차·대리운전비(2026-12-11 사용자)·간이과세자
+#  · 4777 카드 + 서정수(내용·사원·작성자) = 프로젝트 무조건 303 대신금속, 계정 판관 (2026-12-11 사용자)
 #  · 미지급금 거래처 / 부가세 결제카드: 둘 다 카드사 코드로 통일 — 기업 99706 · 경남 99709 · 농협 99708 · 현대 99903 · 하나 99905 · 국민 99701 (2026-11-19 사용자 지정)
 #  · 적요: 지출내역 내용 + "_#기업6941"(카드사+끝 4자리), 품의내역도 같게
 #  · 택시·주유·주차·대리·철도·숙박 = 여비교통비, 해외 항공 = 해외출장비
@@ -203,14 +204,19 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   }
   if (-not $cat) { $cat = '복리후생비'; [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $desc; 확인 = "용도 '$use'로 계정을 정하지 못해 복리후생비로 넣음 — 계정 확인" }) }
   # 프로젝트 (먼저 정함 — 판관/제조 판단에 씀)
+  # 2026-12-11 사용자: "4777카드에 서정수 들어가면 프로젝트는 무조건 303 대신금속", "계정과목 판이야 제가 아니고"
+  #  → 카드 끝 4777 + 내용·사원·작성자에 '서정수'면 지출결의서 프로젝트·'창원공장'보다 먼저 303, 판관/제조도 무조건 판관 (예전 서정수 전표 184줄 중 303 176줄·판관 177줄)
+  $sjs = ($l4 -eq '4777') -and ("$desc $($it['emp']) $($d['info']['작성자/작성부서'])" -match '서정수')
   $pj = ''; $pjWhy = ''
-  foreach ($cand in @("$($it['proj'])", "$($d['info']['프로젝트'])")) { if ($cand -and $cand -ne '-' -and $pjByName.ContainsKey($cand)) { $pj = $pjByName[$cand]; $pjWhy = "지출결의서 프로젝트 '$cand'"; break } }
+  if ($sjs) { $pj = '303'; $pjWhy = '4777 카드 서정수 = 무조건 대신금속(303)·계정 판관 (2026-12-11 사용자 지정)' }
+  if (-not $pj) { foreach ($cand in @("$($it['proj'])", "$($d['info']['프로젝트'])")) { if ($cand -and $cand -ne '-' -and $pjByName.ContainsKey($cand)) { $pj = $pjByName[$cand]; $pjWhy = "지출결의서 프로젝트 '$cand'"; break } } }
   if (-not $pj -and $desc -match '창원공장') { $pj = '103'; $pjWhy = "내용에 '창원공장'" }
   if (-not $pj) { $hp = @($hist | Where-Object { $_.l4 -eq $l4 -and $_.pj } | Group-Object pj | Sort-Object Count -Descending); if ($hp.Count -and $hp[0].Count -ge 5 -and $hp[0].Count / (($hp | Measure-Object Count -Sum).Sum) -ge 0.6) { $pj = $hp[0].Name; $pjWhy = "지출결의서에 없어 이 카드(#$l4)가 주로 쓴 프로젝트" } }
   if (-not $pj) { $pj = '303'; $pjWhy = '지출결의서에 없어 대신금속(303)' }
   # 판관/제조: ① 이 줄 용도 ② 같은 문서 다른 줄 용도 ③ 부서(품질·생산 쪽 = 제조) ④ 프로젝트(303 = 판관, 공장·라인 = 제조)
   $docHint = $null; foreach ($o in $d['items']) { if ("$($o['use'])" -match '사무실|관리|영업') { $docHint = 0; break } elseif ("$($o['use'])" -match '품질|생산') { $docHint = 1; break } }
-  if ($cat -eq '해외출장비') { $side = 0 }
+  if ($sjs) { $side = 0 }   # 4777 카드 서정수 = 무조건 판관 (2026-12-11 사용자 지정)
+  elseif ($cat -eq '해외출장비') { $side = 0 }
   elseif ($use -match '사무실|관리|영업') { $side = 0 }
   elseif ($use -match '품질|생산') { $side = 1 }
   elseif ($null -ne $docHint) { $side = $docHint }
