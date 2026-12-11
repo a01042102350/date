@@ -8,8 +8,9 @@
         (Git·VS Code·Claude Code 확장은 없으면 설치 파일이 깔아 줌)
 
 방법 (노트북에서)
+  0. 아래 한 줄은 노트북 인터넷 주소창에 github.com/a01042102350/date 를 치면 첫 화면에 있음 (회색 상자 오른쪽 위 복사 버튼)
   1. 시작 → "PowerShell" 검색 → 열기
-  2. 아래 한 줄을 통째로 붙여 넣고 Enter
+  2. 아래 한 줄을 통째로 붙여 넣고(Ctrl+V, 안 되면 마우스 오른쪽 클릭) Enter
 Set-ExecutionPolicy -Scope Process Bypass -Force; [Net.ServicePointManager]::SecurityProtocol='Tls12'; iwr 'https://raw.githubusercontent.com/a01042102350/date/main/PC%EB%B0%B1%EC%97%85_C_ai/%EB%8F%84%EA%B5%AC/%EC%83%88PC_%EC%84%A4%EC%B9%98/%EC%83%88PC_%EC%84%A4%EC%B9%98.ps1' -OutFile "$env:TEMP\setup_pc.ps1" -UseBasicParsing; & "$env:TEMP\setup_pc.ps1"
   3. GitHub 로그인 창이 뜨면 a01042102350 계정으로 로그인 (비공개 저장소 받을 때 한 번)
   4. "설치 끝"이 나오면 VS Code에서 C:\ai 폴더를 열고 Claude Code에 로그인
@@ -24,7 +25,9 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; [Net.ServicePointManager]::Sec
   - 바탕화면 바로가기(.lnk·인터넷 바로가기)는 PC마다 따로 — 안 옮김. 50MB 넘는 파일도 안 옮김(동기화기록.txt에 한 줄)
   - 로테이션 메모는 GitHub 금지라 노트북으로 안 감 (로테이션 자료는 원래대로 MYBOX N:)
   - 노트북이 꺼져 있던 동안 데스크탑에서 바뀐 것은 노트북을 켜고 10분 안에 들어옴
-    (바로 받으려면: 작업 스케줄러 → "월마감_깃허브_동기화" 오른쪽 클릭 → 실행)
+    (바로 받으려면: 바탕화면 "지금 동기화" 아이콘 더블클릭 → 끝나면 받은·올린 파일이 창으로 나옴)
+  - 노트북 덮기(끄기) 전에 "지금 동기화" 한 번 — 마지막 10분 사이 고친 것도 올라가게
+  - 엑셀이 아직 없으면 설치는 계속 되고, 엑셀 쓰는 도구만 오피스 깐 뒤에 됨
 
 주의
   - 두 PC에서 같은 파일을 동시에 고치지 말 것 (한쪽에서 끝내고 10~20분 뒤 다른 쪽에서)

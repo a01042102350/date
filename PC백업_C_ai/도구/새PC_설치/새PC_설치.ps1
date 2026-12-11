@@ -2,7 +2,7 @@
 #  0) 계정 이름 확인  1) 엑셀 확인  2) Git 설치(없으면)
 #  3) 저장소 2개 받기: date(공개 — 월마감 도구·기초자료·CLAUDE.md) + ai-private(비공개 — 카드 자료·클로드 메모리·바탕화면 등, 2026-12-11~)
 #  4) date → C:\ai  5) ai-private → C:\ai\지출결의서·법인카드 마감(이화성), 클로드 메모리, 바탕화면, 문서\업무도구·개인자료
-#  6) 클로드 설정(이 PC에 없을 때만)  7) 바탕화면 바로가기  8) VS Code·Claude Code(없으면)  9) 10분 자동 동기화 등록(배터리여도 돌게)
+#  6) 클로드 설정(이 PC에 없을 때만)  7) 바탕화면 바로가기(지출결의서·지금 동기화)  8) VS Code·Claude Code(없으면)  9) 10분 자동 동기화 등록(배터리여도 돌게)
 #  설치 뒤에는 이 PC와 다른 PC가 두 저장소로 10분마다 맞춰짐 (더 새 파일이 이김, 지우지는 않음)
 $ErrorActionPreference = 'Stop'
 $git = "C:\Program Files\Git\cmd\git.exe"
@@ -16,8 +16,8 @@ $otherUser = $env:USERNAME -ne 'user'
 if ($otherUser) { "   ※ 데스크탑 계정 이름은 'user' 입니다. 7)에서 작업용 엣지 바로가기를 이 PC용으로 바탕화면에 따로 만듭니다." }
 
 "1) 엑셀 확인"
-if (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\Excel.Application')) { throw "이 PC에 엑셀이 없습니다. 엑셀을 먼저 설치해 주세요." }
-"   엑셀 있음"
+if (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\Excel.Application')) { "   ※ 엑셀이 아직 없습니다. 자료는 그대로 받아 두고, 엑셀을 쓰는 도구는 엑셀(오피스)을 깐 뒤에 됩니다." }   # 2026-12-11: 새 노트북은 오피스가 나중일 수 있어 멈추지 않음
+else { "   엑셀 있음" }
 
 "2) Git 확인"
 if (-not (Test-Path $git)) { "   Git 설치 중..."; winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements --silent; if (-not (Test-Path $git)) { throw "Git 설치 실패 — https://git-scm.com 에서 직접 설치해 주세요." } }
@@ -60,6 +60,8 @@ if (-not (Test-Path $cs) -and (Test-Path "$prv\클로드설정\settings.json")) 
 "7) 바탕화면 바로가기"
 $sh = New-Object -ComObject WScript.Shell
 $l = $sh.CreateShortcut((Join-Path $desk '지출결의서.lnk')); $l.TargetPath = 'C:\ai\지출결의서'; $l.Save(); "   지출결의서 → C:\ai\지출결의서"
+$l = $sh.CreateShortcut((Join-Path $desk '지금 동기화.lnk')); $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$l.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "C:\ai\도구\지금_동기화.ps1"'; $l.WorkingDirectory = 'C:\ai\도구'; $l.Description = '10분 안 기다리고 지금 바로 GitHub와 맞춤(받기+올리기)'; $l.Save(); "   지금 동기화 (바로 받기·올리기)"
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { "   ※ 엣지가 '$edge' 에 없습니다. 카드 도구(영수증·지출결의서)는 이 위치의 엣지를 씁니다 — 클로드에게 알려 주세요." }
 elseif ($otherUser) {
@@ -92,5 +94,6 @@ Register-ScheduledTask -TaskName "월마감_깃허브_동기화" -Action $act -T
 "설치 끝. 이제 이 PC와 데스크탑이 10분마다 자동으로 맞춰집니다."
 "  - 월마감 도구·기초자료 = 공개 저장소 date / 카드 자료·클로드 메모리·바탕화면·문서 = 비공개 저장소 ai-private"
 "  - 같은 파일을 두 PC에서 동시에 고치지 마세요 (한쪽에서 끝내고 10~20분 뒤 다른 쪽에서)"
+"  - 바로 맞추려면 바탕화면 '지금 동기화' 아이콘 (노트북 덮기 전에 한 번 누르기)"
 "다음: VS Code에서 C:\ai 폴더를 열고 Claude Code에 로그인한 뒤 말하면 됩니다."
 "      그룹웨어는 작업용 엣지로 이 PC에서 한 번 로그인하세요 (로그인은 PC마다 따로)."
