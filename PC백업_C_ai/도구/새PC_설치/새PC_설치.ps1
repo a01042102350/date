@@ -37,7 +37,7 @@ New-Item -ItemType Directory -Force "C:\ai_github" | Out-Null
 function HasCommit($dir) { if (-not (Test-Path "$dir\.git")) { return $false }; $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & $git -C $dir rev-parse -q --verify HEAD 2>$null | Out-Null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $old; return $ok }
 function DropBroken($dir) { if ($dir -like 'C:\ai_github\*' -and (Test-Path -LiteralPath $dir) -and -not (HasCommit $dir)) { "   덜 받아진 것 지우고 다시 받음: $dir"; Remove-Item -LiteralPath $dir -Recurse -Force } }
 DropBroken $repo
-if (-not (Test-Path "$repo\.git")) { $null = G -c credential.helper=manager clone $repoUrl $repo } else { $null = G -C $repo -c credential.helper=manager pull --ff-only origin main }
+if (-not (Test-Path "$repo\.git")) { $null = G -c credential.helper=manager clone -c core.autocrlf=false -c core.quotepath=false -c core.longpaths=true $repoUrl $repo } else { $null = G -C $repo -c credential.helper=manager pull --ff-only origin main }   # 줄바꿈 그대로(2026-12-11, 저장소 .gitattributes '* -text'와 같이)
 if (-not (HasCommit $repo)) { throw "date 저장소를 받지 못했습니다. 인터넷을 확인하고 ↑(위쪽 화살표) → Enter 로 다시 해 주세요." }
 "   date 받음"
 DropBroken $prv

@@ -1,5 +1,7 @@
 ﻿# C:\ai ↔ GitHub 자동 동기화 — 작업 스케줄러가 10분마다 실행. 노트북·데스크탑 모두 개인 저장소 date 한 곳으로
 #   + 공개로 못 올리는 자료(카드·메모리·바탕화면 등)는 비공개 저장소 ai-private 로 (2026-12-11, 아래 '비공개 저장소' 부분)
+#   + date 저장소도 파일을 바이트 그대로(.gitattributes '* -text', 2026-12-11 — 전엔 줄바꿈이 바뀌어 다른 PC 파일이 조금 달랐음)
+#   + 맨 끝 '상태 보고': 이 PC 파일 목록(크기·MD5)을 비공개 저장소에 올려 다른 PC와 똑같은지 비교 (도구\동기화_비교.ps1)
 
 # 지출결의서 도구(영수증·카드) 중 스크립트만 C:\ai\도구\신용카드로 복사해서 같이 백업 — 엑셀·PDF 같은 자료는 안 올림 (사용자 결정 2026-11-19)
 #   2026-12-01: 바탕화면\지출결의서 → C:\ai\지출결의서, 바탕화면\ai\신용카드 ai → C:\ai\지출결의서\도구 로 옮김
@@ -103,15 +105,15 @@ if (Test-Path "$prv\.git") {
       Log "실패: 비공개 저장소에서 받아오기(pull) 안 됨 → 인터넷·GitHub 로그인 확인, 계속되면 클로드에게 확인 요청"
     } else {
       $o1 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
-      if ($o0 -and $o1 -and $o0 -ne $o1) { $rf = @(& $git -C $prv -c core.quotepath=false diff --name-only $o0 $o1 2>$null); if ($rf.Count) { Log ("비공개 저장소 받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }
+      if ($o0 -and $o1 -and $o0 -ne $o1) { $rf = @(& $git -C $prv -c core.quotepath=false diff --name-only $o0 $o1 2>$null | Where-Object { $_ -notlike '동기화상태/*' }); if ($rf.Count) { Log ("비공개 저장소 받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }   # 다른 PC 상태 보고(맨 아래)는 기록에 안 남김
       # ③ 저장소 → PC
       foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath "$prv\$($p.Rp)")) { PrvCopy "$prv\$($p.Rp)" $p.Pc $p.Xf $p.Xd } }
       # ④ 안 올라간 기록이 있으면 올림
       $ahead = "$(& $git -C $prv rev-list --count origin/main..HEAD 2>$null)".Trim()
       if ($ahead -and $ahead -ne '0') {
-        $pf = @(& $git -C $prv -c core.quotepath=false diff --name-only origin/main HEAD 2>$null)
+        $pf = @(& $git -C $prv -c core.quotepath=false diff --name-only origin/main HEAD 2>$null | Where-Object { $_ -notlike '동기화상태/*' })
         & $git -C $prv -c credential.helper=manager push -q origin main 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) { Log ("비공개 저장소 올림 {0}개: {1}" -f $pf.Count, (($pf | Select-Object -First 5) -join ', ')) } else { Log "실패: 비공개 저장소에 올리기(push) 안 됨 → 다음 10분에 다시 함" }
+        if ($LASTEXITCODE -eq 0) { if ($pf.Count) { Log ("비공개 저장소 올림 {0}개: {1}" -f $pf.Count, (($pf | Select-Object -First 5) -join ', ')) } } else { Log "실패: 비공개 저장소에 올리기(push) 안 됨 → 다음 10분에 다시 함" }
       }
     }
   } catch { Log ("실패: 비공개 저장소 동기화 중 오류 — {0}" -f $_.Exception.Message) }
@@ -130,6 +132,32 @@ if ($LASTEXITCODE -ne 0) {
 }
 $p1 = "$(& $git -C $repo rev-parse -q --verify origin/main 2>$null)".Trim()
 if ($p0 -and $p1 -and $p0 -ne $p1) { $rf = @(& $git -C $repo -c core.quotepath=false diff --name-only $p0 $p1 2>$null); if ($rf.Count) { Log ("받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }
+
+# 줄바꿈 그대로 맞춤 (2026-12-11) — 저장소에 .gitattributes('* -text' = 파일을 바이트 그대로)가 생긴 뒤 PC마다 한 번만
+#   예전엔 git이 글자 파일 줄바꿈을 바꿔 저장·풀기(LF↔CRLF)해서, 다른 PC가 받은 스크립트·HTML·csv 301개와 PDF 1개(가면장)가 바이트까지 같지 않았음
+#   → 작업폴더 파일을 저장소 내용 그대로 다시 풀어 놓음(바로 아래 GitHub → PC 복사로 이 PC 파일도 같아짐)
+#   이 PC에서 고친 파일(PC 쪽이 작업폴더 사본과 크기·시각이 다름)은 건드리지 않음 → 평소처럼 올라감
+$eolMark = "$repo\.git\줄바꿈_그대로_v1.txt"
+if ((Test-Path -LiteralPath "$repo\.gitattributes") -and -not (Test-Path -LiteralPath $eolMark)) {
+  try {
+    & $git -C $repo config core.autocrlf false
+    & $git -C $repo update-index -q --really-refresh 2>&1 | Out-Null     # 내용을 다시 읽어 저장소와 다른 파일 찾기
+    $chg = @(& $git -C $repo -c core.quotepath=false diff --name-only 2>$null)
+    $fixed = 0; $kept = @()
+    foreach ($f in $chg) {
+      $wt = Join-Path $repo ($f -replace '/', '\')
+      $pcf = if ($f -like '기초자료/*') { Join-Path $local ($f.Substring(5) -replace '/', '\') } elseif ($f -like 'PC백업_C_ai/*') { Join-Path 'C:\ai' ($f.Substring(10) -replace '/', '\') } else { $null }
+      $a = Get-Item -LiteralPath $wt -Force -ErrorAction SilentlyContinue
+      $b = if ($pcf) { Get-Item -LiteralPath $pcf -Force -ErrorAction SilentlyContinue } else { $null }
+      if ($a -and $b -and ($a.Length -ne $b.Length -or [Math]::Abs(($a.LastWriteTimeUtc - $b.LastWriteTimeUtc).TotalSeconds) -gt 2)) { $kept += $f; continue }
+      & $git -C $repo checkout-index -f -- $f 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { $fixed++ } else { $kept += $f }
+    }
+    & $git -C $repo update-index -q --refresh 2>&1 | Out-Null
+    [IO.File]::WriteAllText($eolMark, ("{0:yyyy-MM-dd HH:mm} 저장소 내용대로 다시 풂 {1}개 / 이 PC에서 고친 것이라 둠 {2}개`r`n{3}" -f (Get-Date), $fixed, $kept.Count, ($kept -join "`r`n")), [Text.Encoding]::UTF8)
+    if ($fixed -or $kept.Count) { Log ("줄바꿈 그대로 맞춤(한 번만): 저장소 내용대로 다시 풂 {0}개{1}" -f $fixed, $(if ($kept.Count) { " / 이 PC에서 고친 것이라 둠 {0}개: {1}" -f $kept.Count, (($kept | Select-Object -First 3) -join ', ') } else { '' })) }
+  } catch { Log ("실패: 줄바꿈 맞춤 중 오류 — {0}" -f $_.Exception.Message) }
+}
 $opt = @('/E', '/XO', '/XF', '~$*', 'Thumbs.db', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy "$repo\기초자료" $local @opt | Out-Null     # GitHub → PC
 robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
@@ -154,8 +182,75 @@ foreach ($top in "$repo\기초자료", $bak) {
 
 & $git -C $repo add -A "기초자료" "PC백업_C_ai" 2>&1 | Out-Null
 & $git -C $repo diff --cached --quiet
-if ($LASTEXITCODE -eq 0) { exit }   # 바뀐 것 없음
-$files = @(& $git -C $repo -c core.quotepath=false diff --cached --name-only)
-& $git -C $repo commit -m ("자동 동기화 {0:yyyy-MM-dd HH:mm} ({1}개 파일)" -f (Get-Date), $files.Count) 2>&1 | Out-Null
-& $git -C $repo -c credential.helper=manager push origin main 2>&1 | Out-Null
-if ($LASTEXITCODE -eq 0) { Log ("올림 {0}개: {1}" -f $files.Count, (($files | select -First 5) -join ', ')) } else { Log "실패: GitHub에 올리기(push) 안 됨 → 로그인 확인 필요" }
+if ($LASTEXITCODE -ne 0) {   # 바뀐 것이 있을 때만 (예전엔 여기서 끝냈는데, 아래 상태 보고 때문에 계속 감)
+  $files = @(& $git -C $repo -c core.quotepath=false diff --cached --name-only)
+  & $git -C $repo commit -m ("자동 동기화 {0:yyyy-MM-dd HH:mm} ({1}개 파일)" -f (Get-Date), $files.Count) 2>&1 | Out-Null
+  & $git -C $repo -c credential.helper=manager push origin main 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { Log ("올림 {0}개: {1}" -f $files.Count, (($files | select -First 5) -join ', ')) } else { Log "실패: GitHub에 올리기(push) 안 됨 → 로그인 확인 필요" }
+}
+
+# ── 상태 보고 (2026-12-11, 사용자: "노트북으로 자동으로 잘 넘어가는지 정확하게 확인")
+#   위에서 맞추는 파일 전부(같은 제외 규칙)의 목록 = 구분·경로·크기·MD5(내용 지문)·수정시각 → 비공개 저장소 동기화상태\<PC이름>.tsv
+#   → 다른 PC 목록과 한 줄씩 비교: 도구\동기화_비교.ps1 (바탕화면 '지금 동기화' 창에도 나옴)
+#   목록이 바뀔 때만 올림(안 바뀌면 GitHub 기록 안 늘어남). MD5는 크기·수정시각이 그대로면 지난번 값을 다시 씀(.git\상태_MD5.tsv)
+#   수정시각은 PC마다 다를 수 있음(받은 PC는 받은 때) — 비교는 경로·크기·MD5로만. 이 부분이 실패해도 동기화 자체엔 영향 없음
+function Get-SyncFiles([string]$root, [string[]]$xdFull, [string[]]$xdName, [string[]]$xf, [long]$max) {   # robocopy와 같은 제외 규칙으로 파일 모으기
+  $out = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+  $stack = New-Object System.Collections.Generic.Stack[string]; $stack.Push($root)
+  while ($stack.Count -gt 0) {
+    $di = New-Object System.IO.DirectoryInfo ($stack.Pop())
+    try { $subs = $di.GetDirectories(); $fs = $di.GetFiles() } catch { continue }
+    foreach ($sd in $subs) {
+      if ($sd.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+      if ($xdFull -contains $sd.FullName) { continue }
+      $skip = $false; foreach ($n in $xdName) { if ($sd.Name -like $n) { $skip = $true; break } }
+      if (-not $skip) { $stack.Push($sd.FullName) }
+    }
+    foreach ($fi in $fs) {
+      $skip = $false; foreach ($n in $xf) { if ($fi.Name -like $n) { $skip = $true; break } }
+      if (-not $skip -and ($max -le 0 -or $fi.Length -le $max)) { $out.Add($fi) }
+    }
+  }
+  return ,$out
+}
+if ((Test-Path "$prv\.git") -and $pairs) {
+  try {
+    $stDir = "$prv\동기화상태"; New-Item -ItemType Directory -Force $stDir | Out-Null
+    $stRel = "동기화상태/$($env:COMPUTERNAME).tsv"; $stFile = Join-Path $stDir "$($env:COMPUTERNAME).tsv"
+    $cacheF = "$prv\.git\상태_MD5.tsv"; $cache = @{}
+    if (Test-Path -LiteralPath $cacheF) { foreach ($ln in [IO.File]::ReadAllLines($cacheF, [Text.Encoding]::UTF8)) { $c = $ln -split "`t"; if ($c.Count -eq 4) { $cache[$c[0]] = $c } } }
+    $newCache = New-Object System.Collections.Generic.List[string]; $cacheDirty = $false
+    $md5 = [Security.Cryptography.MD5]::Create()
+    $groups = @(
+      [pscustomobject]@{ L = 'C:\ai'; Root = 'C:\ai'; XdFull = @('C:\ai\.git', 'C:\ai\국내 해외 노빅스개발', 'C:\ai\기초자료', 'C:\ai\지출결의서', 'C:\ai\법인카드 마감', 'C:\ai\법인카드 마감(이화성)'); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt'); Max = 0 },
+      [pscustomobject]@{ L = '국내 해외 노빅스개발'; Root = $local; XdFull = @(); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep'); Max = 0 }
+    )
+    foreach ($p in $pairs) { $groups += [pscustomobject]@{ L = $p.Rp; Root = $p.Pc; XdFull = @(); XdName = @($p.Xd | Where-Object { $_ }); Xf = @('~$*', 'Thumbs.db', 'desktop.ini', '*.tmp') + @($p.Xf | Where-Object { $_ }); Max = $maxB } }
+    $rows = New-Object System.Collections.Generic.List[string]
+    foreach ($g in $groups) {
+      if (-not $g.Root -or -not (Test-Path -LiteralPath $g.Root)) { continue }
+      $rootLen = $g.Root.TrimEnd('\').Length + 1
+      foreach ($fi in (Get-SyncFiles $g.Root $g.XdFull $g.XdName $g.Xf $g.Max)) {
+        $ticks = [string]$fi.LastWriteTimeUtc.Ticks; $len = [string]$fi.Length; $c = $cache[$fi.FullName]
+        if ($c -and $c[1] -eq $len -and $c[2] -eq $ticks) { $hx = $c[3] }
+        else {
+          $hx = '읽기실패'; $fsm = $null; $cacheDirty = $true
+          try { $fsm = [IO.File]::Open($fi.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); $hx = ([BitConverter]::ToString($md5.ComputeHash($fsm)) -replace '-', '').ToLower() } catch {} finally { if ($fsm) { $fsm.Dispose() } }
+        }
+        if ($hx -ne '읽기실패') { $newCache.Add(($fi.FullName, $len, $ticks, $hx) -join "`t") }
+        $rows.Add(($g.L, ($fi.FullName.Substring($rootLen) -replace '\\', '/'), $len, $hx, $fi.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) -join "`t")
+      }
+    }
+    $rows.Sort([StringComparer]::Ordinal)
+    $core = @("#PC`t$($env:COMPUTERNAME)", "#사용자`t$($env:USERNAME)", "#파일수`t$($rows.Count)", "구분`t경로`t크기`tMD5`t수정시각") + @($rows)
+    $oldCore = @(if (Test-Path -LiteralPath $stFile) { [IO.File]::ReadAllLines($stFile, [Text.Encoding]::UTF8) | Where-Object { $_ -notlike '#만든때*' } })
+    if (($oldCore -join "`n") -ne ($core -join "`n")) {   # 목록이 바뀌었을 때만 올림
+      $txt = (@($core[0..2]) + @("#만든때`t{0:yyyy-MM-dd HH:mm}" -f (Get-Date)) + @($core[3..($core.Count - 1)])) -join "`n"
+      [IO.File]::WriteAllText($stFile, $txt + "`n", (New-Object System.Text.UTF8Encoding $true))
+      & $git -C $prv add -- $stRel 2>&1 | Out-Null
+      & $git -C $prv commit -q -m ("{0} 상태 보고 {1:yyyy-MM-dd HH:mm} (파일 {2}개)" -f $env:COMPUTERNAME, (Get-Date), $rows.Count) -- $stRel 2>&1 | Out-Null
+      & $git -C $prv -c credential.helper=manager push -q origin main 2>&1 | Out-Null   # 안 되면(다른 PC가 막 올림) 다음 10분에 같이 올라감
+    }
+    if ($cacheDirty -or $newCache.Count -ne $cache.Count) { [IO.File]::WriteAllLines($cacheF, $newCache, (New-Object System.Text.UTF8Encoding $false)) }
+  } catch { Log ("실패: 상태 보고 만들기 중 오류 — {0}" -f $_.Exception.Message) }
+}
