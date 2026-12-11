@@ -5,6 +5,14 @@
 #  6) 클로드 설정(이 PC에 없을 때만)  7) 바탕화면 바로가기(지출결의서·지금 동기화)  8) VS Code·Claude Code(없으면)  9) 10분 자동 동기화 등록(배터리여도 돌게)
 #  설치 뒤에는 이 PC와 다른 PC가 두 저장소로 10분마다 맞춰짐 (더 새 파일이 이김, 지우지는 않음)
 $ErrorActionPreference = 'Stop'
+# ISE나 x86(32비트) PowerShell로 열었으면 → 보통(64비트) Windows PowerShell 새 창에서 이어서 실행 (2026-12-11, 노트북에서 셋 중 뭘 열지 헷갈림)
+$me = $MyInvocation.MyCommand.Path
+if ($me -and ($psISE -or ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess))) {
+  $ps = if ([Environment]::Is64BitProcess) { "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" } else { "$env:windir\Sysnative\WindowsPowerShell\v1.0\powershell.exe" }
+  "※ ISE나 x86 PowerShell이라서, 보통 PowerShell 새 창을 열어 설치를 이어 갑니다. 새로 뜬 파란 창을 보세요."
+  Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$me`"")
+  return
+}
 $git = "C:\Program Files\Git\cmd\git.exe"
 $repoUrl = "https://github.com/a01042102350/date"; $repo = "C:\ai_github\date"
 $prvUrl = "https://github.com/a01042102350/ai-private.git"; $prv = "C:\ai_github\ai-private"
