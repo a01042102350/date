@@ -75,15 +75,19 @@ if (Test-Path "$prv\.git") {
       [pscustomobject]@{ Pc = 'C:\ai\지출결의서'; Rp = '지출결의서'; Xf = @() },
       [pscustomobject]@{ Pc = 'C:\ai\법인카드 마감(이화성)'; Rp = '법인카드 마감(이화성)'; Xf = @() },
       [pscustomobject]@{ Pc = (Join-Path $env:USERPROFILE '.claude\projects\c--ai\memory'); Rp = '클로드메모리'; Xf = @('rotation*.md') },   # 로테이션 메모 = 다른 사람 개인정보, GitHub 백업 금지(사용자 확인) → 비공개 저장소에도 안 올림
-      [pscustomobject]@{ Pc = $desk; Rp = '바탕화면'; Xf = @('*.lnk', '*.url') },
+      [pscustomobject]@{ Pc = $desk; Rp = '바탕화면'; Xf = @('*.lnk', '*.url', '*.exe', '*.msi', '*.iso'); Xd = @('Office 2019*') },   # 설치 파일은 PC마다 따로(12/11 노트북 Office 설치 폴더 — 라이선스 키 들어 있음 — 가 넘어왔었음)
       [pscustomobject]@{ Pc = "$docs\업무도구"; Rp = '문서_업무도구'; Xf = @() },
       [pscustomobject]@{ Pc = "$docs\개인자료"; Rp = '문서_개인자료'; Xf = @() }
     )
     $maxB = 50MB
     $po = @('/E', '/XO', "/MAX:$maxB", '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-    function PrvCopy($from, $to, $xf) { robocopy $from $to @po /XF '~$*' 'Thumbs.db' 'desktop.ini' '*.tmp' @xf | Out-Null }
+    function PrvCopy($from, $to, $xf, $xd) {
+      $a = @($from, $to) + $po + @('/XF', '~$*', 'Thumbs.db', 'desktop.ini', '*.tmp') + @($xf | Where-Object { $_ })
+      $xd2 = @($xd | Where-Object { $_ }); if ($xd2.Count) { $a += @('/XD') + $xd2 }   # 빼는 폴더(이름, * 가능)
+      robocopy @a | Out-Null
+    }
     # ① PC → 저장소, 기록
-    foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { PrvCopy $p.Pc "$prv\$($p.Rp)" $p.Xf } }
+    foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { PrvCopy $p.Pc "$prv\$($p.Rp)" $p.Xf $p.Xd } }
     $big = @(foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { Get-ChildItem -LiteralPath $p.Pc -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt $maxB -and $_.Extension -notin '.lnk', '.url' } | ForEach-Object { $_.FullName } } })
     $bigTxt = ($big | Sort-Object) -join ' | '; $bigSt = "$prv\.git\큰파일_목록.txt"   # 목록이 바뀔 때만 기록에 한 줄
     $bigOld = if (Test-Path -LiteralPath $bigSt) { [IO.File]::ReadAllText($bigSt).Trim() } else { '' }
@@ -101,7 +105,7 @@ if (Test-Path "$prv\.git") {
       $o1 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
       if ($o0 -and $o1 -and $o0 -ne $o1) { $rf = @(& $git -C $prv -c core.quotepath=false diff --name-only $o0 $o1 2>$null); if ($rf.Count) { Log ("비공개 저장소 받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }
       # ③ 저장소 → PC
-      foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath "$prv\$($p.Rp)")) { PrvCopy "$prv\$($p.Rp)" $p.Pc $p.Xf } }
+      foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath "$prv\$($p.Rp)")) { PrvCopy "$prv\$($p.Rp)" $p.Pc $p.Xf $p.Xd } }
       # ④ 안 올라간 기록이 있으면 올림
       $ahead = "$(& $git -C $prv rev-list --count origin/main..HEAD 2>$null)".Trim()
       if ($ahead -and $ahead -ne '0') {
