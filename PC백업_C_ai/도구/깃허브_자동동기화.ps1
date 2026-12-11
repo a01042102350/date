@@ -215,11 +215,16 @@ foreach ($top in "$repo\기초자료", $bak) {
 
 & $git -C $repo add -A "기초자료" "PC백업_C_ai" 2>&1 | Out-Null
 & $git -C $repo diff --cached --quiet
-if ($LASTEXITCODE -ne 0) {   # 바뀐 것이 있을 때만 (예전엔 여기서 끝냈는데, 아래 상태 보고 때문에 계속 감)
+if ($LASTEXITCODE -ne 0) {   # 바뀐 것이 있을 때만 기록(commit)
   $files = @(& $git -C $repo -c core.quotepath=false diff --cached --name-only)
   & $git -C $repo commit -m ("자동 동기화 {0:yyyy-MM-dd HH:mm} ({1}개 파일)" -f (Get-Date), $files.Count) 2>&1 | Out-Null
+}
+# 안 올라간 기록이 있으면 올림 — 지난번에 기록만 하고 인터넷이 끊겨 못 올린 것도 다음 10분에 올라감 (2026-12-11)
+$ahead = "$(& $git -C $repo rev-list --count origin/main..HEAD 2>$null)".Trim()
+if ($ahead -and $ahead -ne '0') {
+  $files = @(& $git -C $repo -c core.quotepath=false diff --name-only origin/main HEAD 2>$null)
   & $git -C $repo -c credential.helper=manager push origin main 2>&1 | Out-Null
-  if ($LASTEXITCODE -eq 0) { Log ("올림 {0}개: {1}" -f $files.Count, (($files | select -First 5) -join ', ')) } else { Log "실패: GitHub에 올리기(push) 안 됨 → 로그인 확인 필요" }
+  if ($LASTEXITCODE -eq 0) { Log ("올림 {0}개: {1}" -f $files.Count, (($files | select -First 5) -join ', ')) } else { Log "실패: GitHub에 올리기(push) 안 됨 → 다음 10분에 다시 함(계속되면 인터넷·로그인 확인)" }
 }
 
 # ── 상태 보고 (2026-12-11, 사용자: "노트북으로 자동으로 잘 넘어가는지 정확하게 확인")
