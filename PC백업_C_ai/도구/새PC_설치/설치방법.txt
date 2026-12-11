@@ -1,24 +1,34 @@
-[다른 PC에서 월마감 작업하기 — 처음 한 번만]
-모든 PC는 개인 저장소 https://github.com/a01042102350/date 한 곳으로 맞춰집니다.
-(다른 PC·다른 회사에서도 a01042102350 계정으로 로그인하면 그대로 이어서 작업)
+[노트북(다른 PC)에서 같이 작업하기 — 처음 한 번만]   2026-12-11 고침
+데스크탑은 항상 켜 두고, 두 PC가 GitHub 저장소 2개로 10분마다 자동으로 맞춰집니다.
+  - date (공개)         : 월마감 도구·기초자료·CLAUDE.md 등 C:\ai 대부분
+  - ai-private (비공개) : C:\ai\지출결의서, C:\ai\법인카드 마감(이화성), 클로드 메모리,
+                          바탕화면(바로가기 빼고), 문서\업무도구·개인자료
 
-준비물: 그 PC에 엑셀, VS Code + Claude Code 설치
+준비물: 엑셀, 인터넷, GitHub a01042102350 로그인
+        (Git·VS Code·Claude Code 확장은 없으면 설치 파일이 깔아 줌)
 
-방법 1) GitHub에서 받기
-  1. https://github.com/a01042102350/date 에 들어감 (비공개면 로그인)
-  2. 초록 "Code" → Download ZIP → 압축 풀기
-  3. 그 안의 "PC백업_C_ai\도구\새PC_설치" 폴더에서 "새PC_설치.ps1"을 마우스 오른쪽 → "PowerShell에서 실행"
-     (실행이 막히면: 시작 → PowerShell 열고
-      powershell -ExecutionPolicy Bypass -File "폴더경로\새PC_설치.ps1")
-  4. 로그인 창이 뜨면 GitHub a01042102350 계정으로 로그인
-  또는 그 PC의 클로드에게 "GitHub a01042102350/date 의 PC백업_C_ai\도구\새PC_설치 로 설치해줘"라고 말하기
+방법 (노트북에서)
+  1. 시작 → "PowerShell" 검색 → 열기
+  2. 아래 한 줄을 통째로 붙여 넣고 Enter
+Set-ExecutionPolicy -Scope Process Bypass -Force; [Net.ServicePointManager]::SecurityProtocol='Tls12'; iwr 'https://raw.githubusercontent.com/a01042102350/date/main/PC%EB%B0%B1%EC%97%85_C_ai/%EB%8F%84%EA%B5%AC/%EC%83%88PC_%EC%84%A4%EC%B9%98/%EC%83%88PC_%EC%84%A4%EC%B9%98.ps1' -OutFile "$env:TEMP\setup_pc.ps1" -UseBasicParsing; & "$env:TEMP\setup_pc.ps1"
+  3. GitHub 로그인 창이 뜨면 a01042102350 계정으로 로그인 (비공개 저장소 받을 때 한 번)
+  4. "설치 끝"이 나오면 VS Code에서 C:\ai 폴더를 열고 Claude Code에 로그인
+  5. 그룹웨어: C:\ai\지출결의서 의 "1. 작업용 엣지"로 이 PC에서 한 번 로그인 (로그인은 PC마다 따로)
+     (노트북 계정 이름이 'user'가 아니면 바탕화면에 따로 만들어지는 "작업용 엣지(그룹웨어 로그인)"을 씀)
 
-방법 2) 이 폴더(새PC_설치)를 USB·메일로 옮겨서 위 3~4번
+  한 줄이 안 되면: https://github.com/a01042102350/date → 초록 Code → Download ZIP → 압축 풀기 →
+                   PC백업_C_ai\도구\새PC_설치\새PC_설치.ps1 마우스 오른쪽 → "PowerShell에서 실행"
 
 설치되면
-  - C:\ai\국내 해외 노빅스개발, C:\ai\도구, C:\ai\.claude\CLAUDE.md, 개발 등이 다른 PC와 똑같이 생김
-  - 10분마다 C:\ai ↔ GitHub 자동 동기화 (더 새 파일이 이김. 지운 파일은 다른 쪽에서 지워지지 않음)
+  - 10분마다 자동으로 맞춰짐 (더 새 파일이 이김. 한쪽에서 지운 파일은 다른 쪽에서 안 지워지고 다시 생김)
+  - 바탕화면 바로가기(.lnk·인터넷 바로가기)는 PC마다 따로 — 안 옮김. 50MB 넘는 파일도 안 옮김(동기화기록.txt에 한 줄)
+  - 로테이션 메모는 GitHub 금지라 노트북으로 안 감 (로테이션 자료는 원래대로 MYBOX N:)
+  - 노트북이 꺼져 있던 동안 데스크탑에서 바뀐 것은 노트북을 켜고 10분 안에 들어옴
+    (바로 받으려면: 작업 스케줄러 → "월마감_깃허브_동기화" 오른쪽 클릭 → 실행)
 
 주의
-  - 두 PC에서 동시에 같은 파일 작업 금지 (한쪽에서 끝내고 10~20분 뒤 다른 쪽에서)
+  - 두 PC에서 같은 파일을 동시에 고치지 말 것 (한쪽에서 끝내고 10~20분 뒤 다른 쪽에서)
+    같이 고쳤으면 나중에 맞추는 PC 것이 남고, 다른 쪽 것은 GitHub 기록에 있어 클로드에게 되살려 달라고 하면 됨
   - 엑셀로 열어 둔 파일은 닫아야 동기화됨
+  - ai-private 는 절대 공개로 바꾸지 말 것 (카드 자료·분개장·개인 메모 들어 있음)
+  - 회사 프로그램(아마란스 메신저·ONECHAMBER O: 등)은 노트북에 따로 설치·로그인

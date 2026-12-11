@@ -61,7 +61,7 @@ if ($useCompany -and (Test-Path "$repo2\.git")) {
 }
 
 # ── 비공개 저장소 a01042102350/ai-private ↔ 노트북·데스크탑 (사용자 결정 2026-12-11: 공개 저장소에 못 올리는 자료도 노트북에서 쓰게)
-#   C:\ai\지출결의서 ↔ 지출결의서/ · C:\ai\법인카드 마감(이화성) ↔ 같은 이름/ · 클로드 메모리 ↔ 클로드메모리/
+#   C:\ai\지출결의서 ↔ 지출결의서/ · C:\ai\법인카드 마감(이화성) ↔ 같은 이름/ · 클로드 메모리(로테이션 메모 rotation*.md 빼고) ↔ 클로드메모리/
 #   바탕화면(바로가기 .lnk·.url, desktop.ini 빼고) ↔ 바탕화면/ · 문서\업무도구 ↔ 문서_업무도구/ · 문서\개인자료 ↔ 문서_개인자료/
 #   순서: ① PC → 저장소 복사·기록(commit) ② GitHub에서 받기(rebase — 같은 파일을 두 PC에서 고쳤으면 이 PC 것이 이김, 다른 쪽 것은 GitHub 기록에 남음)
 #         ③ 저장소 → PC 복사 ④ GitHub에 올리기. 더 새 파일이 이김, 지운 파일은 안 지움, 50MB 넘는 파일은 안 올림(GitHub 한도 — 기록에 한 줄)
@@ -74,7 +74,7 @@ if (Test-Path "$prv\.git") {
     $pairs = @(
       [pscustomobject]@{ Pc = 'C:\ai\지출결의서'; Rp = '지출결의서'; Xf = @() },
       [pscustomobject]@{ Pc = 'C:\ai\법인카드 마감(이화성)'; Rp = '법인카드 마감(이화성)'; Xf = @() },
-      [pscustomobject]@{ Pc = (Join-Path $env:USERPROFILE '.claude\projects\c--ai\memory'); Rp = '클로드메모리'; Xf = @() },
+      [pscustomobject]@{ Pc = (Join-Path $env:USERPROFILE '.claude\projects\c--ai\memory'); Rp = '클로드메모리'; Xf = @('rotation*.md') },   # 로테이션 메모 = 다른 사람 개인정보, GitHub 백업 금지(사용자 확인) → 비공개 저장소에도 안 올림
       [pscustomobject]@{ Pc = $desk; Rp = '바탕화면'; Xf = @('*.lnk', '*.url') },
       [pscustomobject]@{ Pc = "$docs\업무도구"; Rp = '문서_업무도구'; Xf = @() },
       [pscustomobject]@{ Pc = "$docs\개인자료"; Rp = '문서_개인자료'; Xf = @() }
