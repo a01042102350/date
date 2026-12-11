@@ -91,12 +91,15 @@ if (Test-Path "$prv\.git") {
     & $git -C $prv add -A 2>&1 | Out-Null
     & $git -C $prv diff --cached --quiet
     if ($LASTEXITCODE -ne 0) { & $git -C $prv commit -q -m ("{0} 동기화 {1:yyyy-MM-dd HH:mm}" -f $env:COMPUTERNAME, (Get-Date)) 2>&1 | Out-Null }
-    # ② GitHub에서 받기
+    # ② GitHub에서 받기 (다른 PC가 올린 파일은 '받음'으로 기록 — 바탕화면 '지금 동기화' 창에 보임)
+    $o0 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
     & $git -C $prv -c credential.helper=manager pull -q --rebase -X theirs origin main 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
       & $git -C $prv rebase --abort 2>&1 | Out-Null
       Log "실패: 비공개 저장소에서 받아오기(pull) 안 됨 → 인터넷·GitHub 로그인 확인, 계속되면 클로드에게 확인 요청"
     } else {
+      $o1 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
+      if ($o0 -and $o1 -and $o0 -ne $o1) { $rf = @(& $git -C $prv -c core.quotepath=false diff --name-only $o0 $o1 2>$null); if ($rf.Count) { Log ("비공개 저장소 받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }
       # ③ 저장소 → PC
       foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath "$prv\$($p.Rp)")) { PrvCopy "$prv\$($p.Rp)" $p.Pc $p.Xf } }
       # ④ 안 올라간 기록이 있으면 올림
@@ -110,6 +113,7 @@ if (Test-Path "$prv\.git") {
   } catch { Log ("실패: 비공개 저장소 동기화 중 오류 — {0}" -f $_.Exception.Message) }
 }
 
+$p0 = "$(& $git -C $repo rev-parse -q --verify origin/main 2>$null)".Trim()
 & $git -C $repo pull --ff-only origin main 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) {
   # 두 PC가 거의 같은 때 올려 기록이 갈라지면 --ff-only 는 계속 실패함 → 이 PC 기록을 GitHub 것 위로 다시 얹어서 풂 (2026-12-11, 노트북 다시 씀)
@@ -120,6 +124,8 @@ if ($LASTEXITCODE -ne 0) {
   & $git -C $repo merge-base --is-ancestor $hb origin/main 2>$null
   if ($LASTEXITCODE -ne 0) { Log "알림: 두 PC 기록이 갈라져 있어 이 PC 기록을 GitHub 것 위로 다시 얹음(rebase)" }
 }
+$p1 = "$(& $git -C $repo rev-parse -q --verify origin/main 2>$null)".Trim()
+if ($p0 -and $p1 -and $p0 -ne $p1) { $rf = @(& $git -C $repo -c core.quotepath=false diff --name-only $p0 $p1 2>$null); if ($rf.Count) { Log ("받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }
 $opt = @('/E', '/XO', '/XF', '~$*', 'Thumbs.db', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy "$repo\기초자료" $local @opt | Out-Null     # GitHub → PC
 robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
