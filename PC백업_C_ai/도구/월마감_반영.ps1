@@ -567,7 +567,8 @@ try {
     else { '' } }
   # 사용자가 정한 기타매출 청구서 목록 (C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv: 인보이스,종류,사유,정한날)
   $etcFix = @{}; $etcF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\기타매출_지정.csv'
-  if (Test-Path $etcF) { foreach ($o0 in @(Import-Csv $etcF -Encoding UTF8)) { $k0 = (("$($o0.인보이스)" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper(); if ($k0) { $etcFix[$k0] = [pscustomobject]@{ Kind = "$($o0.종류)".Trim(); Why = "$($o0.사유)".Trim() } } } }
+  #   '매출월' 칸(YYYYMM)이 있으면 그 달에만 적용, 비어 있으면 모든 달 (2026-12-12: 11월 고품 회수 DSM2609-AL05·SM02 = 9월 제품 매출과 같은 번호라 11월에만)
+  if (Test-Path $etcF) { foreach ($o0 in @(Import-Csv $etcF -Encoding UTF8)) { $k0 = (("$($o0.인보이스)" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper(); $ym0 = "$($o0.매출월)".Trim(); if ($ym0 -and $ym0 -ne "$closeYM") { continue }; if ($k0) { $etcFix[$k0] = [pscustomobject]@{ Kind = "$($o0.종류)".Trim(); Why = "$($o0.사유)".Trim() } } } }
   $invKey = { param($x) (("$x" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper() }
   for ($j = 0; $j -lt $gh.Count; $j++) { $gs.Cells(1, $j + 1).Value2 = [string]$gh[$j] }
   $mesMj = @{}; for ($r = 2; $r -le $last; $r++) { $m0 = "$($ws.Cells($r,$C['수출면장 번호']).Value2)".Trim(); if ($m0) { $mesMj[$m0]++ } }
