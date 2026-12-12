@@ -763,6 +763,8 @@ try {
     $wbD = $xl.Workbooks.Open($dPath, 0, $true); $sD = $wbD.Worksheets.Item($dSheet); $dn = $sD.UsedRange.Rows.Count
     # 10월부터 '매출이월여부' 칸(K열, 예: '11월 이월')이 생김 → 머리글로 찾아 읽음 (2026-11-12)
     $dHdr = $sD.Range("A1:T1").Value2; $dCarryC = $null; for ($j = 1; $j -le 20; $j++) { if (("$($dHdr[1,$j])" -replace '\s', '') -eq '매출이월여부') { $dCarryC = $j } }
+    # 머리글이 지워진 달(11월 2611 시트: K1 빈칸인데 K열에 '12월이월' 있음, 2026-12-12) → J~T열 중 'N월 이월' 글자가 가장 많은 칸을 매출이월여부 칸으로 봄
+    if (-not $dCarryC) { $dScan = $sD.Range("J2:T$dn").Value2; $best = 0; for ($j = 1; $j -le 11; $j++) { $cntJ = 0; for ($i = 1; $i -le $dn - 1; $i++) { if ("$($dScan[$i,$j])" -match '^\s*\d{1,2}월\s*이월') { $cntJ++ } }; if ($cntJ -gt $best) { $best = $cntJ; $dCarryC = $j + 9 } }; if ($dCarryC) { "일별마감 $dSheet 시트: '매출이월여부' 머리글이 없어 'N월 이월' 글자가 있는 $([char](64 + $dCarryC))열($best 줄)을 이월 칸으로 읽음" } }
     $dv = $sD.Range("A1:$(if ($dCarryC -and $dCarryC -gt 9) { $sD.Cells(1,$dCarryC).Address($false,$false) -replace '\d', '' } else { 'I' })$dn").Value2; $dfm = $sD.Range("H1:H$dn").Formula; $wbD.Close($false)
     # 고객사별 하늘색 소계 줄(=SUM(H a:H b)) 범위 = 이번 달 매출(세금계산서와 같음). 소계가 있는 고객사의 범위 밖 줄은 비고가 없어도 이월 (사용자 확인 2026-10-29)
     # 총합계 줄 = 고객사 소계들을 쉼표로 더한 SUM(예: =SUM(H6,H21,…,H629), 1·2월은 끝에 '-1'). 그 아래는 따로 만든 표(출하 대기·이월 메모, 동림 이동현황 등)라 매출 아님 → 읽지 않음
@@ -771,7 +773,8 @@ try {
     for ($i = 2; $i -le $dn; $i++) { if ("$($dfm[$i,1])" -match '^=SUM\((H\d+(?:,H\d+)+)\)') { $n0 = ($matches[1] -split ',').Count; if ($n0 -ge 8 -and $n0 -gt $gtN) { $gtN = $n0; $gtRow = $i } } }
     if ($gtRow) { "일별마감 $dSheet 시트 총합계 줄: $gtRow 행 (소계 $gtN 개를 더함) → 그 아래 따로 만든 표는 매출에서 뺌" }
     $covD = @{}; $subK = @{}; $subA = @{}   # $subA[소계 줄] = 범위 첫 줄 (거래처 이름)
-    for ($i = 2; $i -le $dn; $i++) { if ($gtRow -and $i -gt $gtRow) { break }; if ("$($dfm[$i,1])" -match '^=SUM\(H(\d+):H(\d+)\)$') { $a1 = [int]$matches[1]; $b1 = [int]$matches[2]; $subA[$i] = $a1; for ($k1 = $a1; $k1 -le $b1; $k1++) { $covD[$k1] = $i }; $subK[(& $kNorm $dv[$a1,2])] = $true } }
+    # 한 칸 소계 =SUM(H28)도 소계로 봄 (11월 현대트랜시스 30행 = 28행만, 29행은 소계 밖 → 이월, 2026-12-12)
+    for ($i = 2; $i -le $dn; $i++) { if ($gtRow -and $i -gt $gtRow) { break }; if ("$($dfm[$i,1])" -match '^=SUM\(H(\d+)(?::H(\d+))?\)$') { $a1 = [int]$matches[1]; $b1 = if ($matches[2]) { [int]$matches[2] } else { $a1 }; $subA[$i] = $a1; for ($k1 = $a1; $k1 -le $b1; $k1++) { $covD[$k1] = $i }; $subK[(& $kNorm $dv[$a1,2])] = $true } }
     for ($i = 2; $i -le $dn; $i++) {
       if ($gtRow -and $i -gt $gtRow) {   # 총합계 줄 아래 표 → 매출 아님 (어느 거래처 줄이 빠졌는지만 기록, 국내매출 참고 문구로)
         $cB = "$($dv[$i,2])".Trim(); $aB = [double](Num $dv[$i,8]); if ($cB -and $aB) { $dailyBelow += [pscustomobject]@{ R = $i; Key = (& $kNorm $cB); A = $aB } }
