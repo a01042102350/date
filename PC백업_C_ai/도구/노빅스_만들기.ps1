@@ -75,6 +75,10 @@ nav button.on{background:var(--blue);color:#fff;border-color:var(--blue)}nav but
 nav button.on .n{background:#ffffff33;color:#fff}
 main{padding:20px 28px;max-width:1500px;margin:0 auto}section{display:none}section.on{display:block}
 h2{font-size:19px;margin:6px 0 4px}h3{font-size:16px;margin:22px 0 6px}.lead{color:var(--sub);margin:0 0 14px}
+details.fold summary{cursor:pointer;list-style:none;display:inline-block;margin-top:4px;padding:1px 8px;border:1px solid var(--blue);border-radius:10px;color:var(--blue);font-weight:700}
+details.fold summary::-webkit-details-marker{display:none}
+details.fold summary::after{content:' +'} details.fold[open] summary::after{content:' −'}
+details.fold[open] summary{margin-bottom:4px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:12px 0 18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card .k{color:var(--sub);font-size:13px}.card .v{font-size:22px;font-weight:700;margin-top:2px}.card .s{color:var(--sub);font-size:12px;margin-top:3px}
 .card.red{border-left:5px solid var(--red)}.card.org{border-left:5px solid var(--org)}.card.blue{border-left:5px solid var(--blue)}.card.grn{border-left:5px solid var(--grn)}
@@ -205,13 +209,27 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   const exp = sum(D, m => sv(m.ym, '해외매출 원화')), dom = sum(D, m => m.saleDom);
   const pA = sum(priceRows, r => r.a), bA = sum(badRows, r => r.a), cN = chkRows.length + retroBad.length + mixRows.length + nextRows.length;
   const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym % 100)] || []);
+  // 국내매출 상자 아래: 아마란스 국내매출과 얼마·왜 다른지 짧게 (분개장이 다 들어온 달만, 1원까지 — 남으면 '설명 안 됨' 빨간)
+  const amrNote = (() => {
+    if (!AMR) return '';
+    const ms = AMR.months.filter(x => !x.partial && D.some(m => +m.ym === +x.ym)); if (!ms.length) return '';
+    const day = sum(ms, x => D.find(m => +m.ym === +x.ym).saleDom), amr = sum(ms, x => x.dom.amr), moa = sum(ms, x => x.dom.ours);
+    const LAB = {'기타매출(세금계산서만)': '세금계산서만 있는 매출(스크랩·외주가공비 등)', '장부 맞추기용': '장부 맞추기용', '선급금': '선급금(아마란스는 선수금)', '선급금 공제': '선급금 공제', '세금계산서 차이': '끝자리 차이', '이름만 다름': '이름만 다름'};
+    const who = l => [...new Set(l.flatMap(c => String(c).split(/[,·]/)).map(c => { const t = c.replace(/\(주\)|㈜|주식회사|\(.*?\)|\s/g, ''); const m = /^[A-Za-z]+|^[가-힣]{2,4}/.exec(t); return m ? m[0] : t; }).filter(Boolean))].join('·');
+    const g = {}; ms.forEach(x => (x.dom.why || []).forEach(w => { (g[w.kind] = g[w.kind] || {a: 0, c: []}).a += w.a; g[w.kind].c.push(w.cust); }));
+    const parts = [['아트라스콥코 (회계 원화)', moa - day]].concat(Object.entries(g).map(([k, v]) => [(LAB[k] || k) + (k === '세금계산서 차이' ? '' : ' — ' + who(v.c)), v.a]));
+    const left = amr - day - sum(parts, p => p[1]); if (left) parts.push(['<b class="neg">설명 안 됨</b>', left]);
+    const P = AMR.months.filter(x => x.partial);
+    return `<div class="s" style="margin-top:8px;padding-top:6px;border-top:1px dashed #ccc">아마란스 국내매출 <b>${won(amr)}원</b>보다 <b>${won(Math.abs(amr - day))}원</b> ${amr >= day ? '적음' : '많음'}${P.length ? ' (' + P.map(x => x.m + '월').join('·') + ' 뺌, 분개장 기다림)' : ''}${left ? ' <b class="neg">— 설명 안 된 금액 있음</b>' : ''}<details class="fold"><summary>설명</summary>${parts.filter(p => p[1]).map(([k, a]) => `${k.startsWith('<b') ? k : esc(k)} <b>${a > 0 ? '+' : ''}${won(a)}</b>`).join('<br>')}</details></div>`;
+  })();
   let h = `<h2>한눈에 보기</h2><p class="lead">공장에서 나간 기록(MES)과 국내영업이 계산서를 끊은 기록(일별마감)을 한 줄씩 맞춰 보고, 다른 것을 <b>단가 소급</b> · <b>불량</b> · <b>확인 필요</b>로 나눴습니다. 금액은 모두 원 단위까지 맞춰 봤습니다(달마다 'MES 금액 + 이유별 금액 = 영업 매출'이 1원도 안 틀림).</p>
   <div class="cards">
    <div class="card grn"><div class="k">해외매출 (${mlab(months[0])}~${mlab(months[months.length-1])})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
-   <div class="card grn"><div class="k">국내매출 — 영업 일별마감 (신코·코마츠 뺌)</div><div class="v">${won(dom)}원</div><div class="s">신코·코마츠 ${won(sum(D, m => m.saleJp))}원 따로</div></div>
+   <div class="card grn"><div class="k">국내매출 — 영업 일별마감 (신코·코마츠 뺌)</div><div class="v">${won(dom)}원</div><div class="s">신코·코마츠 ${won(sum(D, m => m.saleJp))}원 따로</div>${amrNote}</div>
    <div class="card blue"><div class="k">단가 소급으로 정리할 것</div><div class="v">${priceRows.length}건 · ${won(pA)}원</div><div class="s">MES 단가 ≠ 계산서 단가 (정확한 단가·소급분은 '단가 소급' 탭)</div></div>
    <div class="card red"><div class="k">불량 (MES 고칠 것)</div><div class="v">${badRows.length}건 · ${won(bA)}원</div><div class="s">무상 불량대체를 MES가 금액으로 넣음 / MES 출고 빠짐</div></div>
-   <div class="card org"><div class="k">확인 필요 (영업에 물어볼 것)</div><div class="v">${cN}건</div><div class="s">수량이 안 맞음·한쪽에만 있음·소급 근거 못 맞춤 등</div></div>
+   <div class="card org"><div class="k">확인 필요 (영업에 물어볼 것)</div><div class="v">${cN}건</div><div class="s">수량이 안 맞음·한쪽에만 있음·소급 근거 못 맞춤 등<details class="fold"><summary>설명</summary>수량이 안 맞거나 MES·영업 자료 한쪽에만 있음 <b>${chkRows.length}</b><br>다음 달로 넘김 (MES는 이번 달 출고, 영업은 다음 달 매출) <b>${nextRows.length}</b><br>영업 소급 줄 계산 안 맞음 (${retroRows.length}줄 중 ${retroRows.length - retroBad.length}줄 맞음) <b>${retroBad.length}</b><br>반품과 다른 것이 섞인 줄 <b>${mixRows.length}</b><br>합계 <b>${cN}건</b> — 단가 소급·불량과는 따로 센 것</details></div></div>
+   <div class="card" id="wk_card" style="cursor:pointer" title="누르면 변경 완료 내용이 열립니다"><div class="k">변경 완료 (아래 작업표)</div><div class="v">0줄</div><div class="s"></div></div>
    ${AMR ? (() => { const P = AMR.months.filter(x => x.partial), N = AMR.months.filter(x => !x.partial), G = N.filter(x => x.status === '맞음'); return `<div class="card ${G.length === N.length ? 'grn' : 'red'}"><div class="k">아마란스 손익계산서 매출액과</div><div class="v">${G.length} / ${N.length}달 맞음</div><div class="s">${P.length ? P.map(x => x.m + '월').join(', ') + '은 분개장 기다림 · ' : ''}'매출액 (아마란스)' 탭에 이유</div></div>`; })() : ''}
    <div class="card"><div class="k">영업 소급 줄 점검</div><div class="v">${retroRows.length - retroBad.length} / ${retroRows.length}줄 맞음</div><div class="s">판 수량 × 단가 차이로 딱 맞는지 지난 시트에서 셈</div></div>
   </div>
@@ -244,7 +262,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
     r.qq = r.q !== undefined && r.q !== null ? r.q : (sm ? sm.q : (sd ? sd.q : null));
     r.desc = r.tool === '단가 소급' ? (r.judge || '') : (r.why || r.judge || '');
   }
-  const LKEY = 'novix_work_v2'; let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
+  const LKEY = 'novix_work_v3'; try { localStorage.removeItem('novix_work_v2'); localStorage.removeItem('novix_checks_v1'); } catch (e) {}   // v3 = 네모 칸 처음 빈칸(12/14) — 예전 브라우저 기억은 버림
+  let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
   let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
   const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(loc)); } catch (e) {} };
   const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || '', when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: '', when: ''}; };
@@ -255,7 +274,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   const custs = [...new Set(all.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const box = document.createElement('div');
   box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 네모 칸 · 바꿀 단가 · 메모를 적어 주세요 (${all.length}줄)</h3>
-  <p class="lead">도구가 나눈 것(<b>단가 소급 · 불량 · 확인 필요 · 다음 달로 넘김</b>)이 맞는지 보고, 다르면 네모 칸을 바꿔 주세요. 단가를 고쳐야 하면 <b>바꿀 단가</b> 칸에 맞는 단가를 적으면 옆에 차액(수량 × (바꿀 단가 − MES 단가))이 나옵니다. 단가까지 적고 다 끝낸 줄은 <b>변경 완료</b>에 체크 (구분 칸 '단가 소급' 등은 그대로 두고 변경 완료만 더 체크). 끝낸 줄은 <b>변경 완료 내용</b> 버튼으로 한꺼번에 볼 수 있습니다.<br>
+  <p class="lead">네모 칸은 처음엔 <b>모두 비어 있습니다</b> (도구가 나눈 것은 '도구 판단' 칸에 있음). 단가를 고쳐야 하면 <b>바꿀 단가</b> 칸에 맞는 단가를 적으면 옆에 차액(수량 × (바꿀 단가 − MES 단가))이 나오고, 다 끝낸 줄은 <b>변경 완료</b>에 체크하면 됩니다. 도구 판단이 틀렸으면 맞는 칸(단가 소급 · 불량 · 다음 달 이월 · 같은 제품)에도 체크해 주세요. 변경 완료한 줄은 맨 위 '변경 완료' 상자와 <b>변경 완료 내용</b> 버튼에 바로 올라갑니다.<br>
   적는 대로 이 PC 브라우저에 바로 기억됩니다. 다른 사람도 보게 하려면 <b>전부 저장</b>을 눌러 파일(527줄 전부)을 저장하고, 그 파일을 <b>C:\\ai\\국내 해외 노빅스개발\\노빅스_체크</b> 폴더에 넣어 주세요 → 다음에 노빅스를 만들 때 모두에게 보이고 엑셀(노빅스_오류모음 '사람 체크' 시트)에도 들어갑니다.<br>
   <span class="small">노란 줄 = 사람이 도구 판단·단가를 바꾼 줄 · 왼쪽 주황 선 = 아직 저장 안 한 줄 · 초록 줄 = 변경 완료</span></p>
   <div class="tool"><b>작업자명</b> <input id="wk_who" placeholder="작업자명 (예: 영업 홍길동)" style="min-width:190px;border:2px solid var(--blue)">
@@ -264,7 +283,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
    <select id="wk_t"><option value="">도구 판단 전부</option>${['단가 소급', '불량', '확인 필요', '다음 달로 넘김'].map(x => `<option>${x}</option>`).join('')}</select>
    <select id="wk_s"><option value="">전부</option><option value="todo">아직 변경 완료 안 한 줄</option><option value="done">변경 완료</option><option value="chg">사람이 바꾼 줄</option><option value="uns">저장 안 한 줄</option></select>
    <input id="wk_q" placeholder="찾기 (거래처·품번·품명·내용·메모)">
-   <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><button class="btn" id="wk_done" style="font-weight:700;border-color:var(--grn);color:var(--grn)">변경 완료 내용 <span id="wk_dn" class="tag t-ok">0</span></button><span class="cnt" id="wk_n"></span></div>
+   <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><button class="btn" id="wk_done" style="font-weight:700;border-color:var(--grn);color:var(--grn)">변경 완료 내용 <span id="wk_dn" class="tag t-ok">0</span></button><button class="btn" id="wk_reset" title="이 PC 브라우저에만 기억된 것(전부 저장 안 한 것 포함)을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="wk_n"></span></div>
   <div id="wk_panel" class="box" style="display:none;border:2px solid var(--grn)"></div>
   <div class="tw"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th>${MK.map(([, h]) => `<th>${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
   el.appendChild(box);
@@ -289,16 +308,26 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
     const tot = rows.reduce((s, r) => s + (diffOf(r, cur(r)) || 0), 0);
     const kinds = c => MK.filter(([k]) => k !== 'd' && c.m[k]).map(([, h]) => h).join(' · ');
     P.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">변경 완료 내용 — ${rows.length}줄</b><span class="cnt">바꾼 단가로 차액 합계 <b class="${tot < 0 ? 'neg' : ''}">${won(tot)}원</b></span><button class="btn" id="wk_pcsv">엑셀로 받기 (CSV)</button><button class="btn" id="wk_pclose">닫기</button></div>
-     <div class="tw" style="margin-top:8px;max-height:60vh"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>구분 (사람이 체크)</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th class="n">바꾼 단가</th><th class="n">차액</th><th>메모</th><th>작업자</th><th>언제</th></tr></thead><tbody>${rows.map(r => { const c = cur(r), df = diffOf(r, c); return `<tr><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td>${esc(kinds(c))}${kinds(c) !== r.tool ? `<div class="small muted">도구: ${esc(r.tool)}</div>` : ''}</td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : num2(r.uD)}</td><td class="n"><b>${c.nu === '' ? '' : num2(Number(c.nu))}</b></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${esc(c.memo)}</td><td>${esc(c.who)}</td><td class="small muted">${esc(c.when)}</td></tr>`; }).join('') || '<tr><td colspan="13" class="muted">아직 변경 완료한 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
+     <div class="tw" style="margin-top:8px;max-height:60vh"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>구분 (사람이 체크)</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th class="n">바꾼 단가</th><th class="n">차액</th><th>메모</th><th>작업자</th><th>언제</th></tr></thead><tbody>${rows.map(r => { const c = cur(r), df = diffOf(r, c); return `<tr><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td>${esc(kinds(c) || r.tool)}${kinds(c) && kinds(c) !== r.tool ? `<div class="small muted">도구: ${esc(r.tool)}</div>` : ''}</td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : num2(r.uD)}</td><td class="n"><b>${c.nu === '' ? '' : num2(Number(c.nu))}</b></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${esc(c.memo)}</td><td>${esc(c.who)}</td><td class="small muted">${esc(c.when)}</td></tr>`; }).join('') || '<tr><td colspan="13" class="muted">아직 변경 완료한 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
     P.querySelector('#wk_pclose').onclick = () => { P.style.display = 'none'; };
     P.querySelector('#wk_pcsv').onclick = () => {
       const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
-      const csv = '\ufeff' + [line(['월', '거래처', '품번', '품명', '구분', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꾼 단가', '차액', '메모', '작업자', '언제']), ...rows.map(r => { const c = cur(r); return line([mlab(r.ym), r.cust, r.pn, r.item, kinds(c), r.tool, r.qq, r.uM, r.uD, c.nu, diffOf(r, c), c.memo, c.who, c.when]); })].join('\r\n');
+      const csv = '\ufeff' + [line(['월', '거래처', '품번', '품명', '구분', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꾼 단가', '차액', '메모', '작업자', '언제']), ...rows.map(r => { const c = cur(r); return line([mlab(r.ym), r.cust, r.pn, r.item, kinds(c) || r.tool, r.tool, r.qq, r.uM, r.uD, c.nu, diffOf(r, c), c.memo, c.who, c.when]); })].join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = '변경완료_내용.csv'; a.click();
     };
   }
-  function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length, g = all.filter(r => st(r).changed).length; $('wk_dn').textContent = d; $('wk_n').textContent = `${view.length}줄 보임 · 변경 완료 ${d}/${all.length} · 사람이 바꾼 줄 ${g} · 저장 안 한 줄 ${u}`; panel(); }
-  $('wk_done').onclick = () => { const P = $('wk_panel'); P.style.display = P.style.display === 'none' ? 'block' : 'none'; panel(); if (P.style.display !== 'none') P.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
+  function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length, g = all.filter(r => st(r).changed).length; $('wk_dn').textContent = d; $('wk_n').textContent = `${view.length}줄 보임 · 변경 완료 ${d}/${all.length} · 사람이 바꾼 줄 ${g} · 저장 안 한 줄 ${u}`; panel(); card(); }
+  function card() {   // 맨 위 '변경 완료' 상자 — 변경 완료에 체크하면 바로 올라감
+    const C = document.getElementById('wk_card'); if (!C) return;
+    const rows = all.filter(r => st(r).done), tot = rows.reduce((s, r) => s + (diffOf(r, cur(r)) || 0), 0), by = {};
+    rows.forEach(r => { by[r.tool] = (by[r.tool] || 0) + 1; });
+    C.className = 'card' + (rows.length ? ' grn' : '');
+    C.querySelector('.v').innerHTML = `${rows.length}줄${rows.length ? ` · <span class="${tot < 0 ? 'neg' : ''}">${won(tot)}원</span>` : ''}`;
+    C.querySelector('.s').innerHTML = rows.length ? `바꾼 단가로 차액 합계 · ${Object.entries(by).map(([k, n]) => esc(k) + ' ' + n + '줄').join(' · ')}<br>남은 줄 ${all.length - rows.length} / ${all.length}` : `아직 없음 — 작업표에서 변경 완료에 체크하면 여기 올라갑니다 (전체 ${all.length}줄)`;
+  }
+  { const C = document.getElementById('wk_card'); if (C) C.onclick = () => { const P = $('wk_panel'); P.style.display = 'block'; panel(); P.scrollIntoView({behavior: 'smooth', block: 'start'}); }; }
+  $('wk_reset').onclick = () => { const n = Object.keys(loc).length; if (!n) { alert('이 PC에 기억된 것이 없습니다 (처음 상태).'); return; } if (!confirm(`이 PC 브라우저에 기억된 ${n}줄을 지우고 처음 상태로 돌릴까요?\n(노빅스_체크 폴더에 저장해 둔 파일 내용은 그대로 남습니다)`)) return; loc = {}; keep(); draw(); };
+  $('wk_done').onclick =() => { const P = $('wk_panel'); P.style.display = P.style.display === 'none' ? 'block' : 'none'; panel(); if (P.style.display !== 'none') P.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
   const stamp = () => { const now = new Date(), pad = n => String(n).padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`; };
   function edit(tr) {
     const r = view[+tr.dataset.i], m = {}; tr.querySelectorAll('input[type=checkbox]').forEach(x => m[x.dataset.m] = x.checked ? 1 : 0);
