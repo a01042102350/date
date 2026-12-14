@@ -456,7 +456,7 @@ $allRows = Build-Rows $res
 $chkRows = Build-Rows @($res | ? { $_.Lvl -eq 2 })
 $cnt = @{ Same = @($res | ? { $_.Lvl -eq 0 }).Count; Ok = @($res | ? { $_.Lvl -eq 1 }).Count; Chk = @($res | ? { $_.Lvl -eq 2 }).Count }
 "짝: 전체 $($res.Count) / 같음 $($cnt.Same) / 다르지만 정상 $($cnt.Ok) / 확인 부탁 $($cnt.Chk)"
-$res | % { [pscustomobject]@{ 거래처 = $_.Cust; 결과 = $_.Kind; 단계 = $_.Lvl; MES = (($_.Ms | % { "$($_.Row)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A)" }) -join ' ; '); 영업 = (($_.Ds | % { "$($_.R)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A) [$($_.Cat)]" }) -join ' ; '); 설명 = $_.Why } } | Export-Csv -LiteralPath (Join-Path (Split-Path $PSCommandPath) '1대1_점검.csv') -NoTypeInformation -Encoding UTF8
+$res | % { [pscustomobject]@{ 거래처 = $_.Cust; 결과 = $_.Kind; 단계 = $_.Lvl; MES = (($_.Ms | % { "$($_.Row)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A)" }) -join ' ; '); 영업 = (($_.Ds | % { "$($_.R)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A) [$($_.Cat)]" }) -join ' ; '); 설명 = $_.Why } } | Export-Csv -LiteralPath (Join-Path $base 'MES_영업_대조_점검.csv') -NoTypeInformation -Encoding UTF8
 # ---------- 다리 표: MES 11월 출고 → (더하고 빼기) → 영업 11월 매출 ----------
 $bk = [ordered]@{ carry = 0.0; prev = 0.0; ret = 0.0; retro = 0.0; claim = 0.0; etc = 0.0; jp = 0.0; rep = 0.0; chkP = 0.0; chkB = 0.0; chkQ = 0.0; mesonly = 0.0; dayonly = 0.0; other = 0.0; bad = 0.0 }
 $bkC = @{}   # 거래처별
@@ -564,7 +564,7 @@ try {
 
   # ---------- 쉽게 보기 (첫 시트) ----------
   $ws = $s1; $ws.Cells.Font.Name = '맑은 고딕'; $ws.Cells.Font.Size = 11
-  function W($r, $c, $v) { $a = New-Object 'object[,]' 1, 1; $a[0,0] = $v; try { $ws.Cells.Item($r, $c).Value2 = $a } catch { throw ("엑셀 칸 쓰기 실패 {0}행 {1}열 [{2}] {3} / 합친 칸 {4} {5} / 시트 {6}" -f $r, $c, $(if ($null -ne $v) { $v.GetType().Name }), "$v", $ws.Cells.Item($r, $c).MergeCells, $ws.Cells.Item($r, $c).MergeArea.Address(), $ws.Name) } }
+  function W($r, $c, $v) { $a = New-Object 'object[,]' 1, 1; $a[0,0] = $(if ($null -ne $v) { $v.PSObject.BaseObject } else { $null }); try { $ws.Cells.Item($r, $c).Value2 = $a } catch { throw ("엑셀 칸 쓰기 실패 {0}행 {1}열 [{2}] {3} / 합친 칸 {4} {5} / 시트 {6}" -f $r, $c, $(if ($null -ne $v) { $v.GetType().Name }), "$v", $ws.Cells.Item($r, $c).MergeCells, $ws.Cells.Item($r, $c).MergeArea.Address(), $ws.Name) } }
   function WF($r, $c, $f) { $ws.Cells.Item($r, $c).Formula = $f }
   function MG($r, $c1, $c2) { $rg = $ws.Range($ws.Cells.Item($r, $c1), $ws.Cells.Item($r, $c2)); $rg.Merge(); $rg.WrapText = $true; $rg.VerticalAlignment = -4108 }
   function Sec($r, $text) { W $r 1 $text; $ws.Cells.Item($r, 1).Font.Bold = $true; $ws.Cells.Item($r, 1).Font.Size = 13; $ws.Cells.Item($r, 1).Font.Color = 0x7F3F1F }
@@ -732,4 +732,4 @@ try {
 } finally { $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
 
 # 점검용 csv (scratchpad)
-$res | % { [pscustomobject]@{ 거래처 = $_.Cust; 결과 = $_.Kind; 단계 = $_.Lvl; MES = (($_.Ms | % { "$($_.Row)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A)" }) -join ' ; '); 영업 = (($_.Ds | % { "$($_.R)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A) [$($_.Cat)]" }) -join ' ; '); 설명 = $_.Why } } | Export-Csv -LiteralPath (Join-Path (Split-Path $PSCommandPath) '1대1_점검.csv') -NoTypeInformation -Encoding UTF8
+$res | % { [pscustomobject]@{ 거래처 = $_.Cust; 결과 = $_.Kind; 단계 = $_.Lvl; MES = (($_.Ms | % { "$($_.Row)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A)" }) -join ' ; '); 영업 = (($_.Ds | % { "$($_.R)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A) [$($_.Cat)]" }) -join ' ; '); 설명 = $_.Why } } | Export-Csv -LiteralPath (Join-Path $base 'MES_영업_대조_점검.csv') -NoTypeInformation -Encoding UTF8

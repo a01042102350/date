@@ -22049,7 +22049,7 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 {
     "ym":  202611,
     "month":  "11월",
-    "made":  "2026-12-14 12:27",
+    "made":  "2026-12-14 12:41",
     "dailyFile":  "2026년 일별마감list.xlsx",
     "dailyFolder":  "202611",
     "dailySheet":  "2611",
@@ -23435,7 +23435,7 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 const D = JSON.parse(document.getElementById('data').textContent);
 const S = JSON.parse(document.getElementById('summ').textContent);
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
-const MADE = '2026-12-14 12:29';
+const MADE = '2026-12-14 12:41';
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
