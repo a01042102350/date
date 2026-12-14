@@ -207,6 +207,24 @@ try {
   $wb.Close($false)
   # 회계 인보이스 뒤 괄호 설명('DSM2602-18 (항공)') → 라인 파일은 번호만 씀 → 괄호 붙은 번호로도 라인 파일을 찾게 함 (2026-11-24)
   foreach ($k0 in @($acc.Keys)) { if ($k0 -match '^(.+?)\s*\(') { $b0 = $matches[1].Trim(); if (-not $line.ContainsKey($k0) -and $line.ContainsKey($b0)) { $line[$k0] = $line[$b0] } } }
+  # 사람이 정한 회계 금액 고침 (목록_참고\회계_고침.csv: 매출월,인보이스,처리,원화,사유,정한날) — 2026-12-14 사용자: 아마란스 손익계산서 매출과 1원까지 맞춤
+  #   처리 '매출 아님' = 그 줄 원화를 0원으로 (4월 DSM2603-EM04 = 3월 매출과 같은 면장, 7월 DSM2607-ALSMPL01 = 무상 샘플·아마란스 전표 없음)
+  #   처리 '원화 고침' = 그 줄 원화를 적은 금액으로 (9월 '8월 오기재DSM2608-AL03(관세)' -5,882,792 → 아마란스 -5,882,871, DSM2609-SK03 82,680,597 → 82,680,592)
+  #   인보이스 모양이 아니라 원래 빠지던 줄(8월 오기재 …)은 기타매출로 넣음. 인보이스 칸 글자 그대로(띄어쓰기만 무시) 찾고, 없으면 멈춤
+  $accFixF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\회계_고침.csv'
+  if (Test-Path $accFixF) {
+    $fixK = { param($x) ("$x" -replace '\s', '').ToUpper() }
+    foreach ($o0 in @(Import-Csv $accFixF -Encoding UTF8 | ? { "$($_.매출월)".Trim() -eq "$closeYM" })) {
+      $kF = & $fixK $o0.인보이스; $aF = @(@($accList) + @($accEtc) + @($acc.Values) | ? { (& $fixK $_.Inv) -eq $kF })
+      if (-not $aF.Count) { throw "회계_고침.csv: $closeYM '$($o0.인보이스)' 줄을 회계 $accSheet 시트에서 못 찾음" }
+      $aF = $aF[0]; $oldF = [double](Num $aF.Krw); $whyF = "$($o0.사유)".Trim(); $dF = "$($o0.정한날)".Trim()
+      $newF = if ("$($o0.처리)" -match '매출\s*아님') { 0.0 } else { [double](Num ("$($o0.원화)" -replace '[,\s원]', '')) }
+      $aF.Krw = $newF
+      $aF | Add-Member NoteProperty FixNote ("회계 원화 {0:N0}원 → {1:N0}원으로 고침 (사용자 결정 {2}: {3})" -f $oldF, $newF, $dF, $whyF) -Force
+      if (-not (@($accList) -contains $aF) -and -not (@($accEtc) -contains $aF)) { $accEtc += $aF }
+      "회계 고침(사용자 결정): $($aF.Inv) {0:N0} → {1:N0}원" -f $oldF, $newF
+    }
+  }
 
   # 신코·코마츠 매출내역서가 없는 달(2026년 1~8월): 회계 파일의 SHINKO·JS TECH(코마츠) 줄을 기준으로 씀 (사용자 2026-11-24, 11월부터는 매출내역서 엑셀)
   #   회계에는 사형·가공 나눔이 없음 → 해외매출 6칸은 MES. 회계 'DSM25MM-JS..'(연도 오타, BL 2026년)는 'DSM26MM-JS..'로도 찾음
@@ -607,6 +625,9 @@ try {
     # 회계 원화 0원(무상 견품 등, 4월 DSM2604-AL3TA '무상견품') → 매출이 없으니 MES 짝이 없어도 정상 (2026-11-30)
     $free0 = (-not $ek) -and (-not $mesMj[$t.Mj]) -and ($t.Krw -eq $null -or [double]$t.Krw -eq 0)
     if ($free0) { $noMes = "회계 원화 0원(무상 견품 등, 매출 없음)이라 MES 출고와 짝이 없어도 정상(참고)" }
+    # 회계_고침.csv로 고친 줄 (2026-12-14): 고친 내용을 적고, '매출 아님'(0원)이면 라인 파일과 원화 비교를 안 함
+    $fixed0 = [bool]$t.PSObject.Properties['FixNote']; $skipCmp = $fixed0 -and -not [double](Num $t.Krw)
+    if ($fixed0) { $note += $t.FixNote; if ($skipCmp) { $free0 = $true; $noMes = "사용자 결정으로 이번 달 매출 아님 → MES 출고와 짝짓지 않음(참고)" } }
     # 신코·코마츠 매출내역서 엑셀 엔화에 소수점(예: 9월 SK03 9,339,379.52엔)이 있어 원화가 몇 원 다르면 → 회계 금액(엔화 반올림)으로 맞춤. 차이는 가장 큰 라인 칸에 넣음 (사용자 2026-11-30)
     $skFix = $null
     if ($p -and -not $p.FromAcc -and $t.Krw) {
@@ -629,7 +650,7 @@ try {
       if ($mesMj[$t.Mj]) {
         $k0 = 13; foreach ($k in $cats) { $sc = & $ColL $C[$k]; $gs.Cells($row, $k0).Formula = "=SUMIFS($mesName!${sc}:${sc},$mesName!${mjL}:${mjL},`$A$row)"; $k0++ }
         $gs.Cells($row, 21).Value2 = "MES"; $nMes++
-      } elseif ($l) {
+      } elseif ($l -and -not $skipCmp) {
         $k0 = 13; foreach ($k in $cats) { if ($l.Split[$k]) { $gs.Cells($row, $k0).Value2 = [double]$l.Split[$k] }; $k0++ }
         $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = 10092543; $gs.Cells($row, 21).Value2 = "$($lineName)(참고)"; $nRef++
         $note += $noMes
@@ -637,7 +658,8 @@ try {
       else { $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = $RED; $note += "6칸 분해 자료 없음"; $note += $noMes }
     }
     # 회계와 비교 → 다르면 해당 칸 빨간색
-    if (-not $cmp -and $isTA) { $note += "$($lineName)는 관세를 합계로만 적어 인보이스별 비교 안 함(참고)" }
+    if ($skipCmp) { }
+    elseif (-not $cmp -and $isTA) { $note += "$($lineName)는 관세를 합계로만 적어 인보이스별 비교 안 함(참고)" }
     elseif (-not $cmp) { $note += "$($lineName)에 인보이스 없음(비교 불가)" }
     else {
       # 2026-11-25 사용자: 같은 달 안 BL날짜 차이는 에러 아님 → '≠' 없이 적어 에러 목록에 안 올림(빨간색도 안 칠함). 달이 바뀌면 에러
@@ -676,13 +698,14 @@ try {
     # 라인 파일 같은 번호(관세는 '관세' 시트에 있는 것만) → 6칸 참고·원화 비교
     $l = $line[$t.Inv]; if (-not $l -and $k1 -ne '관세' -and $t.Inv -match '^(.+?)\s*\(') { $l = $line[$matches[1].Trim()] }
     if ($l -and $k1 -eq '관세' -and "$($l.Where)" -notmatch '관세') { $l = $null }
-    if ($l) {
+    if ($l -and [double](Num $t.Krw)) {
       $k0 = 13; foreach ($k in $cats) { if ($l.Split[$k]) { $gs.Cells($row, $k0).Value2 = [double]$l.Split[$k] }; $k0++ }
       $gs.Range($gs.Cells($row,13), $gs.Cells($row,18)).Interior.Color = 10092543; $gs.Cells($row, 21).Value2 = "회계 파일 (기타매출) · $($lineName) 참고"
       if ($l.Krw -and $t.Krw -and [math]::Abs($l.Krw - $t.Krw) -gt 0.5) { $note += "원화: {0} {1:N0}원 / 회계 {2:N0}원 (참고)" -f $lineName, $l.Krw, $t.Krw }
     } else { $gs.Cells($row, 21).Value2 = '회계 파일 (기타매출)' }
     $note = @("기타매출 — $($k1): 물건 출고가 아니라 MES와 짝짓지 않음(정상)") + $note
     if ($etcFix.ContainsKey($ik) -and $etcFix[$ik].Why) { $note += "기타매출로 정함: $($etcFix[$ik].Why)" }
+    if ($t.PSObject.Properties['FixNote']) { $note += $t.FixNote }   # 회계_고침.csv (2026-12-14)
     if ($k1 -eq '기타(종류 확인)') { $note += "회계에 관세·툴링·PPAP·선급 글자가 없어 종류를 정하지 못함 → 어떤 돈인지 알려 주세요 (참고)" }
     $gs.Cells($row, 22).Value2 = [string]($note -join ' / ')
     $gs.Cells($row, 23).Value2 = [string]"기타매출 — $k1"
@@ -838,6 +861,17 @@ try {
       $why0 = "$($o0.사유)".Trim(); $kd0 = "$($o0.종류)".Trim(); $am0 = [double](Num ("$($o0.금액)" -replace '[,\s원]', ''))
       $rs0 = @("$($o0.일별마감행)" -split '[;,\s]+' | ? { $_ -match '^\d+$' } | % { [int]$_ })
       if ($kd0 -match '장부') { $dBook += [pscustomobject]@{ Cust = "$($o0.거래처)".Trim(); Kind = $kd0; A = $am0; Why = $why0; D = "$($o0.정한날)".Trim() }; continue }
+      # 종류 '다음 달 이월' (2026-12-14 사용자): 일별마감에 '이월' 표시 없이 이번 달 소계에 들어 있지만 세금계산서는 다음 달 → 그 줄을 다음 달 이월로
+      #   (3월 맥시스 513·514행·영창이엔지 345·346행 = 3월 말 출하, 4월 시트에도 다시 있고 4월 세금계산서·아마란스 4월 매출). 줄의 거래처가 목록과 다르면 멈춤
+      if ($kd0 -match '이월') {
+        $kc0 = & $kNorm $o0.거래처; $hit0 = @($daily | ? { $rs0 -contains $_.R })
+        foreach ($x in $hit0) {
+          if (-not ($x.Key.StartsWith($kc0) -or $kc0.StartsWith($x.Key))) { throw "국내기타_지정.csv: $closeYM 일별마감 $($x.R)행 거래처 '$($x.Cust)'가 목록의 '$($o0.거래처)'와 다름 → 일별마감 줄이 바뀌었는지 확인" }
+          $x.Cat = 'carry'; $x.B = (@("정함($($o0.정한날)): $why0") + @($(if ($x.B) { $x.B }))) -join ' / '
+        }
+        if ($hit0.Count -ne $rs0.Count) { throw "국내기타_지정.csv: $closeYM $($o0.거래처) 일별마감 $($o0.일별마감행)행 중 $($hit0.Count)줄만 찾음" }
+        continue
+      }
       if ($rs0.Count) {
         $hit0 = @($daily | ? { $rs0 -contains $_.R })
         foreach ($x in $hit0) { $x.Cat = 'cur'; $x.Etc = $kd0; $x.B = (@("정함($($o0.정한날)): $why0") + @($(if ($x.B) { $x.B }))) -join ' / ' }

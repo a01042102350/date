@@ -93,6 +93,20 @@ try {
   $sheetNames = @($wbD.Worksheets | % Name)
   $daily = Read-DSheet $wbD $dSheet $closeYM
   $gtRow = $script:lastGt
+  # 사람이 정한 '다음 달 이월' (목록_참고\국내기타_지정.csv 종류 '…이월' = 월마감_반영.ps1과 같은 목록, 2026-12-14 사용자: 3월 맥시스·영창이엔지 → 4월)
+  $dEtcF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\국내기타_지정.csv'
+  if (Test-Path $dEtcF) {
+    foreach ($o0 in @(Import-Csv $dEtcF -Encoding UTF8 | ? { "$($_.매출월)".Trim() -eq "$closeYM" -and "$($_.종류)" -match '이월' })) {
+      $rs0 = @("$($o0.일별마감행)" -split '[;,\s]+' | ? { $_ -match '^\d+$' } | % { [int]$_ }); $kc0 = & $kNorm $o0.거래처
+      $hit0 = @($daily | ? { $rs0 -contains $_.R })
+      foreach ($x in $hit0) {
+        if (-not ($x.Key.StartsWith($kc0) -or $kc0.StartsWith($x.Key))) { throw "국내기타_지정.csv: $closeYM 일별마감 $($x.R)행 거래처 '$($x.Cust)'가 목록의 '$($o0.거래처)'와 다름 → 일별마감 줄이 바뀌었는지 확인" }
+        $x.Cat = 'carry'; $x.Carry = "$($nextNo)월 이월(정함 $("$($o0.정한날)".Trim()))"; $x.B = (@("정함: $("$($o0.사유)".Trim())") + @($(if ($x.B) { $x.B }))) -join ' / '
+      }
+      if ($hit0.Count -ne $rs0.Count) { throw "국내기타_지정.csv: $closeYM $($o0.거래처) 일별마감 $($o0.일별마감행)행 중 $($hit0.Count)줄만 찾음" }
+      "사람이 정한 다음 달 이월: $($o0.거래처) 일별마감 $($o0.일별마감행)행"
+    }
+  }
   # 소급 줄 맞춰 보기용 — 지난 12달 시트
   $hist = @{}   # 숫자 열쇠 → 보통 표 (ordered 는 숫자를 순번으로 읽음)
   for ($k = 12; $k -ge 1; $k--) { $hy = [DateTime]::new($yy, $mNo, 1).AddMonths(-$k); $hym = $hy.Year * 100 + $hy.Month; $hsn = '{0:00}{1:00}' -f ($hy.Year % 100), $hy.Month; if ($sheetNames -contains $hsn) { $hist[$hym] = Read-DSheet $wbD $hsn $hym } }
