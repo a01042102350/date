@@ -1,0 +1,72 @@
+﻿# 노빅스 오류 모음 엑셀 — 1월~ 이번 달 MES ↔ 국내영업 일별마감 1대1 대조 결과를 한 파일로 (보고·노빅스 입력용, 2026-12-14)
+#   읽는 것: C:\ai\국내 해외 노빅스개발\YYYYMM\MES_영업_대조.json (MES_영업자료_1대1.ps1 -Json)
+#   결과: C:\ai\국내 해외 노빅스개발\노빅스_오류모음.xlsx  (시트: 달별 요약 · 단가 소급 · 불량 · 확인 필요 · 영업 소급 줄 점검 · 불량 반품)
+param([string]$Root = 'C:\ai\국내 해외 노빅스개발', [string]$Out = '')
+$ErrorActionPreference = 'Stop'
+if (-not $Out) { $Out = Join-Path $Root '노빅스_오류모음.xlsx' }
+$D = @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -match '^\d{6}$' } | sort Name | % { $jf = Join-Path $_.FullName 'MES_영업_대조.json'; if (Test-Path -LiteralPath $jf) { [IO.File]::ReadAllText($jf, [Text.Encoding]::UTF8) | ConvertFrom-Json } })
+if (-not $D.Count) { throw '대조 결과(json)가 없음' }
+function ML($ym) { "$([int]$ym % 100)월" }
+function N($v) { if ($null -eq $v -or $v -is [Management.Automation.PSCustomObject] -or "$v" -eq '') { $null } else { [double]$v } }   # json 빈 값은 {} 로 옴
+
+# ---- 표 만들기 ----
+$sum = New-Object Collections.ArrayList; $price = New-Object Collections.ArrayList; $bad = New-Object Collections.ArrayList; $chk = New-Object Collections.ArrayList; $retro = New-Object Collections.ArrayList; $ret = New-Object Collections.ArrayList
+foreach ($m in $D) {
+  $st = @{}; foreach ($s in $m.steps) { $st[$s.key] = [double]$s.amount }
+  $nIn = 0; $nNext = 0
+  foreach ($c in $m.checks) {
+    $inS = $c.inSale -ne $false; if ($inS) { $nIn++ } else { $nNext++ }
+    foreach ($p in $c.parts) {
+      $base = @((ML $m.ym), $c.cust, $(if ($c.pnM) { $c.pnM } else { $c.pnD }), $c.item)
+      if (-not $inS) { [void]$chk.Add(@($base + @("다음 달로 넘긴 줄(이번 달 매출 아님): $($p.why)", (N $p.a), (($c.mes) -join ' / '), (($c.day) -join ' / '), $c.mesNo, $c.dayRows))) }
+      elseif ($p.t -eq '단가') { [void]$price.Add(@($base + @((N $p.q), (N $p.um), (N $p.ud), ((N $p.ud) - (N $p.um)), (N $p.a), $c.judge, $c.mesNo, $c.dayRows))) }
+      elseif ($p.t -eq '불량') { [void]$bad.Add(@($base + @((N $p.q), (N $p.um), (N $p.a), $p.why, (($c.mes) -join ' / '), (($c.day) -join ' / '), $c.mesNo, $c.dayRows))) }
+      else { [void]$chk.Add(@($base + @($p.why, (N $p.a), (($c.mes) -join ' / '), (($c.day) -join ' / '), $c.mesNo, $c.dayRows))) }
+    }
+  }
+  foreach ($r in $m.retro) { [void]$retro.Add(@((ML $m.ym), $r.cust, "$($r.item) $($r.pn)".Trim(), $r.row, $r.note, (N $r.q), (N $r.u), (N $r.a), (N $r.price), (N $r.ratio), $r.match, $r.judge)) }
+  foreach ($r in $m.returns) { [void]$ret.Add(@((ML $m.ym), $r.cust, $r.items, (N $r.n), (N $r.q), (N $r.a), $r.dates, $r.note, $r.mix)) }
+  $rb = @($m.retro | ? { $_.judge -match '^★' }).Count
+  [void]$sum.Add(@((ML $m.ym), [double]$m.mesTot, [double]$m.saleTot, [double]$m.saleDom, [double]$m.saleJp, $st['carry'], $st['prev'], $st['ret'], $st['retro'], $st['claim'], $st['etc'], $st['jp'], $st['rep'], $st['chkP'], $st['chkB'], $st['chkQ'], $st['rnd'], ([double]$m.mesTot + [double](($m.steps | measure amount -Sum).Sum) - [double]$m.saleTot), $nIn, $nNext, "$($m.retro.Count - $rb)/$($m.retro.Count)"))
+}
+
+$sheets = @(
+  @{ N = '달별 요약'; H = @('월', 'MES 국내 출고', '영업 매출(신코·코마츠 포함)', '그중 국내', '그중 신코·코마츠', '① 다음 달로 넘김', '② 지난달 이전 출고분', '③ 반품', '④ 영업 단가 소급 줄', '불량 클레임', '⑤ 물건 없이 청구(금형비 등)', '⑥ 신코·코마츠 환율', '⑦ 교체품', '⑧-1 단가 다름', '⑧-2 불량', '⑧-3 확인 필요', '원 미만 반올림', '안 맞는 금액(0이어야 함)', '확인할 건수', '다음 달로 넘긴 확인 건수', '영업 소급 줄(맞음/전체)'); R = $sum; Money = @(2..18) }
+  @{ N = '단가 소급'; H = @('월', '거래처', '품번', '품명', '수량', 'MES 단가', '계산서 단가(맞는 단가)', '1개당 차이', '소급분', '근거 · 설명', 'MES NO', '일별마감 행'); R = $price; Money = @(5, 6, 7, 8, 9) }
+  @{ N = '불량'; H = @('월', '거래처', '품번', '품명', '불량 수량', 'MES 1개 금액', '금액(영업 − MES)', '내용', 'MES에는', '영업 자료에는', 'MES NO', '일별마감 행'); R = $bad; Money = @(5, 6, 7) }
+  @{ N = '확인 필요'; H = @('월', '거래처', '품번', '품명', '무엇이 다른가', '금액(영업 − MES)', 'MES에는', '영업 자료에는', 'MES NO', '일별마감 행'); R = $chk; Money = @(6) }
+  @{ N = '영업 소급 줄 점검'; H = @('월', '거래처', '품목', '일별마감 행', '비고', '소급 수량', '1개당 차이', '소급 금액', '제품 1개 값', '제품값의 비율', '판 수량과 맞나', '판단'); R = $retro; Money = @(6, 7, 8, 9) }
+  @{ N = '불량 반품'; H = @('월', '거래처', '품목', '줄 수', '돌아온 수량', '금액', '날짜', '영업 비고', '확인'); R = $ret; Money = @(4, 5, 6) }
+)
+
+$tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
+$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
+try {
+  $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -lt $sheets.Count) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+  for ($k = 0; $k -lt $sheets.Count; $k++) {
+    $sd = $sheets[$k]; $ws = $wb.Worksheets.Item($k + 1); $ws.Name = $sd.N
+    $nc = $sd.H.Count; $nr = $sd.R.Count + 1
+    $a = New-Object 'object[,]' $nr, $nc
+    for ($j = 0; $j -lt $nc; $j++) { $a[0, $j] = [string]$sd.H[$j] }
+    for ($i = 0; $i -lt $sd.R.Count; $i++) { $row = $sd.R[$i]; for ($j = 0; $j -lt $nc; $j++) { $v = $row[$j]; $a[($i + 1), $j] = $(if ($null -eq $v) { $null } elseif ($v -is [double] -or $v -is [int] -or $v -is [long] -or $v -is [decimal]) { [double]$v } else { [string]$v }) } }
+    $rg = $ws.Range($ws.Cells(1, 1), $ws.Cells($nr, $nc)); $rg.Value2 = $a
+    $hd = $ws.Range($ws.Cells(1, 1), $ws.Cells(1, $nc)); $hd.Font.Bold = $true; $hd.Interior.Color = 0xF8EEE8; $hd.WrapText = $true
+    foreach ($cn in $sd.Money) { $ws.Columns($cn).NumberFormat = '#,##0' }
+    $fmtU = { param($cn) $frac = @($sd.R | ? { $null -ne $_[$cn - 1] -and [math]::Abs([double]$_[$cn - 1] - [math]::Round([double]$_[$cn - 1])) -gt 0.0001 }).Count; $ws.Columns($cn).NumberFormat = $(if ($frac) { '#,##0.00' } else { '#,##0' }) }   # 원 미만 단가가 있을 때만 소수 둘째 자리
+    if ($sd.N -eq '영업 소급 줄 점검') { $ws.Columns(10).NumberFormat = '0.0%'; & $fmtU 7 }
+    if ($sd.N -eq '단가 소급') { foreach ($cn in 6, 7, 8) { & $fmtU $cn } }
+    if ($sd.N -eq '불량') { & $fmtU 6 }
+    if ($sd.R.Count -and $sd.N -ne '달별 요약') {   # 합계 줄
+      $tr = $nr + 1; $ws.Cells($tr, 1).Value2 = "합계 $($sd.R.Count)건"
+      foreach ($cn in $sd.Money) { if ($sd.N -eq '단가 소급' -and $cn -in 6, 7, 8) { continue }; if ($sd.N -eq '영업 소급 줄 점검' -and $cn -in 7, 9) { continue }; if ($sd.N -eq '불량' -and $cn -eq 6) { continue }; $ws.Cells($tr, $cn).Formula = "=SUM($($ws.Cells(2, $cn).Address($false, $false)):$($ws.Cells($nr, $cn).Address($false, $false)))" }
+      $ws.Range($ws.Cells($tr, 1), $ws.Cells($tr, $nc)).Font.Bold = $true }
+    $ws.Columns.AutoFit() | Out-Null
+    for ($j = 1; $j -le $nc; $j++) { if ($ws.Columns($j).ColumnWidth -gt 60) { $ws.Columns($j).ColumnWidth = 60; $ws.Columns($j).WrapText = $true } }
+    $ws.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.FreezePanes = $true
+    $rg.AutoFilter() | Out-Null
+  }
+  $wb.Worksheets.Item(1).Activate()
+  $wb.SaveAs($tmp, 51); $wb.Close($false)
+} finally { $xl.Quit(); [Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null }
+Move-Item -LiteralPath $tmp -Destination $Out -Force
+"만듦: $Out (단가 소급 $($price.Count) · 불량 $($bad.Count) · 확인 필요 $($chk.Count) · 영업 소급 줄 $($retro.Count) · 불량 반품 $($ret.Count))"

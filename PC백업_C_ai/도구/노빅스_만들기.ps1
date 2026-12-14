@@ -37,7 +37,7 @@ if (Test-Path -LiteralPath $idx) {
   $secD = [regex]::Match($h, '<section class="sheet" id="as-dom"[\s\S]*?</section>').Value
   foreach ($tr in [regex]::Matches($secD, '<tr[^>]*>([\s\S]*?)</tr>')) {
     $c = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value })
-    if ($c.Count -gt 12 -and $c[0] -match '^(\d{1,2})월$' -and $c[1] -match 'ATLAS|아트라스') { $mk = "$([int]$matches[1])"; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
+    if ($c.Count -gt 12 -and $c[0] -match '^\d{1,2}월$' -and $c[1] -match 'ATLAS|아트라스') { $mk = "$([int]($c[0] -replace '\D', ''))"; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
   }
 }
 # (6월 엘에스엠트론 불량환입 -2,166,183은 일별마감 478행 소계 안에 있어 대조 쪽에서 이미 매출 차감으로 셈 → 따로 더하지 않음)
@@ -145,7 +145,7 @@ function makeTable(el, cols, rows, opt = {}) {
 const priceRows = [], badRows = [], chkRows = [], nextRows = [], retroRows = [], retRows = [], claimRows = [];
 for (const m of D) {
   for (const c of m.checks) {
-    const base = {ym: m.ym, cust: c.cust, item: c.item, pn: c.pnM || c.pnD, pnD: c.pnD, mesNo: c.mesNo, mesLot: c.mesLot, dayRows: c.dayRows, judge: c.judge, mes: (c.mes || []).join('\n'), day: (c.day || []).join('\n'), diff: c.diff};
+    const base = {ym: m.ym, kind: c.kind, cust: c.cust, item: c.item, pn: c.pnM || c.pnD, pnD: c.pnD, mesNo: c.mesNo, mesLot: c.mesLot, dayRows: c.dayRows, judge: c.judge, mes: (c.mes || []).join('\n'), day: (c.day || []).join('\n'), diff: c.diff};
     for (const p of c.parts) {
       if (c.inSale === false) nextRows.push({...base, q: p.q, a: p.a, why: p.why, t: p.t});
       else if (p.t === '단가') priceRows.push({...base, q: p.q, um: p.um, ud: p.ud, per: p.ud - p.um, a: p.a});
@@ -157,6 +157,19 @@ for (const m of D) {
   for (const r of m.returns) retRows.push({ym: m.ym, ...r});
   for (const r of m.claims) claimRows.push({ym: m.ym, ...r});
 }
+// 달을 넘어 같은 물건: 이번 달 'MES에만 있음' ↔ 다음 달 '영업 자료에만 있음' (같은 거래처·수량·단가) → 서로 알려 줌
+(() => {
+  const seg = s => { const m = /^([\-\d,\.]+)개 × ([\d,\.]+)원 \(([^)]*)\)/.exec(s || ''); return m ? {q: +m[1].replace(/,/g, ''), u: +m[2].replace(/,/g, ''), d: m[3]} : null; };
+  const used = new Set();
+  for (const a of chkRows.filter(r => r.kind === 'MES에만 있음')) {
+    const sa = seg(a.mes.split('\n')[0]); if (!sa) continue;
+    const ny = a.ym % 100 === 12 ? a.ym + 89 : a.ym + 1;
+    const b = chkRows.find(r => !used.has(r) && r.ym === ny && r.kind === '영업 자료에만 있음' && r.cust === a.cust && (s => s && s.q === sa.q && Math.abs(s.u - sa.u) < 1)(seg(r.day.split('\n')[0])));
+    if (!b) continue; used.add(b); const sb = seg(b.day.split('\n')[0]);
+    a.why += ` → ${mlab(ny)} 영업 자료에 같은 수량·단가로 있음(${sb.d} 출하, 일별마감 ${b.dayRows}행): MES는 ${mlab(a.ym)} 출고, 영업은 ${mlab(ny)} 출하로 적음 — 같은 물건이면 날짜만 다른 것`;
+    b.why += ` → ${mlab(a.ym)} MES에 같은 수량·단가 출고가 있음(${sa.d}, MES NO ${a.mesNo}): 같은 물건이면 날짜만 다른 것`;
+  }
+})();
 const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
