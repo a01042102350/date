@@ -37,29 +37,18 @@ function Read-Journal([string]$path) {
     }
     $wb.Close($false)
   } finally { $xl.Quit(); [Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null; Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
-  $n = $v['d'].GetLength(0); $rows = New-Object Collections.ArrayList; $jan = $false; $last = $null
+  $n = $v['d'].GetLength(0); $rows = New-Object Collections.ArrayList; $jan = $false; $last = $null; $mset = @{}
   for ($i = 1; $i -le $n; $i++) {
     $dv = $v['d'][$i, 1]; if ($null -eq $dv -or "$dv" -eq '') { continue }
     $dt = if ($dv -is [double]) { [datetime]::FromOADate($dv) } else { $p = [datetime]::MinValue; if ([datetime]::TryParse(("$dv" -replace '\.', '-'), [ref]$p)) { $p } else { continue } }
-    if ($dt.Month -eq 1) { $jan = $true }; if (-not $last -or $dt -gt $last) { $last = $dt }
+    $mset[$dt.Year * 100 + $dt.Month] = 1; if ($dt.Month -eq 1) { $jan = $true }; if (-not $last -or $dt -gt $last) { $last = $dt }
     $da0 = "$($v['da'][$i, 1])"; $ca0 = "$($v['ca'][$i, 1])"
     if ("$da0$ca0" -notmatch '4130000|4140000|2590000') { continue }
     [void]$rows.Add([pscustomobject]@{ d = $dt; da = $da0; dr = [double](NumV $v['dr'][$i, 1]); ca = $ca0; cr = [double](NumV $v['cr'][$i, 1]); cust = "$($v['cust'][$i, 1])".Trim() })
   }
-  [pscustomobject]@{ Rows = $rows; Jan = $jan; Last = $last }
+  [pscustomobject]@{ Rows = $rows; Jan = $jan; Last = $last; Months = @($mset.Keys | sort) }
 }
-$J = $null; $jFile = $null
-if ($Journal) { $jFile = Get-Item -LiteralPath $Journal; $J = Read-Journal $jFile.FullName; if (-not $J.Jan) { "주의: 지정한 분개장에 1월 줄이 없음 — 있는 달만 맞춰 봄" } }
-else {
-  foreach ($f in @(Get-ChildItem -LiteralPath $JDir -File -Filter 'ACA0050Grid_excel_*.xlsx' | sort LastWriteTime -Descending)) {
-    $J0 = Read-Journal $f.FullName
-    if ($J0.Jan) { $J = $J0; $jFile = $f; break } else { "  건너뜀(1월 줄 없음 = 한 달치만 받은 파일): $($f.Name)" }
-  }
-  if (-not $J) { throw "$JDir 에 1월부터 받은 분개장(ACA0050Grid_excel_….xlsx)이 없음" }
-}
-$jExp = if ($jFile.Name -match '(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})') { "$($matches[1]) $($matches[2]):$($matches[3])" } else { $jFile.LastWriteTime.ToString('yyyy-MM-dd HH:mm') }
-"분개장: $($jFile.Name) (받은 때 $jExp, 마지막 작성일 $($J.Last.ToString('yyyy-MM-dd')), 매출·선수금 줄 $($J.Rows.Count))"
-
+function ExpOf($f) { if ($f.Name -match '(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})') { "$($matches[1]) $($matches[2]):$($matches[3])" } else { $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm') } }
 # ---------- 2) 모아보기 index.html ----------
 $idx = Join-Path $Root 'index.html'
 $h = [IO.File]::ReadAllText($idx, [Text.Encoding]::UTF8)
@@ -93,9 +82,20 @@ function NK([string]$s) {
 $months = @()
 foreach ($r in $SM.R) { if ($r.Count -gt $cM -and $r[0] -match '^(\d{1,2})월$') { $months += , ([pscustomobject]@{ m = [int]$matches[1]; exp = (NumV $r[$cM]); dom = (NumV $r[$cMD]) }) } }
 $yr = 2026; $outM = @(); $bad = 0
+# 분개장 고르기 (2026-12-14 사용자: 11월만 받아 넣어도 되게) — 달마다 그 달 줄이 들어 있는 가장 최근 분개장(받은 때 = 파일 이름의 날짜·시각)
+$need = @($months | % { $yr * 100 + $_.m }); $JM = @{}; $jUsed = @()
+$cands = if ($Journal) { @(Get-Item -LiteralPath $Journal) } else { @(Get-ChildItem -LiteralPath $JDir -File -Filter 'ACA0050Grid_excel_*.xlsx' | sort { ExpOf $_ } -Descending) }
+foreach ($f in $cands) {
+  if (-not @($need | ? { -not $JM.ContainsKey($_) }).Count) { break }
+  $J0 = Read-Journal $f.FullName; $got = @()
+  foreach ($k in $J0.Months) { if ($need -contains $k -and -not $JM.ContainsKey($k)) { $JM[$k] = [pscustomobject]@{ J = $J0; F = $f; Exp = (ExpOf $f) }; $got += $k } }
+  "  분개장 $($f.Name) (받은 때 $(ExpOf $f), 작성일 $(($J0.Months | % { $_ % 100 }) -join ','.ToString())월 들어 있음, 마지막 $($J0.Last.ToString('yyyy-MM-dd'))) → $(if ($got.Count) { "$(($got | % { $_ % 100 }) -join ',')월에 씀" } else { '안 씀 (더 최근 파일이 그 달을 가짐)' })"
+  if ($got.Count) { $jUsed += , ([ordered]@{ file = $f.Name; exported = (ExpOf $f); last = $J0.Last.ToString('yyyy-MM-dd'); months = @($got | % { $_ % 100 } | sort) }) }
+}
+if (-not $JM.Count) { throw "$JDir 에 분개장(ACA0050Grid_excel_….xlsx)이 없음" }
 foreach ($mo in $months) {
   $m = $mo.m; $ym = $yr * 100 + $m
-  $jr = @($J.Rows | ? { $_.d.Year -eq $yr -and $_.d.Month -eq $m })
+  $jE = $JM[$ym]; $jr = if ($jE) { @($jE.J.Rows | ? { $_.d.Year -eq $yr -and $_.d.Month -eq $m }) } else { @() }
   $aDom = [double](($jr | ? { $_.ca -match '4130000' } | measure cr -Sum).Sum) - [double](($jr | ? { $_.da -match '4130000' } | measure dr -Sum).Sum)
   $aExp = [double](($jr | ? { $_.ca -match '4140000' } | measure cr -Sum).Sum) - [double](($jr | ? { $_.da -match '4140000' } | measure dr -Sum).Sum)
   # 우리 쪽 (모아보기 국내매출 표)
@@ -177,11 +177,11 @@ foreach ($mo in $months) {
   $st = if ($partial) { '분개장에 아직 다 안 들어옴' } elseif (@($domW + $expW | ? { $_.red }).Count) { '설명 안 된 차이 있음' } else { '맞음' }
   "{0,2}월 {1}: 국내 아마란스 {2} (모아보기 {3}, 이유 {4}건{5}) / 해외 아마란스 {6} (회계 {7})" -f $m, $st, (W $aDom), (W $oDom), $domW.Count, $(if ($uDom) { ", 설명 안 됨 $(W $uDom)" } else { '' }), (W $aExp), (W $mo.exp)
   foreach ($w in $domW) { "      {0,-14} {1,16} {2} — {3}" -f $w.kind, (W $w.a), $w.cust, $(if ($w.text.Length -gt 90) { $w.text.Substring(0, 90) + '…' } else { $w.text }) }
-  $outM += , ([ordered]@{ m = $m; ym = $ym; status = $st; partial = $partial; check = $chkTot
+  $outM += , ([ordered]@{ m = $m; ym = $ym; jfile = $(if ($jE) { $jE.F.Name } else { '' }); jexp = $(if ($jE) { $jE.Exp } else { '' }); status = $st; partial = $partial; check = $chkTot
       dom = [ordered]@{ ours = $oDom; amr = $aDom; diff = $aDom - $oDom; unexplained = $uDom; why = @($domW) }
       exp = [ordered]@{ ours = [double]$mo.exp; amr = $aExp; diff = $aExp - [double]$mo.exp; unexplained = $uExp; why = @($expW) }
       notes = @($notes) })
 }
-$result = [ordered]@{ made = (Get-Date).ToString('yyyy-MM-dd HH:mm'); journal = [ordered]@{ file = $jFile.Name; exported = $jExp; last = $J.Last.ToString('yyyy-MM-dd') }; months = @($outM) }
+$result = [ordered]@{ made = (Get-Date).ToString('yyyy-MM-dd HH:mm'); journals = @($jUsed); months = @($outM) }
 [IO.File]::WriteAllText($Out, ($result | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $false))
 "만듦: $Out ($($outM.Count)달, 설명 안 된 차이가 있는 달 $bad)"

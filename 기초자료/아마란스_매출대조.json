@@ -1,14 +1,38 @@
 {
-    "made":  "2026-12-14 14:16",
-    "journal":  {
-                    "file":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
-                    "exported":  "2026-12-04 10:08",
-                    "last":  "2026-12-04"
-                },
+    "made":  "2026-12-14 14:21",
+    "journals":  [
+                     {
+                         "file":  "ACA0050Grid_excel_2026-12-07_13-35.xlsx",
+                         "exported":  "2026-12-07 13:35",
+                         "last":  "2026-11-30",
+                         "months":  [
+                                        11
+                                    ]
+                     },
+                     {
+                         "file":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                         "exported":  "2026-12-04 10:08",
+                         "last":  "2026-12-04",
+                         "months":  [
+                                        1,
+                                        2,
+                                        3,
+                                        4,
+                                        5,
+                                        6,
+                                        7,
+                                        8,
+                                        9,
+                                        10
+                                    ]
+                     }
+                 ],
     "months":  [
                    {
                        "m":  1,
                        "ym":  202601,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -71,6 +95,8 @@
                    {
                        "m":  2,
                        "ym":  202602,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -105,6 +131,8 @@
                    {
                        "m":  3,
                        "ym":  202603,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -160,6 +188,8 @@
                    {
                        "m":  4,
                        "ym":  202604,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -204,6 +234,8 @@
                    {
                        "m":  5,
                        "ym":  202605,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -245,6 +277,8 @@
                    {
                        "m":  6,
                        "ym":  202606,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -293,6 +327,8 @@
                    {
                        "m":  7,
                        "ym":  202607,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -337,6 +373,8 @@
                    {
                        "m":  8,
                        "ym":  202608,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -385,6 +423,8 @@
                    {
                        "m":  9,
                        "ym":  202609,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -433,6 +473,8 @@
                    {
                        "m":  10,
                        "ym":  202610,
+                       "jfile":  "ACA0050Grid_excel_2026-12-04_10-08.xlsx",
+                       "jexp":  "2026-12-04 10:08",
                        "status":  "맞음",
                        "partial":  false,
                        "check":  "",
@@ -474,13 +516,15 @@
                    {
                        "m":  11,
                        "ym":  202611,
+                       "jfile":  "ACA0050Grid_excel_2026-12-07_13-35.xlsx",
+                       "jexp":  "2026-12-07 13:35",
                        "status":  "분개장에 아직 다 안 들어옴",
                        "partial":  true,
                        "check":  "",
                        "dom":  {
                                    "ours":  2836705868,
-                                   "amr":  195374300,
-                                   "diff":  -2641331568,
+                                   "amr":  228637910,
+                                   "diff":  -2608067958,
                                    "unexplained":  0,
                                    "why":  [
 

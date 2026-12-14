@@ -222,7 +222,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   const stTag = x => x.status === '맞음' ? '<span class="tag t-ok">맞음 (1원도 안 틀림)</span>' : (x.partial ? '<span class="tag t-chk">분개장에 아직 다 안 들어옴</span>' : '<span class="tag t-bad">설명 안 된 차이 있음</span>');
   const sumOk = (f) => sum(A.filter(x => !x.partial), f);
   let h = `<h2>매출액 — 아마란스 손익계산서와 맞춤</h2><p class="lead">달마다 <b>국내매출</b>(아마란스 국내매출 계정)과 <b>해외매출</b>(아마란스 국외매출 계정)이 아마란스 손익계산서와 1원까지 같은지 봤습니다. 모아보기(매출 마감 결과) 금액에서 출발해 <b>이유별로 더하고 빼면 아마란스 금액</b>이 됩니다. 이유로 설명이 안 되는 금액은 빨간색 '설명 안 됨'으로 남깁니다.</p>
-  <div class="box">아마란스 분개장: ${esc(AMR.journal.file)} (받은 때 ${esc(AMR.journal.exported)}, 마지막 작성일 ${esc(AMR.journal.last)}) · 맞춘 때 ${esc(AMR.made)}${part.length ? `<br><b>${part.map(x => x.m + '월').join(', ')}</b>은 받은 분개장에 그달 전표가 아직 다 안 들어 있어 맞춰 보지 못했습니다 — 그달 자동전표까지 들어간 분개장을 다시 받아 '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣고 다시 만들면 맞춰 봅니다.` : ''}</div>
+  <div class="box">아마란스 분개장 (달마다 그 달이 들어 있는 가장 최근 파일): ${AMR.journals.map(j => `${esc(j.file)} (받은 때 ${esc(j.exported)}, 마지막 작성일 ${esc(j.last)}) → ${j.months.join('·')}월`).join(' / ')} · 맞춘 때 ${esc(AMR.made)}${part.length ? `<br><b>${part.map(x => x.m + '월').join(', ')}</b>은 받은 분개장에 그달 전표가 아직 다 안 들어 있어 맞춰 보지 못했습니다 — 그달 자동전표까지 들어간 분개장을 다시 받아(그 달만 받아도 됨) '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣고 다시 만들면 맞춰 봅니다.` : ''}</div>
   <div class="cards">
    <div class="card grn"><div class="k">국내매출 (아마란스, ${ok.length ? ok[0].m + '~' + ok[ok.length - 1].m + '월' : ''})</div><div class="v">${won(sumOk(x => x.dom.amr))}원</div><div class="s">모아보기 ${won(sumOk(x => x.dom.ours))}원 + 이유 ${won(sumOk(x => x.dom.diff))}원</div></div>
    <div class="card grn"><div class="k">해외매출 (아마란스)</div><div class="v">${won(sumOk(x => x.exp.amr))}원</div><div class="s">회계 수출 파일 ${won(sumOk(x => x.exp.ours))}원</div></div>
@@ -250,7 +250,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   function draw(m) {
     const x = A.find(y => y.m === m); am.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.m) === m));
     let s = `<div class="box">${x.m}월: ${stTag(x)} · 아마란스 국내매출 <b>${won(x.dom.amr)}</b>원 · 해외매출 <b>${won(x.exp.amr)}</b>원 · 합계 <b>${won(x.dom.amr + x.exp.amr)}</b>원${x.check ? `<br><b class="neg">${esc(x.check)}</b>` : ''}</div>`;
-    if (x.partial) s += `<p class="lead">받은 분개장(${esc(AMR.journal.exported)})에 ${x.m}월 전표가 아직 다 안 들어 있습니다(국내 ${won(x.dom.amr)}원, 해외 ${won(x.exp.amr)}원만 있음). 그달 자동전표까지 들어간 분개장을 받으면 맞춰 봅니다.</p>`;
+    if (x.partial) s += `<p class="lead">받은 분개장(${x.jfile ? esc(x.jfile) + ', 받은 때 ' + esc(x.jexp) : '그 달이 든 파일 없음'})에 ${x.m}월 전표가 아직 다 안 들어 있습니다(국내 ${won(x.dom.amr)}원, 해외 ${won(x.exp.amr)}원만 있음). 그달 자동전표까지 들어간 분개장을 받으면 맞춰 봅니다.</p>`;
     else s += steps('국내매출', '모아보기 국내매출 (MES·일별마감·세금계산서 마감)', x.dom, '아마란스 국내매출') + steps('해외매출', '회계 수출 파일 해외매출', x.exp, '아마란스 국외매출');
     if (x.notes.length) s += `<h3>맞추려고 사람이 정한 것</h3><div class="box"><ul>${x.notes.map(n => `<li><b>${esc(n.side)}</b> — ${esc(n.text)}</li>`).join('')}</ul></div>`;
     ab.innerHTML = s;

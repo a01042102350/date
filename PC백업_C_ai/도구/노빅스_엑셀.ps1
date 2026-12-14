@@ -38,8 +38,8 @@ if (Test-Path -LiteralPath $amrF) {
   foreach ($x in $AMR.months) {
     $ml = "$($x.m)월"
     if ($x.partial) {
-      [void]$amrS.Add(@($ml, $null, $null, $null, "분개장에 아직 다 안 들어옴 (받은 분개장 $($AMR.journal.exported))", [double]$x.dom.ours, $null, [double]$x.exp.ours, $null, $null, ''))
-      [void]$amrD.Add(@($ml, '', '분개장에 아직 다 안 들어옴', '', $null, "받은 분개장($($AMR.journal.file))에 $ml 전표가 아직 다 안 들어 있음 — 그달 자동전표까지 들어간 분개장을 받으면 다시 맞춰 봄"))
+      [void]$amrS.Add(@($ml, $null, $null, $null, "분개장에 아직 다 안 들어옴 (쓴 분개장 받은 때 $($x.jexp))", [double]$x.dom.ours, $null, [double]$x.exp.ours, $null, $null, ''))
+      [void]$amrD.Add(@($ml, '', '분개장에 아직 다 안 들어옴', '', $null, "받은 분개장($($x.jfile))에 $ml 전표가 아직 다 안 들어 있음 — 그달 자동전표까지 들어간 분개장을 받으면 다시 맞춰 봄"))
       continue
     }
     $un = [double]$x.dom.unexplained + [double]$x.exp.unexplained
