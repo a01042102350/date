@@ -66,6 +66,18 @@ if ($amrS.Count) {
   $sheets = @(@{ N = '매출액(아마란스)'; H = @('월', '국내매출(아마란스)', '해외매출(아마란스)', '합계(아마란스)', '아마란스와 맞나', '모아보기 국내매출', '국내 차이(아마란스 − 모아보기)', '회계 해외매출', '해외 차이', '설명 안 된 금액', '맞추려고 사람이 정한 것'); R = $amrS; Money = @(2, 3, 4, 6, 7, 8, 9, 10); NoTot = $true }
     @{ N = '아마란스와 다른 이유'; H = @('월', '구분', '단계 · 이유', '거래처', '금액', '쉬운 설명'); R = $amrD; Money = @(5); NoTot = $true }) + $sheets
 }
+# ---- 사람 체크 (노빅스.html 작업표 '체크 저장' 파일 → 국내 해외 노빅스개발\노빅스_체크\*.json, 같은 줄은 가장 나중 것) ----
+$hum = New-Object Collections.ArrayList; $chkDir = Join-Path $Root '노빅스_체크'
+if (Test-Path -LiteralPath $chkDir) {
+  $mapH = [ordered]@{}
+  foreach ($cf in @(Get-ChildItem -LiteralPath $chkDir -File -Filter '*.json' | sort Name)) {
+    $cj = [IO.File]::ReadAllText($cf.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($it in @($cj.items)) { $old = $mapH[$it.key]; if (-not $old -or "$($it.when)" -ge "$($old.it.when)") { $mapH[$it.key] = @{ it = $it; file = $cf.Name } } }
+  }
+  $ox = { param($v) if ([int]("0$v")) { '☑' } else { '' } }
+  foreach ($e in @($mapH.Values | sort { $_.it.ym }, { $_.it.cust })) { $it = $e.it; [void]$hum.Add(@((ML $it.ym), $it.cust, $it.pn, $it.item, $it.tool, (N $it.a), (& $ox $it.m.p), (& $ox $it.m.b), (& $ox $it.m.n), (& $ox $it.m.s), (& $ox $it.m.d), $it.memo, $it.who, $it.when, $e.file)) }
+}
+if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '금액(영업 − MES)', '단가 소급', '불량', '다음 달 이월', '같은 제품', '확인 끝', '메모', '누가', '언제', '파일'); R = $hum; Money = @(6); NoTot = $true }) }
 
 $tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
 $xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
