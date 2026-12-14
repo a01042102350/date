@@ -34,9 +34,10 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
 .muted{color:var(--sub)}a{color:var(--blue)}ol li,ul li{margin:3px 0}.small{font-size:12px}
 .mon{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mon button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;font-family:inherit}.mon button.on{background:var(--ink);color:#fff}
-@media print{nav,.tool{display:none}section{display:block!important;page-break-before:always}.tw{max-height:none;overflow:visible}}
+.yrs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.yrs button{border:1px solid #ffffff66;background:transparent;color:#fff;border-radius:16px;padding:4px 16px;cursor:pointer;font-family:inherit;font-size:14px}.yrs button.on{background:#fff;color:#14213d;font-weight:700;border-color:#fff}.yrs button.empty{opacity:.65;border-style:dashed}
+@media print{nav,.tool,.yrs{display:none}section{display:block!important;page-break-before:always}.tw{max-height:none;overflow:visible}}
 </style></head><body>
-<header><h1>재무팀-노빅스 매출 마감</h1><p id="hdr"></p></header>
+<header><h1>재무팀-노빅스 매출 마감</h1><div id="yrs" class="yrs"></div><p id="hdr"></p></header>
 <nav id="nav"></nav>
 <main>
 <section id="amr"></section>
@@ -23438,10 +23439,10 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
                     }
                 ]
 }]</script>
-<script id="summ" type="application/json">[{"m":1,"월":"1월","MES 출고 (행)":"517","빨간 칸 있는 행":"0","해외매출 (건)":"47","해외매출 원화(회계) (원)":"3,444,958,868","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,178,087,783","세금계산서 공급가액 (원)":"2,178,087,784","이월매출 (건)":"33","이월 금액 (원)":"3,509,015,445","출하금액변동 (건)":"40","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"25","에러":"0","참고":"25","달별 결과":"결과 제출본","만든 시각":"12-14 12:08"},{"m":2,"월":"2월","MES 출고 (행)":"504","빨간 칸 있는 행":"0","해외매출 (건)":"51","해외매출 원화(회계) (원)":"4,907,394,758","국내 고객사 (곳)":"23","국내 당월 매출(일별마감) (원)":"1,752,574,991","세금계산서 공급가액 (원)":"1,752,574,991","이월매출 (건)":"43","이월 금액 (원)":"3,368,480,993","출하금액변동 (건)":"44","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"19","에러":"0","참고":"19","달별 결과":"결과 제출본","만든 시각":"12-14 12:11"},{"m":3,"월":"3월","MES 출고 (행)":"547","빨간 칸 있는 행":"0","해외매출 (건)":"75","해외매출 원화(회계) (원)":"6,585,229,155","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,389,211,994","세금계산서 공급가액 (원)":"2,389,211,994","이월매출 (건)":"31","이월 금액 (원)":"2,473,573,900","출하금액변동 (건)":"50","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"27","에러":"0","참고":"27","달별 결과":"결과 제출본","만든 시각":"12-14 13:45"},{"m":4,"월":"4월","MES 출고 (행)":"573","빨간 칸 있는 행":"0","해외매출 (건)":"87","해외매출 원화(회계) (원)":"6,278,300,489","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,605,834,631","세금계산서 공급가액 (원)":"2,605,834,631","이월매출 (건)":"24","이월 금액 (원)":"2,270,843,774","출하금액변동 (건)":"75","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"45","에러":"0","참고":"45","달별 결과":"결과 제출본","만든 시각":"12-14 13:49"},{"m":5,"월":"5월","MES 출고 (행)":"520","빨간 칸 있는 행":"0","해외매출 (건)":"91","해외매출 원화(회계) (원)":"7,602,577,653","국내 고객사 (곳)":"23","국내 당월 매출(일별마감) (원)":"2,043,234,450","세금계산서 공급가액 (원)":"2,023,699,450","이월매출 (건)":"22","이월 금액 (원)":"1,847,593,009","출하금액변동 (건)":"80","전자세금계산서 금액 오류 (건)":"1","오류목록 (줄)":"40","에러":"0","참고":"40","달별 결과":"결과 제출본","만든 시각":"12-07 10:40"},{"m":6,"월":"6월","MES 출고 (행)":"497","빨간 칸 있는 행":"0","해외매출 (건)":"76","해외매출 원화(회계) (원)":"6,178,125,693","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,479,595,859","세금계산서 공급가액 (원)":"2,479,595,859","이월매출 (건)":"28","이월 금액 (원)":"2,009,672,513","출하금액변동 (건)":"66","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"38","에러":"0","참고":"38","달별 결과":"결과 제출본","만든 시각":"12-07 10:45"},{"m":7,"월":"7월","MES 출고 (행)":"544","빨간 칸 있는 행":"0","해외매출 (건)":"71","해외매출 원화(회계) (원)":"5,383,163,074","국내 고객사 (곳)":"27","국내 당월 매출(일별마감) (원)":"1,595,993,878","세금계산서 공급가액 (원)":"1,595,993,878","이월매출 (건)":"43","이월 금액 (원)":"3,518,910,456","출하금액변동 (건)":"56","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"23","에러":"0","참고":"23","달별 결과":"결과 제출본","만든 시각":"12-14 13:51"},{"m":8,"월":"8월","MES 출고 (행)":"431","빨간 칸 있는 행":"0","해외매출 (건)":"86","해외매출 원화(회계) (원)":"5,988,395,909","국내 고객사 (곳)":"22","국내 당월 매출(일별마감) (원)":"2,124,510,828","세금계산서 공급가액 (원)":"2,112,185,828","이월매출 (건)":"37","이월 금액 (원)":"3,356,028,835","출하금액변동 (건)":"44","전자세금계산서 금액 오류 (건)":"1","오류목록 (줄)":"17","에러":"1","참고":"16","달별 결과":"결과 제출본","만든 시각":"12-07 10:56"},{"m":9,"월":"9월","MES 출고 (행)":"487","빨간 칸 있는 행":"0","해외매출 (건)":"73","해외매출 원화(회계) (원)":"5,443,051,165","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,411,238,568","세금계산서 공급가액 (원)":"2,411,238,568","이월매출 (건)":"36","이월 금액 (원)":"3,092,452,486","출하금액변동 (건)":"54","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"30","에러":"0","참고":"30","달별 결과":"결과 제출본","만든 시각":"12-14 13:54"},{"m":10,"월":"10월","MES 출고 (행)":"477","빨간 칸 있는 행":"0","해외매출 (건)":"84","해외매출 원화(회계) (원)":"5,656,353,981","국내 고객사 (곳)":"28","국내 당월 매출(일별마감) (원)":"2,414,741,952","세금계산서 공급가액 (원)":"2,414,741,952","이월매출 (건)":"35","이월 금액 (원)":"2,609,598,557","출하금액변동 (건)":"58","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"26","에러":"0","참고":"26","달별 결과":"결과 제출본","만든 시각":"12-07 11:06"},{"m":11,"월":"11월","MES 출고 (행)":"448","빨간 칸 있는 행":"0","해외매출 (건)":"74","해외매출 원화(회계) (원)":"5,811,004,658","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,836,705,868","세금계산서 공급가액 (원)":"2,836,705,868","이월매출 (건)":"35","이월 금액 (원)":"2,238,324,484","출하금액변동 (건)":"52","전자세금계산서 금액 오류 (건)":"2","오류목록 (줄)":"13","에러":"0","참고":"13","달별 결과":"결과 제출본","만든 시각":"12-12 16:48"}]</script>
-<script id="adj" type="application/json">{"7":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"9":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"10":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"3":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"11":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"2":[{"cust":"ATLAS KOREA (국·해외)","a":21526400,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"1":[{"cust":"ATLAS KOREA (국·해외)","a":87806291,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"4":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"6":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"5":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"8":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}]}</script>
+<script id="summ" type="application/json">[{"m":1,"ym":202601,"월":"1월","MES 출고 (행)":"517","빨간 칸 있는 행":"0","해외매출 (건)":"47","해외매출 원화(회계) (원)":"3,444,958,868","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,178,087,783","세금계산서 공급가액 (원)":"2,178,087,784","이월매출 (건)":"33","이월 금액 (원)":"3,509,015,445","출하금액변동 (건)":"40","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"25","에러":"0","참고":"25","달별 결과":"결과 제출본","만든 시각":"12-14 12:08"},{"m":2,"ym":202602,"월":"2월","MES 출고 (행)":"504","빨간 칸 있는 행":"0","해외매출 (건)":"51","해외매출 원화(회계) (원)":"4,907,394,758","국내 고객사 (곳)":"23","국내 당월 매출(일별마감) (원)":"1,752,574,991","세금계산서 공급가액 (원)":"1,752,574,991","이월매출 (건)":"43","이월 금액 (원)":"3,368,480,993","출하금액변동 (건)":"44","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"19","에러":"0","참고":"19","달별 결과":"결과 제출본","만든 시각":"12-14 12:11"},{"m":3,"ym":202603,"월":"3월","MES 출고 (행)":"547","빨간 칸 있는 행":"0","해외매출 (건)":"75","해외매출 원화(회계) (원)":"6,585,229,155","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,389,211,994","세금계산서 공급가액 (원)":"2,389,211,994","이월매출 (건)":"31","이월 금액 (원)":"2,473,573,900","출하금액변동 (건)":"50","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"27","에러":"0","참고":"27","달별 결과":"결과 제출본","만든 시각":"12-14 13:45"},{"m":4,"ym":202604,"월":"4월","MES 출고 (행)":"573","빨간 칸 있는 행":"0","해외매출 (건)":"87","해외매출 원화(회계) (원)":"6,278,300,489","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,605,834,631","세금계산서 공급가액 (원)":"2,605,834,631","이월매출 (건)":"24","이월 금액 (원)":"2,270,843,774","출하금액변동 (건)":"75","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"45","에러":"0","참고":"45","달별 결과":"결과 제출본","만든 시각":"12-14 13:49"},{"m":5,"ym":202605,"월":"5월","MES 출고 (행)":"520","빨간 칸 있는 행":"0","해외매출 (건)":"91","해외매출 원화(회계) (원)":"7,602,577,653","국내 고객사 (곳)":"23","국내 당월 매출(일별마감) (원)":"2,043,234,450","세금계산서 공급가액 (원)":"2,023,699,450","이월매출 (건)":"22","이월 금액 (원)":"1,847,593,009","출하금액변동 (건)":"80","전자세금계산서 금액 오류 (건)":"1","오류목록 (줄)":"40","에러":"0","참고":"40","달별 결과":"결과 제출본","만든 시각":"12-07 10:40"},{"m":6,"ym":202606,"월":"6월","MES 출고 (행)":"497","빨간 칸 있는 행":"0","해외매출 (건)":"76","해외매출 원화(회계) (원)":"6,178,125,693","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,479,595,859","세금계산서 공급가액 (원)":"2,479,595,859","이월매출 (건)":"28","이월 금액 (원)":"2,009,672,513","출하금액변동 (건)":"66","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"38","에러":"0","참고":"38","달별 결과":"결과 제출본","만든 시각":"12-07 10:45"},{"m":7,"ym":202607,"월":"7월","MES 출고 (행)":"544","빨간 칸 있는 행":"0","해외매출 (건)":"71","해외매출 원화(회계) (원)":"5,383,163,074","국내 고객사 (곳)":"27","국내 당월 매출(일별마감) (원)":"1,595,993,878","세금계산서 공급가액 (원)":"1,595,993,878","이월매출 (건)":"43","이월 금액 (원)":"3,518,910,456","출하금액변동 (건)":"56","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"23","에러":"0","참고":"23","달별 결과":"결과 제출본","만든 시각":"12-14 13:51"},{"m":8,"ym":202608,"월":"8월","MES 출고 (행)":"431","빨간 칸 있는 행":"0","해외매출 (건)":"86","해외매출 원화(회계) (원)":"5,988,395,909","국내 고객사 (곳)":"22","국내 당월 매출(일별마감) (원)":"2,124,510,828","세금계산서 공급가액 (원)":"2,112,185,828","이월매출 (건)":"37","이월 금액 (원)":"3,356,028,835","출하금액변동 (건)":"44","전자세금계산서 금액 오류 (건)":"1","오류목록 (줄)":"17","에러":"1","참고":"16","달별 결과":"결과 제출본","만든 시각":"12-07 10:56"},{"m":9,"ym":202609,"월":"9월","MES 출고 (행)":"487","빨간 칸 있는 행":"0","해외매출 (건)":"73","해외매출 원화(회계) (원)":"5,443,051,165","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,411,238,568","세금계산서 공급가액 (원)":"2,411,238,568","이월매출 (건)":"36","이월 금액 (원)":"3,092,452,486","출하금액변동 (건)":"54","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"30","에러":"0","참고":"30","달별 결과":"결과 제출본","만든 시각":"12-14 13:54"},{"m":10,"ym":202610,"월":"10월","MES 출고 (행)":"477","빨간 칸 있는 행":"0","해외매출 (건)":"84","해외매출 원화(회계) (원)":"5,656,353,981","국내 고객사 (곳)":"28","국내 당월 매출(일별마감) (원)":"2,414,741,952","세금계산서 공급가액 (원)":"2,414,741,952","이월매출 (건)":"35","이월 금액 (원)":"2,609,598,557","출하금액변동 (건)":"58","전자세금계산서 금액 오류 (건)":"0","오류목록 (줄)":"26","에러":"0","참고":"26","달별 결과":"결과 제출본","만든 시각":"12-07 11:06"},{"m":11,"ym":202611,"월":"11월","MES 출고 (행)":"448","빨간 칸 있는 행":"0","해외매출 (건)":"74","해외매출 원화(회계) (원)":"5,811,004,658","국내 고객사 (곳)":"25","국내 당월 매출(일별마감) (원)":"2,836,705,868","세금계산서 공급가액 (원)":"2,836,705,868","이월매출 (건)":"35","이월 금액 (원)":"2,238,324,484","출하금액변동 (건)":"52","전자세금계산서 금액 오류 (건)":"2","오류목록 (줄)":"13","에러":"0","참고":"13","달별 결과":"결과 제출본","만든 시각":"12-12 16:48"}]</script>
+<script id="adj" type="application/json">{"202611":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202605":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202608":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202603":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202606":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202601":[{"cust":"ATLAS KOREA (국·해외)","a":87806291,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202604":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202607":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202602":[{"cust":"ATLAS KOREA (국·해외)","a":21526400,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202609":[{"cust":"ATLAS KOREA (국·해외)","a":43052800,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}],"202610":[{"cust":"ATLAS KOREA (국·해외)","a":64579200,"why":"아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)"}]}</script>
 <script id="amrd" type="application/json">{
-    "made":  "2026-12-14 14:32",
+    "made":  "2026-12-14 17:08",
     "journals":  [
                      {
                          "file":  "ACA0050Grid_excel_2026-12-14_14-30.xlsx",
@@ -29541,13 +29542,29 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 [202611,"153","2026-11-25","해외","EMERSON","LOWERENCLOSURE","GE46836X012","금형","가공3",300,53784,16135200,"DSM2611-EM04",0,"정상","","김빈아","완제품","이월",null,null,8782500,null,null,7352700]]</script>
 <script id="mesc" type="application/json">{}</script>
 <script>
-const D = JSON.parse(document.getElementById('data').textContent);
-const S = JSON.parse(document.getElementById('summ').textContent);
+// 해 고르기 (2026-12-14 사용자: 내년에도 씀) — 맨 위 [2026년][2027년] 단추, 고른 해의 달만 보임. 자료가 아직 없는 다음 해도 단추가 있음 (주소 뒤 ?y=2027)
+const DALL = JSON.parse(document.getElementById('data').textContent, (k, v) => (['um', 'ud', 'u', 'q', 'a', 'price', 'ratio'].includes(k) && v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : v);   // 빈 숫자 칸이 {}로 와서 'NaN'으로 보이던 것 → 빈칸 (불량대체 MES 단가·영업 소급 %, 2026-12-14)
+const YRS = (() => { const s = [...new Set(DALL.map(m => Math.floor(m.ym / 100)))].sort((a, b) => a - b); return s.concat(s[s.length - 1] + 1); })();
+const SELY = (() => { const q = +(new URLSearchParams(location.search).get('y') || 0); return YRS.includes(q) ? q : YRS[YRS.length - 2]; })();
+const inY = ym => Math.floor(Number(ym) / 100) === SELY;
+const D = DALL.filter(m => inY(m.ym));
+const S = JSON.parse(document.getElementById('summ').textContent).filter(x => inY(x.ym));
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
-const AMR = JSON.parse(document.getElementById('amrd').textContent);
+const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.ym)); return ms.length ? {...a, months: ms} : null; })(JSON.parse(document.getElementById('amrd').textContent));
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
-const MESD = JSON.parse(document.getElementById('mesd').textContent), MESC = JSON.parse(document.getElementById('mesc').textContent);
-const MADE = '2026-12-14 17:00';
+const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
+const MADE = '2026-12-14 17:15';
+(() => {
+  const yb = document.getElementById('yrs');
+  yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
+  yb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.y !== SELY) location.href = location.href.split(/[?#]/)[0] + '?y=' + b.dataset.y + location.hash; };
+})();
+if (!D.length) {   // 자료가 아직 없는 해 (예: 2027년 1월 마감 전)
+  document.getElementById('nav').style.display = 'none';
+  document.getElementById('hdr').textContent = `${SELY}년 — 아직 자료 없음`;
+  document.querySelector('main').innerHTML = `<div class="box"><h2>${SELY}년 자료가 아직 없습니다</h2><p>달마다 마감이 끝나면 여기에 ${SELY}년 1월, 2월 … 이 생깁니다. 위 단추로 다른 해를 볼 수 있습니다.</p><ol><li><b>C:\\ai\\국내 해외 노빅스개발\\${SELY}01</b> 같은 달 폴더에 그달 자료(MES 출고 mes1월.xls · 회계 ${SELY}년 수출 파일 · <b>${SELY}년 일별마감list.xlsx</b> · 세금계산서 등)를 넣고 월마감 ①~⑤를 돌립니다.</li><li><b>도구\\노빅스_전체.ps1 -YM ${SELY}01</b> 을 돌리면 이 페이지가 다시 만들어지고 ${SELY}년 단추에 1월이 나옵니다.</li><li>매출액(아마란스) 맞추기는 ${SELY}년 전표가 들어간 분개장을 '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣으면 됩니다.</li></ol></div>`;
+  throw new Error(SELY + '년 자료 없음');
+}
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -29555,8 +29572,8 @@ const cls = v => Number(v) < 0 ? 'n neg' : 'n';
 const mlab = ym => (ym % 100) + '월';
 const sum = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 const months = D.map(m => m.ym);
-const yr = Math.floor(months[0] / 100);
-document.getElementById('hdr').textContent = `${yr}년 ${mlab(months[0])}~${mlab(months[months.length - 1])} · 만든 때 ${MADE} · 국내 MES 출고 ↔ 국내영업 일별마감(계산서) 1대1 대조, 단가 소급·불량 정리, 해외·국내 매출 마감 결과`;
+const yr = Math.floor(months[0] / 100), mRange = months.length > 1 ? mlab(months[0]) + '~' + mlab(months[months.length - 1]) : mlab(months[0]);   // 한 달뿐이면 "1월~1월" 대신 "1월"
+document.getElementById('hdr').textContent = `${yr}년 ${mRange} · 만든 때 ${MADE} · 국내 MES 출고 ↔ 국내영업 일별마감(계산서) 1대1 대조, 단가 소급·불량 정리, 해외·국내 매출 마감 결과`;
 
 // ---------- 표 만들기 (검색·달·거래처 고르기·엑셀로 받기) ----------
 function makeTable(el, cols, rows, opt = {}) {
@@ -29590,7 +29607,7 @@ function makeTable(el, cols, rows, opt = {}) {
 
 // ---------- 자료 모으기 ----------
 const priceRows = [], badRows = [], chkRows = [], nextRows = [], retroRows = [], retRows = [], claimRows = [];
-for (const m of D) {
+for (const m of DALL) {   // 모든 해로 모은 뒤(12월 ↔ 다음 해 1월 짝 찾기) 아래에서 고른 해만 남김
   for (const c of m.checks) {
     const base = {ym: m.ym, kind: c.kind, cust: c.cust, item: c.item, pn: c.pnM || c.pnD, pnD: c.pnD, mesNo: c.mesNo, mesLot: c.mesLot, dayRows: c.dayRows, judge: c.judge, mes: (c.mes || []).join('\n'), day: (c.day || []).join('\n'), diff: c.diff};
     for (const p of c.parts) {
@@ -29617,6 +29634,7 @@ for (const m of D) {
     b.why += ` → ${mlab(a.ym)} MES에 같은 수량·단가 출고가 있음(${sa.d}, MES NO ${a.mesNo}): 같은 물건이면 날짜만 다른 것`;
   }
 })();
+[priceRows, badRows, chkRows, nextRows, retroRows, retRows, claimRows].forEach(a => { const k = a.filter(r => inY(r.ym)); a.length = 0; a.push(...k); });   // 고른 해만
 const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
@@ -29634,10 +29652,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
 // ---------- MES와 매출 대조 (예전 '처음 화면') ----------
 (() => {
   const el = document.getElementById('home');
-  const sv = (m, k) => { const r = S.find(x => x.m === m % 100); if (!r) return null; const key = Object.keys(r).find(x => x.startsWith(k)); return key ? Number(String(r[key]).replace(/[^\d\-]/g, '')) : null; };
+  const sv = (m, k) => { const r = S.find(x => +x.ym === +m); if (!r) return null; const key = Object.keys(r).find(x => x.startsWith(k)); return key ? Number(String(r[key]).replace(/[^\d\-]/g, '')) : null; };
   const exp = sum(D, m => sv(m.ym, '해외매출 원화')), dom = sum(D, m => m.saleDom);
   const pA = sum(priceRows, r => r.a), bA = sum(badRows, r => r.a), cN = chkRows.length + retroBad.length + mixRows.length + nextRows.length;
-  const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym % 100)] || []);
+  const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym)] || []);
   // 국내매출 상자 아래: 아마란스 국내매출과 얼마·왜 다른지 짧게 (분개장이 다 들어온 달만, 1원까지 — 남으면 '설명 안 됨' 빨간)
   const amrNote = (() => {
     if (!AMR) return '';
@@ -29653,7 +29671,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   })();
   let h = `<h2>한눈에 보기</h2><p class="lead">공장에서 나간 기록(MES)과 국내영업이 계산서를 끊은 기록(일별마감)을 한 줄씩 맞춰 보고, 다른 것을 <b>단가 소급</b> · <b>불량</b> · <b>확인 필요</b>로 나눴습니다. 금액은 모두 원 단위까지 맞춰 봤습니다(달마다 'MES 금액 + 이유별 금액 = 영업 매출' 일치).</p>
   <div class="cards">
-   <div class="card grn"><div class="k">해외매출 (${mlab(months[0])}~${mlab(months[months.length-1])})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
+   <div class="card grn"><div class="k">해외매출 (${mRange})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
    <div class="card grn"><div class="k">국내매출 — 영업 일별마감 (신코·코마츠 뺌)</div><div class="v">${won(dom)}원</div><div class="s">신코·코마츠 ${won(sum(D, m => m.saleJp))}원 따로</div>${amrNote}</div>
    <div class="card blue"><div class="k">단가 소급으로 정리할 것</div><div class="v">${priceRows.length}건 · ${won(pA)}원</div><div class="s">MES 단가 ≠ 계산서 단가 (정확한 단가·소급분은 '단가 소급' 탭)</div></div>
    <div class="card red"><div class="k">불량 (MES 고칠 것)</div><div class="v">${badRows.length}건 · ${won(bA)}원</div><div class="s">무상 불량대체를 MES가 금액으로 넣음 / MES 출고 빠짐</div></div>
@@ -30070,7 +30088,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   let h = `<h2>매출 마감 결과 (해외·국내)</h2><p class="lead">해외는 회계 수출 파일, 국내는 MES · 일별마감 · 세금계산서 3자 비교로 마감한 결과입니다. 자세한 표는 아래 페이지에 있습니다.</p>
   <div class="box"><b><a href="index.html">모아보기 (index.html)</a></b> — 1~${mlab(months[months.length - 1])} 해외매출·국내매출·이월매출·출하금액변동·세금계산서 오류·오류목록을 한 페이지에<br><b><a href="정리.html">정리 (정리.html)</a></b> — 지금까지 정한 기준 · 대표 보고 매출 · 확인 기다리는 것 · 매달 하는 순서</div>
   <h3>달별 결과 페이지</h3><div class="mon">${D.map(m => `<a class="btn" href="${m.ym}/ekfmsrj.html">${mlab(m.ym)} 결과</a>`).join('')}</div>`;
-  if (S.length) { const hs = Object.keys(S[0]).filter(k => k !== 'm' && !/결과|만든/.test(k)); h += `<h3>월별 요약 (모아보기에서 가져옴)</h3><div class="tw"><table><thead><tr>${hs.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${S.map(r => `<tr>${hs.map(k => `<td class="${/\d/.test(r[k]) && k !== '월' ? 'n' : ''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+  if (S.length) { const hs = Object.keys(S[0]).filter(k => k !== 'm' && k !== 'ym' && !/결과|만든/.test(k)); h += `<h3>월별 요약 (모아보기에서 가져옴)</h3><div class="tw"><table><thead><tr>${hs.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${S.map(r => `<tr>${hs.map(k => `<td class="${/\d/.test(r[k]) && k !== '월' ? 'n' : ''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
   el.innerHTML = h;
 })();
 

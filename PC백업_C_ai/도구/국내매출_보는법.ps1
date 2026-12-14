@@ -15,7 +15,7 @@ foreach ($tr in [regex]::Matches($secD, '<tr([^>]*)>([\s\S]*?)</tr>')) { $c = @(
 
 # 달마다 한 줄: 월, 영업, 아트라스, 신우텍, STX, 알멕, 선급금, 공제, 끝자리, 아마란스 실제
 $rowsM = @()
-$Y = [int](@($AJ.months | % { [math]::Floor([int]$_.ym / 100) } | sort)[-1])   # 가장 최근 해만 (2027년~엔 그 해 합계, 2026-12-14)
+$Y = [int](@($AJ.months | ? { -not $_.partial } | % { [math]::Floor([int]$_.ym / 100) } | sort)[-1])   # 분개장과 맞춘 달이 있는 가장 최근 해만 (2027년~엔 그 해 합계, 2026-12-14)
 foreach ($x in @($AJ.months | ? { -not $_.partial -and [math]::Floor([int]$_.ym / 100) -eq $Y })) {
   $mj = [IO.File]::ReadAllText((Join-Path $Root "$($x.ym)\MES_영업_대조.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
   $v = [ordered]@{ sale = [double]$mj.saleDom; atl = [double]$atl[[int]$x.ym]; shin = 0.0; stx = 0.0; almek = 0.0; adv = 0.0; ded = 0.0; one = 0.0 }

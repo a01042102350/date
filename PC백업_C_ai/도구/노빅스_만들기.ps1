@@ -156,7 +156,7 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 <script id="mesc" type="application/json">__MESC__</script>
 <script>
 // 해 고르기 (2026-12-14 사용자: 내년에도 씀) — 맨 위 [2026년][2027년] 단추, 고른 해의 달만 보임. 자료가 아직 없는 다음 해도 단추가 있음 (주소 뒤 ?y=2027)
-const DALL = JSON.parse(document.getElementById('data').textContent);
+const DALL = JSON.parse(document.getElementById('data').textContent, (k, v) => (['um', 'ud', 'u', 'q', 'a', 'price', 'ratio'].includes(k) && v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : v);   // 빈 숫자 칸이 {}로 와서 'NaN'으로 보이던 것 → 빈칸 (불량대체 MES 단가·영업 소급 %, 2026-12-14)
 const YRS = (() => { const s = [...new Set(DALL.map(m => Math.floor(m.ym / 100)))].sort((a, b) => a - b); return s.concat(s[s.length - 1] + 1); })();
 const SELY = (() => { const q = +(new URLSearchParams(location.search).get('y') || 0); return YRS.includes(q) ? q : YRS[YRS.length - 2]; })();
 const inY = ym => Math.floor(Number(ym) / 100) === SELY;
@@ -185,8 +185,8 @@ const cls = v => Number(v) < 0 ? 'n neg' : 'n';
 const mlab = ym => (ym % 100) + '월';
 const sum = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 const months = D.map(m => m.ym);
-const yr = Math.floor(months[0] / 100);
-document.getElementById('hdr').textContent = `${yr}년 ${mlab(months[0])}~${mlab(months[months.length - 1])} · 만든 때 ${MADE} · 국내 MES 출고 ↔ 국내영업 일별마감(계산서) 1대1 대조, 단가 소급·불량 정리, 해외·국내 매출 마감 결과`;
+const yr = Math.floor(months[0] / 100), mRange = months.length > 1 ? mlab(months[0]) + '~' + mlab(months[months.length - 1]) : mlab(months[0]);   // 한 달뿐이면 "1월~1월" 대신 "1월"
+document.getElementById('hdr').textContent = `${yr}년 ${mRange} · 만든 때 ${MADE} · 국내 MES 출고 ↔ 국내영업 일별마감(계산서) 1대1 대조, 단가 소급·불량 정리, 해외·국내 매출 마감 결과`;
 
 // ---------- 표 만들기 (검색·달·거래처 고르기·엑셀로 받기) ----------
 function makeTable(el, cols, rows, opt = {}) {
@@ -284,7 +284,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   })();
   let h = `<h2>한눈에 보기</h2><p class="lead">공장에서 나간 기록(MES)과 국내영업이 계산서를 끊은 기록(일별마감)을 한 줄씩 맞춰 보고, 다른 것을 <b>단가 소급</b> · <b>불량</b> · <b>확인 필요</b>로 나눴습니다. 금액은 모두 원 단위까지 맞춰 봤습니다(달마다 'MES 금액 + 이유별 금액 = 영업 매출' 일치).</p>
   <div class="cards">
-   <div class="card grn"><div class="k">해외매출 (${mlab(months[0])}~${mlab(months[months.length-1])})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
+   <div class="card grn"><div class="k">해외매출 (${mRange})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
    <div class="card grn"><div class="k">국내매출 — 영업 일별마감 (신코·코마츠 뺌)</div><div class="v">${won(dom)}원</div><div class="s">신코·코마츠 ${won(sum(D, m => m.saleJp))}원 따로</div>${amrNote}</div>
    <div class="card blue"><div class="k">단가 소급으로 정리할 것</div><div class="v">${priceRows.length}건 · ${won(pA)}원</div><div class="s">MES 단가 ≠ 계산서 단가 (정확한 단가·소급분은 '단가 소급' 탭)</div></div>
    <div class="card red"><div class="k">불량 (MES 고칠 것)</div><div class="v">${badRows.length}건 · ${won(bA)}원</div><div class="s">무상 불량대체를 MES가 금액으로 넣음 / MES 출고 빠짐</div></div>
