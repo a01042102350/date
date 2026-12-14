@@ -77,7 +77,7 @@ if (Test-Path -LiteralPath $chkDir) {
   $ox = { param($v) if ([int]("0$v")) { '☑' } else { '' } }
   foreach ($e in @($mapH.Values | sort { $_.it.ym }, { $_.it.cust })) { $it = $e.it; [void]$hum.Add(@((ML $it.ym), $it.cust, $it.pn, $it.item, $it.tool, (N $it.q), (N $it.um), (N $it.ud), (N $it.nu), (N $it.diff), (& $ox $it.m.p), (& $ox $it.m.b), (& $ox $it.m.n), (& $ox $it.m.s), (& $ox $it.m.d), $it.memo, $it.who, $it.when, $e.file)) }
 }
-if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꿀 단가', '바꾼 단가로 차액', '단가 소급', '불량', '다음 달 이월', '같은 제품', '확인 끝', '메모', '작업자', '언제', '파일'); R = $hum; Money = @(6, 7, 8, 9, 10); NoTot = $true }) }
+if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꿀 단가', '바꾼 단가로 차액', '단가 소급', '불량', '다음 달 이월', '같은 제품', '변경 완료', '메모', '작업자', '언제', '파일'); R = $hum; Money = @(6, 7, 8, 9, 10); NoTot = $true }) }
 
 $tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
 $xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false

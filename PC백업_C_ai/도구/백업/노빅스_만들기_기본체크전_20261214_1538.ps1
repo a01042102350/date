@@ -1,0 +1,477 @@
+﻿# 노빅스.html 만들기 — 대신금속 매출 마감 한눈에 보기 (누구나 쓰기 쉽게, 2026-12-14 사용자 요청)
+#   읽는 것: 달마다 C:\ai\국내 해외 노빅스개발\YYYYMM\MES_영업_대조.json (MES_영업자료_1대1.ps1 -Json 으로 만듦)
+#            + 모아보기 index.html 의 '월별 요약' 표(해외매출·국내매출·남은 에러)
+#   결과: C:\ai\국내 해외 노빅스개발\노빅스.html (파일 하나, 인터넷 없어도 열림)
+#   새 달: ① MES_영업자료_1대1.ps1 -YM YYYYMM -Json ... ② 월마감_모아보기.ps1 ③ 이 도구  (또는 노빅스_전체.ps1)
+param([string]$Root = 'C:\ai\국내 해외 노빅스개발', [string]$Out = '')
+$ErrorActionPreference = 'Stop'
+if (-not $Out) { $Out = Join-Path $Root '노빅스.html' }
+function Txt([string]$s) { ([System.Net.WebUtility]::HtmlDecode(($s -replace '<[^>]+>', ' ')) -replace '\s+', ' ').Trim() }
+
+# 1) 달별 MES↔영업 대조 결과
+$months = @()
+foreach ($d in @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -match '^\d{6}$' } | sort Name)) {
+  $jf = Join-Path $d.FullName 'MES_영업_대조.json'
+  if (Test-Path -LiteralPath $jf) { $months += , ([IO.File]::ReadAllText($jf, [Text.Encoding]::UTF8)) }
+}
+if (-not $months.Count) { throw "MES_영업_대조.json 이 있는 달이 없음" }
+
+# 2) 모아보기 월별 요약 (해외매출·국내매출·에러)
+$summ = @()
+$idx = Join-Path $Root 'index.html'
+if (Test-Path -LiteralPath $idx) {
+  $h = [IO.File]::ReadAllText($idx, [Text.Encoding]::UTF8)
+  $sec = [regex]::Match($h, '<section class="sheet" id="s-month"[\s\S]*?</section>').Value
+  $heads = @([regex]::Matches([regex]::Match($sec, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { Txt $_.Groups[1].Value })
+  foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr[^>]*>([\s\S]*?)</tr>')) {
+    $cells = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value })
+    if (-not $cells.Count -or $cells[0] -notmatch '^(\d{1,2})월$') { continue }
+    $o = [ordered]@{ m = [int]$matches[1] }
+    for ($i = 0; $i -lt $heads.Count -and $i -lt $cells.Count; $i++) { $o[$heads[$i]] = $cells[$i] }
+    $summ += , $o
+  }
+}
+# 3) 모아보기 국내매출과 맞추기: 아트라스(국·해외, 회계 원화로 국내매출에 넣음, 영업 일별마감에는 없음)
+$adjMap = @{}
+if (Test-Path -LiteralPath $idx) {
+  $secD = [regex]::Match($h, '<section class="sheet" id="as-dom"[\s\S]*?</section>').Value
+  foreach ($tr in [regex]::Matches($secD, '<tr[^>]*>([\s\S]*?)</tr>')) {
+    $c = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value })
+    if ($c.Count -gt 12 -and $c[0] -match '^\d{1,2}월$' -and $c[1] -match 'ATLAS|아트라스') { $mk = "$([int]($c[0] -replace '\D', ''))"; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
+  }
+}
+# (6월 엘에스엠트론 불량환입 -2,166,183은 일별마감 478행 소계 안에 있어 대조 쪽에서 이미 매출 차감으로 셈 → 따로 더하지 않음)
+$adjJson = if ($adjMap.Count) { $adjMap | ConvertTo-Json -Depth 5 -Compress } else { '{}' }
+$adjJson = $adjJson.Replace('</', '<\/')
+# 4) 아마란스 매출 대조 (아마란스_매출대조.ps1 결과: 달마다 국내·해외 매출이 아마란스와 1원까지 맞는지 + 이유)
+$amrF = Join-Path $Root '아마란스_매출대조.json'
+# 5) 사람이 체크한 것 (작업표 '체크 저장' 파일 → 국내 해외 노빅스개발\노빅스_체크\*.json, 같은 줄은 가장 나중에 체크한 것)
+$chkMap = [ordered]@{}; $chkDir = Join-Path $Root '노빅스_체크'
+if (Test-Path -LiteralPath $chkDir) {
+  foreach ($cf in @(Get-ChildItem -LiteralPath $chkDir -File -Filter '*.json' | sort Name)) {
+    $cj = [IO.File]::ReadAllText($cf.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($it in @($cj.items)) { if (-not "$($it.when)") { continue }; $old = $chkMap[$it.key]; if (-not $old -or "$($it.when)" -ge "$($old.when)") { $chkMap[$it.key] = [ordered]@{ m = $it.m; nu = $(if ($null -eq $it.nu -or "$($it.nu)" -eq '') { '' } else { [double]$it.nu }); memo = "$($it.memo)"; who = "$($it.who)"; when = "$($it.when)"; file = $cf.Name } } }   # 손대지 않은 줄(언제 칸 빈 것)은 건너뜀
+  }
+}
+$chkJson = if ($chkMap.Count) { ($chkMap | ConvertTo-Json -Depth 5 -Compress).Replace('</', '<\/') } else { '{}' }
+$amrJson = if (Test-Path -LiteralPath $amrF) { [IO.File]::ReadAllText($amrF, [Text.Encoding]::UTF8).Replace('</', '<\/') } else { 'null' }
+$summJson = ($summ | ConvertTo-Json -Depth 4 -Compress); if (-not $summ.Count) { $summJson = '[]' } elseif ($summ.Count -eq 1) { $summJson = "[$summJson]" }
+$dataJs = '[' + ($months -join ",`n") + ']'
+$made = (Get-Date).ToString('yyyy-MM-dd HH:mm')
+# </script> 가 자료 안에 있으면 페이지가 깨지므로 막음
+$dataJs = $dataJs.Replace('</', '<\/'); $summJson = $summJson.Replace('</', '<\/')
+
+$html = @'
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노빅스 — 대신금속 매출 마감 한눈에 보기</title>
+<style>
+:root{--ink:#1d2433;--sub:#5b6476;--line:#dfe3ea;--bg:#f5f7fa;--card:#fff;--blue:#1f5fbf;--blue2:#e8f0fc;--red:#c0392b;--red2:#fdecea;--yel:#fff6d6;--grn:#1e8449;--grn2:#e8f6ee;--org:#b9770e}
+*{box-sizing:border-box}body{margin:0;font-family:"맑은 고딕","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.55}
+header{background:#14213d;color:#fff;padding:18px 28px}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#c9d3e6;font-size:13px}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:8px 20px;display:flex;flex-wrap:wrap;gap:6px}
+nav button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 15px;font-size:14px;cursor:pointer;font-family:inherit}
+nav button.on{background:var(--blue);color:#fff;border-color:var(--blue)}nav button .n{display:inline-block;min-width:20px;margin-left:5px;padding:0 6px;border-radius:10px;background:#eef1f6;color:var(--ink);font-size:12px}
+nav button.on .n{background:#ffffff33;color:#fff}
+main{padding:20px 28px;max-width:1500px;margin:0 auto}section{display:none}section.on{display:block}
+h2{font-size:19px;margin:6px 0 4px}h3{font-size:16px;margin:22px 0 6px}.lead{color:var(--sub);margin:0 0 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:12px 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card .k{color:var(--sub);font-size:13px}.card .v{font-size:22px;font-weight:700;margin-top:2px}.card .s{color:var(--sub);font-size:12px;margin-top:3px}
+.card.red{border-left:5px solid var(--red)}.card.org{border-left:5px solid var(--org)}.card.blue{border-left:5px solid var(--blue)}.card.grn{border-left:5px solid var(--grn)}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.tool input,.tool select{padding:6px 9px;border:1px solid #c8ceda;border-radius:6px;font-family:inherit;font-size:14px}.tool input{min-width:230px}
+.btn{border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:13px}.btn:hover{background:var(--blue2)}
+.cnt{color:var(--sub);font-size:13px}
+.tw{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #edf0f4;padding:6px 8px;vertical-align:top;text-align:left}
+th{position:sticky;top:0;background:#eef2f8;z-index:1;font-weight:600;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
+tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.tot td{font-weight:700;background:#f2f5f9}
+.neg{color:var(--red)}.wk-ch td{background:#fff8e1}.wk-un td{box-shadow:inset 3px 0 0 #e67e22}.wk-ok td{background:#eef8f0}td.cb{text-align:center}td.cb input{width:17px;height:17px;cursor:pointer}input.memo{width:180px;padding:4px 6px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
+.t-price{background:var(--blue2);color:var(--blue)}.t-bad{background:var(--red2);color:var(--red)}.t-chk{background:var(--yel);color:#8a6d00}.t-ok{background:var(--grn2);color:var(--grn)}
+.steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
+.muted{color:var(--sub)}a{color:var(--blue)}ol li,ul li{margin:3px 0}.small{font-size:12px}
+.mon{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mon button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;font-family:inherit}.mon button.on{background:var(--ink);color:#fff}
+@media print{nav,.tool{display:none}section{display:block!important;page-break-before:always}.tw{max-height:none;overflow:visible}}
+</style></head><body>
+<header><h1>노빅스 — 대신금속 매출 마감 한눈에 보기</h1><p id="hdr"></p></header>
+<nav id="nav"></nav>
+<main>
+<section id="amr"></section>
+<section id="home"></section>
+<section id="price"></section>
+<section id="bad"></section>
+<section id="chk"></section>
+<section id="retro"></section>
+<section id="bridge"></section>
+<section id="close"></section>
+<section id="help"></section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script id="summ" type="application/json">__SUMM__</script>
+<script id="adj" type="application/json">__ADJ__</script>
+<script id="amrd" type="application/json">__AMR__</script>
+<script id="chkd" type="application/json">__CHK__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const S = JSON.parse(document.getElementById('summ').textContent);
+const ADJ = JSON.parse(document.getElementById('adj').textContent);
+const AMR = JSON.parse(document.getElementById('amrd').textContent);
+const CHK = JSON.parse(document.getElementById('chkd').textContent);
+const MADE = '__MADE__';
+const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
+const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const cls = v => Number(v) < 0 ? 'n neg' : 'n';
+const mlab = ym => (ym % 100) + '월';
+const sum = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+const months = D.map(m => m.ym);
+const yr = Math.floor(months[0] / 100);
+document.getElementById('hdr').textContent = `${yr}년 ${mlab(months[0])}~${mlab(months[months.length - 1])} · 만든 때 ${MADE} · 국내 MES 출고 ↔ 국내영업 일별마감(계산서) 1대1 대조, 단가 소급·불량 정리, 해외·국내 매출 마감 결과`;
+
+// ---------- 표 만들기 (검색·달·거래처 고르기·엑셀로 받기) ----------
+function makeTable(el, cols, rows, opt = {}) {
+  const id = el.id + '_' + (opt.key || 't');
+  const wrap = document.createElement('div');
+  const custs = [...new Set(rows.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const ms = [...new Set(rows.map(r => r.ym))].sort();
+  wrap.innerHTML = `<div class="tool"><input placeholder="찾기 (거래처·품번·품명·내용)" id="${id}_q">
+    <select id="${id}_m"><option value="">모든 달</option>${ms.map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}</select>
+    <select id="${id}_c"><option value="">모든 거래처</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+    <button class="btn" id="${id}_x">엑셀로 받기 (CSV)</button><span class="cnt" id="${id}_n"></span></div><div class="tw"><table><thead><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${esc(c.h)}</th>`).join('')}</tr></thead><tbody id="${id}_b"></tbody></table></div>`;
+  el.appendChild(wrap);
+  const q = wrap.querySelector('#' + id + '_q'), sm = wrap.querySelector('#' + id + '_m'), sc = wrap.querySelector('#' + id + '_c'), tb = wrap.querySelector('#' + id + '_b'), nn = wrap.querySelector('#' + id + '_n');
+  let cur = rows;
+  function draw() {
+    const t = q.value.trim().toLowerCase();
+    cur = rows.filter(r => (!sm.value || String(r.ym) === sm.value) && (!sc.value || r.cust === sc.value) && (!t || cols.map(c => c.v(r)).join(' ').toLowerCase().includes(t)));
+    let h = cur.map(r => `<tr>${cols.map(c => { const v = c.v(r); const disp = c.f ? c.f(v, r) : (c.n ? won(v) : esc(v)); return `<td class="${c.n ? cls(v) : (c.w ? 'why' : '')}">${disp}</td>`; }).join('')}</tr>`).join('');
+    if (opt.total && cur.length) h += `<tr class="tot">${cols.map((c, i) => i === 0 ? `<td>합계 ${cur.length}건</td>` : (c.sum ? `<td class="${cls(sum(cur, c.v))}">${won(sum(cur, c.v))}</td>` : '<td></td>')).join('')}</tr>`;
+    tb.innerHTML = h || `<tr><td colspan="${cols.length}" class="muted">없음</td></tr>`;
+    nn.textContent = `${cur.length}건`;
+  }
+  [q, sm, sc].forEach(x => x.addEventListener('input', draw));
+  wrap.querySelector('#' + id + '_x').onclick = () => {
+    const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
+    const csv = '\ufeff' + [line(cols.map(c => c.h)), ...cur.map(r => line(cols.map(c => { const v = c.v(r); return c.n && v !== '' && v !== null && v !== undefined ? Math.round(v * 100) / 100 : v; })))].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = (opt.file || '노빅스') + '.csv'; a.click();
+  };
+  draw();
+}
+
+// ---------- 자료 모으기 ----------
+const priceRows = [], badRows = [], chkRows = [], nextRows = [], retroRows = [], retRows = [], claimRows = [];
+for (const m of D) {
+  for (const c of m.checks) {
+    const base = {ym: m.ym, kind: c.kind, cust: c.cust, item: c.item, pn: c.pnM || c.pnD, pnD: c.pnD, mesNo: c.mesNo, mesLot: c.mesLot, dayRows: c.dayRows, judge: c.judge, mes: (c.mes || []).join('\n'), day: (c.day || []).join('\n'), diff: c.diff};
+    for (const p of c.parts) {
+      if (c.inSale === false) nextRows.push({...base, q: p.q, a: p.a, why: p.why, t: p.t});
+      else if (p.t === '단가') priceRows.push({...base, q: p.q, um: p.um, ud: p.ud, per: p.ud - p.um, a: p.a});
+      else if (p.t === '불량') badRows.push({...base, q: p.q, um: p.um, a: p.a, why: p.why});
+      else chkRows.push({...base, q: p.q, a: p.a, why: p.why});
+    }
+  }
+  for (const r of m.retro) retroRows.push({ym: m.ym, ...r});
+  for (const r of m.returns) retRows.push({ym: m.ym, ...r});
+  for (const r of m.claims) claimRows.push({ym: m.ym, ...r});
+}
+// 달을 넘어 같은 물건: 이번 달 'MES에만 있음' ↔ 다음 달 '영업 자료에만 있음' (같은 거래처·수량·단가) → 서로 알려 줌
+(() => {
+  const seg = s => { const m = /^([\-\d,\.]+)개 × ([\d,\.]+)원 \(([^)]*)\)/.exec(s || ''); return m ? {q: +m[1].replace(/,/g, ''), u: +m[2].replace(/,/g, ''), d: m[3]} : null; };
+  const used = new Set();
+  for (const a of chkRows.filter(r => r.kind === 'MES에만 있음')) {
+    const sa = seg(a.mes.split('\n')[0]); if (!sa) continue;
+    const ny = a.ym % 100 === 12 ? a.ym + 89 : a.ym + 1;
+    const b = chkRows.find(r => !used.has(r) && r.ym === ny && r.kind === '영업 자료에만 있음' && r.cust === a.cust && (s => s && s.q === sa.q && Math.abs(s.u - sa.u) < 1)(seg(r.day.split('\n')[0])));
+    if (!b) continue; used.add(b); const sb = seg(b.day.split('\n')[0]);
+    a.why += ` → ${mlab(ny)} 영업 자료에 같은 수량·단가로 있음(${sb.d} 출하, 일별마감 ${b.dayRows}행): MES는 ${mlab(a.ym)} 출고, 영업은 ${mlab(ny)} 출하로 적음 — 같은 물건이면 날짜만 다른 것`;
+    b.why += ` → ${mlab(a.ym)} MES에 같은 수량·단가 출고가 있음(${sa.d}, MES NO ${a.mesNo}): 같은 물건이면 날짜만 다른 것`;
+  }
+})();
+const retroBad = retroRows.filter(r => /^★/.test(r.judge));
+const mixRows = retRows.filter(r => r.mix);
+
+// ---------- 메뉴 ----------
+const TABS = [['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['home', 'MES와 매출 대조'],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검', retroRows.length], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
+const nav = document.getElementById('nav');
+nav.innerHTML = TABS.map(t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`).join('');
+function show(t) { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t)); nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); location.hash = t; window.scrollTo(0, 0); }
+nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+
+// ---------- MES와 매출 대조 (예전 '처음 화면') ----------
+(() => {
+  const el = document.getElementById('home');
+  const sv = (m, k) => { const r = S.find(x => x.m === m % 100); if (!r) return null; const key = Object.keys(r).find(x => x.startsWith(k)); return key ? Number(String(r[key]).replace(/[^\d\-]/g, '')) : null; };
+  const exp = sum(D, m => sv(m.ym, '해외매출 원화')), dom = sum(D, m => m.saleDom);
+  const pA = sum(priceRows, r => r.a), bA = sum(badRows, r => r.a), cN = chkRows.length + retroBad.length + mixRows.length + nextRows.length;
+  const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym % 100)] || []);
+  let h = `<h2>한눈에 보기</h2><p class="lead">공장에서 나간 기록(MES)과 국내영업이 계산서를 끊은 기록(일별마감)을 한 줄씩 맞춰 보고, 다른 것을 <b>단가 소급</b> · <b>불량</b> · <b>확인 필요</b>로 나눴습니다. 금액은 모두 원 단위까지 맞춰 봤습니다(달마다 'MES 금액 + 이유별 금액 = 영업 매출'이 1원도 안 틀림).</p>
+  <div class="cards">
+   <div class="card grn"><div class="k">해외매출 (${mlab(months[0])}~${mlab(months[months.length-1])})</div><div class="v">${won(exp)}원</div><div class="s">회계 수출 파일 기준 (매출 마감 결과)</div></div>
+   <div class="card grn"><div class="k">국내매출 — 영업 일별마감 (신코·코마츠 뺌)</div><div class="v">${won(dom)}원</div><div class="s">신코·코마츠 ${won(sum(D, m => m.saleJp))}원 따로</div></div>
+   <div class="card blue"><div class="k">단가 소급으로 정리할 것</div><div class="v">${priceRows.length}건 · ${won(pA)}원</div><div class="s">MES 단가 ≠ 계산서 단가 (정확한 단가·소급분은 '단가 소급' 탭)</div></div>
+   <div class="card red"><div class="k">불량 (MES 고칠 것)</div><div class="v">${badRows.length}건 · ${won(bA)}원</div><div class="s">무상 불량대체를 MES가 금액으로 넣음 / MES 출고 빠짐</div></div>
+   <div class="card org"><div class="k">확인 필요 (영업에 물어볼 것)</div><div class="v">${cN}건</div><div class="s">수량이 안 맞음·한쪽에만 있음·소급 근거 못 맞춤 등</div></div>
+   ${AMR ? (() => { const P = AMR.months.filter(x => x.partial), N = AMR.months.filter(x => !x.partial), G = N.filter(x => x.status === '맞음'); return `<div class="card ${G.length === N.length ? 'grn' : 'red'}"><div class="k">아마란스 손익계산서 매출액과</div><div class="v">${G.length} / ${N.length}달 맞음</div><div class="s">${P.length ? P.map(x => x.m + '월').join(', ') + '은 분개장 기다림 · ' : ''}'매출액 (아마란스)' 탭에 이유</div></div>`; })() : ''}
+   <div class="card"><div class="k">영업 소급 줄 점검</div><div class="v">${retroRows.length - retroBad.length} / ${retroRows.length}줄 맞음</div><div class="s">판 수량 × 단가 차이로 딱 맞는지 지난 시트에서 셈</div></div>
+  </div>
+  <h3>달마다</h3><div class="tw"><table><thead><tr><th>월</th><th class="n">해외매출(회계)</th><th class="n">국내매출(일별마감)</th><th class="n">모아보기 국내매출</th><th>모아보기와</th><th class="n">MES 국내 출고</th><th class="n">영업 매출(신코·코마츠 포함)</th><th class="n">단가 차이</th><th class="n">불량</th><th class="n">확인 필요 금액</th><th class="n">확인 필요 건수</th><th>소급 줄</th><th class="n">매출 마감 남은 에러</th><th>달별 결과</th></tr></thead><tbody>`;
+  for (const m of D) {
+    const pr = priceRows.filter(r => r.ym === m.ym), bd = badRows.filter(r => r.ym === m.ym), ck = chkRows.filter(r => r.ym === m.ym), rt = retroRows.filter(r => r.ym === m.ym), rb = rt.filter(r => /^★/.test(r.judge)), mx = mixRows.filter(r => r.ym === m.ym);
+    const err = sv(m.ym, '에러');
+    h += `<tr><td>${mlab(m.ym)}</td><td class="n">${won(sv(m.ym, '해외매출 원화'))}</td><td class="n">${won(m.saleDom)}</td><td class="n">${won(sDom(m.ym))}</td><td>${(() => { const ad = adjOf(m.ym), g = sDom(m.ym) - m.saleDom - sum(ad, x => x.a); return (g === 0 ? '맞음' : '<b class="neg">' + won(g) + '원 다름</b>') + (ad.length ? '<div class="small muted">' + ad.map(x => esc(x.cust) + ' ' + won(x.a)).join(', ') + ' 더함</div>' : ''); })()}</td><td class="n">${won(m.mesTot)}</td><td class="n">${won(m.saleTot)}</td><td class="${cls(sum(pr, r => r.a))}">${won(sum(pr, r => r.a))}</td><td class="${cls(sum(bd, r => r.a))}">${won(sum(bd, r => r.a))}</td><td class="${cls(sum(ck, r => r.a))}">${won(sum(ck, r => r.a))}</td><td class="n">${ck.length + rb.length + mx.length + nextRows.filter(r => r.ym === m.ym).length}</td><td>${rt.length ? `${rt.length - rb.length}/${rt.length} 맞음` : '없음'}</td><td class="n">${err === null ? '' : err}</td><td><a href="${m.ym}/ekfmsrj.html">결과</a></td></tr>`;
+  }
+  h += `<tr class="tot"><td>합계</td><td class="n">${won(exp)}</td><td class="n">${won(dom)}</td><td class="n">${won(sum(D, m => sDom(m.ym)))}</td><td></td><td class="n">${won(sum(D, m => m.mesTot))}</td><td class="n">${won(sum(D, m => m.saleTot))}</td><td class="${cls(pA)}">${won(pA)}</td><td class="${cls(bA)}">${won(bA)}</td><td class="${cls(sum(chkRows, r => r.a))}">${won(sum(chkRows, r => r.a))}</td><td class="n">${cN}</td><td>${retroRows.length - retroBad.length}/${retroRows.length}</td><td class="n">${sum(D, m => sv(m.ym, '에러'))}</td><td></td></tr></tbody></table></div>
+  <p class="small muted">'모아보기 국내매출'은 아트라스콥코(MES는 해외 출고, 세금계산서로 거래)를 회계 원화로 넣은 금액이라, 영업 일별마감만 본 '국내매출(일별마감)'과 그만큼 다릅니다 — '모아보기와' 칸이 그 차이를 빼고 1원까지 맞는지 보여 줍니다. 해외매출·남은 에러 = 매출 마감 결과(모아보기 index.html). 국내매출 = 영업 일별마감에서 그달 계산서를 끊은 금액(최신 일별마감 파일 기준). 단가 차이·불량·확인 필요 = 영업 매출 − MES (마이너스 = 영업이 MES보다 적음).</p>`;
+  el.innerHTML = h;
+})();
+
+// ---------- 작업표: 회사 사람들이 한 줄씩 보고 네모 칸 체크 · 바꿀 단가 · 메모 · 작업자 (예전 MES 탭 체크 칸처럼, 2026-12-14 사용자) ----------
+(() => {
+  const el = document.getElementById('home');
+  const MK = [['p', '단가 소급'], ['b', '불량'], ['n', '다음 달 이월'], ['s', '같은 제품'], ['d', '변경 완료']];
+  const seg = s => { const m = /^([\-\d,\.]+)개 × ([\-\d,\.]+)원/.exec(s || ''); if (m) return {q: +m[1].replace(/,/g, ''), u: +m[2].replace(/,/g, '')}; const z = /\(0원\) ([\-\d,\.]+)개/.exec(s || ''); return z ? {q: +z[1].replace(/,/g, ''), u: 0} : null; };   // '금액 빈칸(0원) 4개'·'불량대체(0원) 29개' = 단가 0원
+  const all = [], seen = {};
+  const put = (arr, tool) => arr.forEach(r => all.push({...r, tool}));
+  put(priceRows, '단가 소급'); put(badRows, '불량'); put(chkRows, '확인 필요'); put(nextRows, '다음 달로 넘김');
+  for (const r of all) {
+    let k = [r.ym, r.tool, r.cust, r.mesNo || '', r.dayRows || '', r.pn || '', Math.round(r.q || 0), Math.round(r.a || 0)].join('|');
+    seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '#' + seen[k]; r.key = k;
+    r.def = {p: r.tool === '단가 소급' ? 1 : 0, b: r.tool === '불량' ? 1 : 0, n: r.tool === '다음 달로 넘김' ? 1 : 0, s: 0, d: 0};
+    const sm = seg((r.mes || '').split('\n')[0]), sd = seg((r.day || '').split('\n')[0]);
+    r.uM = r.um !== undefined && r.um !== null && r.tool !== '확인 필요' ? r.um : (sm ? sm.u : null);
+    r.uD = r.ud !== undefined && r.ud !== null ? r.ud : (sd ? sd.u : null);
+    r.qq = r.q !== undefined && r.q !== null ? r.q : (sm ? sm.q : (sd ? sd.q : null));
+    r.desc = r.tool === '단가 소급' ? (r.judge || '') : (r.why || r.judge || '');
+  }
+  const LKEY = 'novix_work_v2'; let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
+  let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
+  const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(loc)); } catch (e) {} };
+  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || '', when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: '', when: ''}; };
+  const cur = r => { const b = base(r), l = loc[r.key]; return l ? {...b, ...l, m: {...b.m, ...l.m}} : b; };
+  const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && (x.who || '') === (y.who || '');
+  const st = r => { const c = cur(r), l = loc[r.key]; return {c, unsaved: !!l && !same(c, base(r)) && (!savedUpto || (l.when || '') > savedUpto), changed: !MK.every(([k]) => (+!!c.m[k]) === (+!!r.def[k])) || c.nu !== '', done: !!c.m.d}; };
+  const diffOf = (r, c) => (c.nu !== '' && r.qq !== null && r.uM !== null) ? Math.round(r.qq * (Number(c.nu) - r.uM)) : null;
+  const custs = [...new Set(all.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const box = document.createElement('div');
+  box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 네모 칸 · 바꿀 단가 · 메모를 적어 주세요 (${all.length}줄)</h3>
+  <p class="lead">도구가 나눈 것(<b>단가 소급 · 불량 · 확인 필요 · 다음 달로 넘김</b>)이 맞는지 보고, 다르면 네모 칸을 바꿔 주세요. 단가를 고쳐야 하면 <b>바꿀 단가</b> 칸에 맞는 단가를 적으면 옆에 차액(수량 × (바꿀 단가 − MES 단가))이 나옵니다. 단가까지 적고 다 끝낸 줄은 <b>변경 완료</b>에 체크 (구분 칸 '단가 소급' 등은 그대로 두고 변경 완료만 더 체크). 끝낸 줄은 <b>변경 완료 내용</b> 버튼으로 한꺼번에 볼 수 있습니다.<br>
+  적는 대로 이 PC 브라우저에 바로 기억됩니다. 다른 사람도 보게 하려면 <b>전부 저장</b>을 눌러 파일(527줄 전부)을 저장하고, 그 파일을 <b>C:\\ai\\국내 해외 노빅스개발\\노빅스_체크</b> 폴더에 넣어 주세요 → 다음에 노빅스를 만들 때 모두에게 보이고 엑셀(노빅스_오류모음 '사람 체크' 시트)에도 들어갑니다.<br>
+  <span class="small">노란 줄 = 사람이 도구 판단·단가를 바꾼 줄 · 왼쪽 주황 선 = 아직 저장 안 한 줄 · 초록 줄 = 변경 완료</span></p>
+  <div class="tool"><b>작업자명</b> <input id="wk_who" placeholder="작업자명 (예: 영업 홍길동)" style="min-width:190px;border:2px solid var(--blue)">
+   <select id="wk_m"><option value="">모든 달</option>${[...new Set(all.map(r => r.ym))].sort().map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}</select>
+   <select id="wk_c"><option value="">모든 거래처</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+   <select id="wk_t"><option value="">도구 판단 전부</option>${['단가 소급', '불량', '확인 필요', '다음 달로 넘김'].map(x => `<option>${x}</option>`).join('')}</select>
+   <select id="wk_s"><option value="">전부</option><option value="todo">아직 변경 완료 안 한 줄</option><option value="done">변경 완료</option><option value="chg">사람이 바꾼 줄</option><option value="uns">저장 안 한 줄</option></select>
+   <input id="wk_q" placeholder="찾기 (거래처·품번·품명·내용·메모)">
+   <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><button class="btn" id="wk_done" style="font-weight:700;border-color:var(--grn);color:var(--grn)">변경 완료 내용 <span id="wk_dn" class="tag t-ok">0</span></button><span class="cnt" id="wk_n"></span></div>
+  <div id="wk_panel" class="box" style="display:none;border:2px solid var(--grn)"></div>
+  <div class="tw"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th>${MK.map(([, h]) => `<th>${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
+  el.appendChild(box);
+  const $ = id => box.querySelector('#' + id), tb = $('wk_b');
+  try { $('wk_who').value = localStorage.getItem('novix_who') || ''; } catch (e) {}
+  $('wk_who').addEventListener('change', () => { try { localStorage.setItem('novix_who', $('wk_who').value.trim()); } catch (e) {} });
+  const tagOf = t => t === '단가 소급' ? 't-price' : t === '불량' ? 't-bad' : 't-chk';
+  let view = [];
+  function rowHtml(r, i) {
+    const s = st(r), c = s.c, df = diffOf(r, c), uDiff = r.uM !== null && r.uD !== null && Math.abs(r.uM - r.uD) > 0.004;
+    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td>${MK.map(([k]) => `<td class="cb"><input type="checkbox" data-m="${k}" ${c.m[k] ? 'checked' : ''}></td>`).join('')}<td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="작업자" style="width:90px"></td><td class="why small">${esc(r.desc)}</td><td>${esc(r.mesNo)}</td><td>${esc(r.dayRows)}</td><td class="small muted">${esc(c.when || '')}</td></tr>`;
+  }
+  function draw() {
+    const m = $('wk_m').value, cu = $('wk_c').value, tt = $('wk_t').value, sv = $('wk_s').value, q = $('wk_q').value.trim().toLowerCase();
+    view = all.filter(r => (!m || String(r.ym) === m) && (!cu || r.cust === cu) && (!tt || r.tool === tt) && (!q || [r.cust, r.pn, r.item, r.desc, cur(r).memo, cur(r).who].join(' ').toLowerCase().includes(q)) && (() => { if (!sv) return true; const s = st(r); return sv === 'todo' ? !s.done : sv === 'done' ? s.done : sv === 'chg' ? s.changed : s.unsaved; })());
+    tb.innerHTML = view.map((r, i) => rowHtml(r, i)).join('') || `<tr><td colspan="23" class="muted">없음</td></tr>`;
+    count();
+  }
+  function panel() {
+    const P = $('wk_panel'), rows = all.filter(r => st(r).done);
+    if (P.style.display === 'none') return;
+    const tot = rows.reduce((s, r) => s + (diffOf(r, cur(r)) || 0), 0);
+    const kinds = c => MK.filter(([k]) => k !== 'd' && c.m[k]).map(([, h]) => h).join(' · ');
+    P.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">변경 완료 내용 — ${rows.length}줄</b><span class="cnt">바꾼 단가로 차액 합계 <b class="${tot < 0 ? 'neg' : ''}">${won(tot)}원</b></span><button class="btn" id="wk_pcsv">엑셀로 받기 (CSV)</button><button class="btn" id="wk_pclose">닫기</button></div>
+     <div class="tw" style="margin-top:8px;max-height:60vh"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>구분 (사람이 체크)</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th class="n">바꾼 단가</th><th class="n">차액</th><th>메모</th><th>작업자</th><th>언제</th></tr></thead><tbody>${rows.map(r => { const c = cur(r), df = diffOf(r, c); return `<tr><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td>${esc(kinds(c))}${kinds(c) !== r.tool ? `<div class="small muted">도구: ${esc(r.tool)}</div>` : ''}</td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : num2(r.uD)}</td><td class="n"><b>${c.nu === '' ? '' : num2(Number(c.nu))}</b></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${esc(c.memo)}</td><td>${esc(c.who)}</td><td class="small muted">${esc(c.when)}</td></tr>`; }).join('') || '<tr><td colspan="13" class="muted">아직 변경 완료한 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
+    P.querySelector('#wk_pclose').onclick = () => { P.style.display = 'none'; };
+    P.querySelector('#wk_pcsv').onclick = () => {
+      const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
+      const csv = '\ufeff' + [line(['월', '거래처', '품번', '품명', '구분', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꾼 단가', '차액', '메모', '작업자', '언제']), ...rows.map(r => { const c = cur(r); return line([mlab(r.ym), r.cust, r.pn, r.item, kinds(c), r.tool, r.qq, r.uM, r.uD, c.nu, diffOf(r, c), c.memo, c.who, c.when]); })].join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = '변경완료_내용.csv'; a.click();
+    };
+  }
+  function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length, g = all.filter(r => st(r).changed).length; $('wk_dn').textContent = d; $('wk_n').textContent = `${view.length}줄 보임 · 변경 완료 ${d}/${all.length} · 사람이 바꾼 줄 ${g} · 저장 안 한 줄 ${u}`; panel(); }
+  $('wk_done').onclick = () => { const P = $('wk_panel'); P.style.display = P.style.display === 'none' ? 'block' : 'none'; panel(); if (P.style.display !== 'none') P.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
+  const stamp = () => { const now = new Date(), pad = n => String(n).padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`; };
+  function edit(tr) {
+    const r = view[+tr.dataset.i], m = {}; tr.querySelectorAll('input[type=checkbox]').forEach(x => m[x.dataset.m] = x.checked ? 1 : 0);
+    const nuS = tr.querySelector('input.nu').value.replace(/[,\s원]/g, ''), nu = nuS === '' || isNaN(Number(nuS)) ? '' : Number(nuS);
+    const prevWho = cur(r).who || '', top = $('wk_who').value.trim(); let who = tr.querySelector('input.who').value.trim(); if (!who || (who === prevWho && top)) who = top || who;   // 고친 사람 = 지금 작업자 (칸에 다른 이름을 직접 적으면 그 이름)
+    const nv = {m, nu, memo: tr.querySelector('input.memo').value.trim(), who, when: stamp()};
+    if (same(nv, base(r))) delete loc[r.key]; else loc[r.key] = nv;
+    keep(); const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, +tr.dataset.i); tr.replaceWith(tmp.firstElementChild); count();
+  }
+  tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
+  ['wk_m', 'wk_c', 'wk_t', 'wk_s'].forEach(id => $(id).addEventListener('change', draw)); $('wk_q').addEventListener('input', draw);
+  $('wk_save').onclick = async () => {
+    const top = $('wk_who').value.trim();
+    if (!top) { $('wk_n').textContent = '먼저 맨 왼쪽 작업자명을 적어 주세요.'; $('wk_who').focus(); return; }
+    const items = all.map(r => { const c = cur(r); return {key: r.key, ym: r.ym, cust: r.cust, pn: r.pn, item: r.item, tool: r.tool, q: r.qq, um: r.uM, ud: r.uD, nu: c.nu, diff: diffOf(r, c), m: c.m, memo: c.memo, who: c.who, when: c.when}; });
+    const now = new Date(), pad = n => String(n).padStart(2, '0'), who = top.replace(/[\\/:*?"<>|\s]+/g, '_');
+    const name = `노빅스_작업_${who}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+    const txt = JSON.stringify({who: top, made: stamp(), rows: items.length, items}, null, 1);
+    const done = msg => { savedUpto = stamp(); try { localStorage.setItem('novix_saved_upto', savedUpto); } catch (e) {} draw(); $('wk_n').textContent = msg; };
+    try { if (window.showSaveFilePicker) { const fh = await showSaveFilePicker({suggestedName: name, types: [{description: '노빅스 작업 파일', accept: {'application/json': ['.json']}}]}); const w = await fh.createWritable(); await w.write(txt); await w.close(); done(`${items.length}줄 전부 저장함 → 이 파일이 국내 해외 노빅스개발\\노빅스_체크 폴더에 있으면 다음에 노빅스를 만들 때 들어갑니다.`); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = name; a.click();
+    done(`${items.length}줄 전부 → 내려받기 폴더에 ${name} 저장됨. 국내 해외 노빅스개발\\노빅스_체크 폴더로 옮겨 주세요.`);
+  };
+  draw();
+})();
+
+// ---------- 매출액 (아마란스와 맞춤) ----------
+(() => {
+  const el = document.getElementById('amr');
+  if (!AMR) { el.innerHTML = `<h2>매출액 (아마란스)</h2><p class="lead">아마란스 대조 결과(아마란스_매출대조.json)가 없습니다. '아마란스_매출대조.ps1'을 실행하세요.</p>`; return; }
+  const A = AMR.months, ok = A.filter(x => x.status === '맞음'), part = A.filter(x => x.partial);
+  const stTag = x => x.status === '맞음' ? '<span class="tag t-ok">맞음 (1원도 안 틀림)</span>' : (x.partial ? '<span class="tag t-chk">분개장에 아직 다 안 들어옴</span>' : '<span class="tag t-bad">설명 안 된 차이 있음</span>');
+  const sumOk = (f) => sum(A.filter(x => !x.partial), f);
+  let h = `<h2>매출액 — 아마란스 손익계산서와 맞춤</h2><p class="lead">달마다 <b>국내매출</b>(아마란스 국내매출 계정)과 <b>해외매출</b>(아마란스 국외매출 계정)이 아마란스 손익계산서와 1원까지 같은지 봤습니다. 모아보기(매출 마감 결과) 금액에서 출발해 <b>이유별로 더하고 빼면 아마란스 금액</b>이 됩니다. 이유로 설명이 안 되는 금액은 빨간색 '설명 안 됨'으로 남깁니다.</p>
+  <div class="box">아마란스 분개장 (달마다 그 달이 들어 있는 가장 최근 파일): ${AMR.journals.map(j => `${esc(j.file)} (받은 때 ${esc(j.exported)}, 마지막 작성일 ${esc(j.last)}) → ${j.months.join('·')}월`).join(' / ')} · 맞춘 때 ${esc(AMR.made)}${part.length ? `<br><b>${part.map(x => x.m + '월').join(', ')}</b>은 받은 분개장에 그달 전표가 아직 다 안 들어 있어 맞춰 보지 못했습니다 — 그달 자동전표까지 들어간 분개장을 다시 받아(그 달만 받아도 됨) '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣고 다시 만들면 맞춰 봅니다.` : ''}</div>
+  <div class="cards">
+   <div class="card grn"><div class="k">국내매출 (아마란스, ${ok.length ? ok[0].m + '~' + ok[ok.length - 1].m + '월' : ''})</div><div class="v">${won(sumOk(x => x.dom.amr))}원</div><div class="s">모아보기 ${won(sumOk(x => x.dom.ours))}원 + 이유 ${won(sumOk(x => x.dom.diff))}원</div></div>
+   <div class="card grn"><div class="k">해외매출 (아마란스)</div><div class="v">${won(sumOk(x => x.exp.amr))}원</div><div class="s">회계 수출 파일 ${won(sumOk(x => x.exp.ours))}원</div></div>
+   <div class="card blue"><div class="k">매출액 합계 (아마란스)</div><div class="v">${won(sumOk(x => x.dom.amr + x.exp.amr))}원</div><div class="s">국내 + 해외</div></div>
+   <div class="card ${A.some(x => !x.partial && x.status !== '맞음') ? 'red' : 'grn'}"><div class="k">아마란스와 맞나</div><div class="v">${ok.length} / ${A.length - part.length}달 맞음</div><div class="s">${part.length ? part.map(x => x.m + '월').join(', ') + ' 분개장 기다림' : '모든 달 맞춰 봄'}</div></div>
+  </div>
+  <h3>달마다</h3><div class="tw"><table><thead><tr><th>월</th><th class="n">국내매출 (아마란스)</th><th class="n">해외매출 (아마란스)</th><th class="n">합계 (아마란스)</th><th>맞나</th><th class="n">모아보기 국내매출</th><th class="n">국내 차이 (이유)</th><th class="n">회계 해외매출</th><th class="n">해외 차이</th><th class="n">설명 안 됨</th><th>사람이 정한 것</th></tr></thead><tbody>`;
+  for (const x of A) {
+    const p = x.partial;
+    h += `<tr><td>${x.m}월</td><td class="n">${p ? '<span class="muted">(' + won(x.dom.amr) + ')</span>' : won(x.dom.amr)}</td><td class="n">${p ? '<span class="muted">(' + won(x.exp.amr) + ')</span>' : won(x.exp.amr)}</td><td class="n">${p ? '' : won(x.dom.amr + x.exp.amr)}</td><td>${stTag(x)}</td><td class="n">${won(x.dom.ours)}</td><td class="${cls(p ? 0 : x.dom.diff)}">${p ? '' : won(x.dom.diff) + ` <span class="small muted">(${x.dom.why.length}건)</span>`}</td><td class="n">${won(x.exp.ours)}</td><td class="${cls(p ? 0 : x.exp.diff)}">${p ? '' : won(x.exp.diff)}</td><td class="n">${p ? '' : (x.dom.unexplained || x.exp.unexplained ? '<b class="neg">' + won(x.dom.unexplained + x.exp.unexplained) + '</b>' : '0')}</td><td class="small">${x.notes.length ? x.notes.length + '건' : ''}</td></tr>`;
+  }
+  h += `</tbody></table></div><p class="small muted">괄호 안 금액 = 아직 다 안 들어온 분개장의 금액(참고). 국내 차이 = 아마란스 − 모아보기, 아래 달별 표에서 이유를 한 줄씩 볼 수 있습니다.</p>
+  <h3>달별로 보기 — 모아보기에서 아마란스까지</h3><div class="mon" id="am"></div><div id="ab"></div>`;
+  el.innerHTML = h;
+  const am = el.querySelector('#am'), ab = el.querySelector('#ab');
+  am.innerHTML = A.map(x => `<button data-m="${x.m}">${x.m}월</button>`).join('');
+  const steps = (title, startLbl, x, endLbl) => {
+    let s = `<h3>${title}</h3><div class="tw"><table class="steps"><thead><tr><th>단계</th><th>거래처</th><th class="n">금액 (원)</th><th>왜 다른가 (쉬운 설명)</th></tr></thead><tbody><tr class="start"><td>출발: ${startLbl}</td><td></td><td class="n">${won(x.ours)}</td><td></td></tr>`;
+    for (const w of x.why) s += `<tr class="${w.red ? 'l2' : ''}"><td>${w.red ? '<span class="tag t-bad">설명 안 됨</span>' : esc(w.kind)}</td><td>${esc(w.cust)}</td><td class="${cls(w.a)}">${won(w.a)}</td><td class="why">${esc(w.text)}</td></tr>`;
+    if (!x.why.length) s += `<tr><td colspan="4" class="muted">차이 없음</td></tr>`;
+    const t = x.ours + sum(x.why, w => w.a);
+    s += `<tr class="end"><td>도착: ${endLbl}</td><td></td><td class="n">${won(x.amr)}</td><td>${Math.abs(t - x.amr) < 1 ? (x.unexplained ? '<b class="neg">설명 안 된 ' + won(x.unexplained) + '원 포함</b>' : '맞음 (1원도 안 틀림)') : '<b class="neg">계산 안 맞음!</b>'}</td></tr></tbody></table></div>`;
+    return s;
+  };
+  function draw(m) {
+    const x = A.find(y => y.m === m); am.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.m) === m));
+    let s = `<div class="box">${x.m}월: ${stTag(x)} · 아마란스 국내매출 <b>${won(x.dom.amr)}</b>원 · 해외매출 <b>${won(x.exp.amr)}</b>원 · 합계 <b>${won(x.dom.amr + x.exp.amr)}</b>원${x.check ? `<br><b class="neg">${esc(x.check)}</b>` : ''}</div>`;
+    if (x.partial) s += `<p class="lead">받은 분개장(${x.jfile ? esc(x.jfile) + ', 받은 때 ' + esc(x.jexp) : '그 달이 든 파일 없음'})에 ${x.m}월 전표가 아직 다 안 들어 있습니다(국내 ${won(x.dom.amr)}원, 해외 ${won(x.exp.amr)}원만 있음). 그달 자동전표까지 들어간 분개장을 받으면 맞춰 봅니다.</p>`;
+    else s += steps('국내매출', '모아보기 국내매출 (MES·일별마감·세금계산서 마감)', x.dom, '아마란스 국내매출') + steps('해외매출', '회계 수출 파일 해외매출', x.exp, '아마란스 국외매출');
+    if (x.notes.length) s += `<h3>맞추려고 사람이 정한 것</h3><div class="box"><ul>${x.notes.map(n => `<li><b>${esc(n.side)}</b> — ${esc(n.text)}</li>`).join('')}</ul></div>`;
+    ab.innerHTML = s;
+  }
+  am.onclick = e => { const b = e.target.closest('button'); if (b) draw(Number(b.dataset.m)); };
+  draw((ok.length ? ok[ok.length - 1] : A[A.length - 1]).m);
+})();
+
+// ---------- 단가 소급 ----------
+(() => {
+  const el = document.getElementById('price');
+  el.innerHTML = `<h2>단가 소급 — MES 단가와 계산서 단가가 다른 것</h2><p class="lead">같은 출고를 1개씩 짝지어 보니 수량은 맞는데 단가만 다른 것입니다. <b>계산서 단가</b>(영업이 실제로 청구한 단가)가 맞는 단가이고, <b>소급분</b> = 수량 × (계산서 단가 − MES 단가). 노빅스에 넣을 때 이 표를 그대로 쓰면 됩니다.</p>`;
+  makeTable(el, [
+    {h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품번', v: r => r.pn}, {h: '품명', v: r => r.item},
+    {h: '수량', v: r => r.q, n: 1, sum: 1}, {h: 'MES 단가', v: r => r.um, n: 1, f: v => num2(v)}, {h: '계산서 단가(맞는 단가)', v: r => r.ud, n: 1, f: v => `<b>${num2(v)}</b>`}, {h: '1개당 차이', v: r => r.per, n: 1, f: v => num2(v)},
+    {h: '소급분', v: r => r.a, n: 1, sum: 1}, {h: '근거 · 설명', v: r => r.judge, w: 1}, {h: 'MES NO', v: r => r.mesNo}, {h: '일별마감 행', v: r => r.dayRows}
+  ], priceRows, {key: 'p', total: 1, file: '단가소급_MES단가다름'});
+})();
+
+// ---------- 불량 ----------
+(() => {
+  const el = document.getElementById('bad');
+  el.innerHTML = `<h2>불량</h2><p class="lead">① 영업 자료에 <b>'불량대체'(무상, 0원)</b>로 적힌 것을 MES는 금액으로 넣었거나, MES 출고가 빠진 것 → MES를 고칠 것.</p>`;
+  makeTable(el, [
+    {h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품번', v: r => r.pn}, {h: '품명', v: r => r.item},
+    {h: '불량 수량', v: r => r.q, n: 1, sum: 1}, {h: 'MES 1개 금액', v: r => r.um, n: 1, f: v => num2(v)}, {h: '금액 (영업 − MES)', v: r => r.a, n: 1, sum: 1},
+    {h: '내용', v: r => r.why, w: 1}, {h: 'MES에는', v: r => r.mes, w: 1}, {h: '영업 자료에는', v: r => r.day, w: 1}, {h: 'MES NO', v: r => r.mesNo}, {h: '일별마감 행', v: r => r.dayRows}
+  ], badRows, {key: 'b', total: 1, file: '불량_불량대체'});
+  const d2 = document.createElement('div'); d2.innerHTML = `<h3>② 불량 반품 — 물건이 통째로 돌아온 것 (원래 단가 그대로 마이너스)</h3><p class="lead">영업 자료에 마이너스로 적힌 반품입니다. MES는 반품을 적지 않으니 정상이고, 소급이 아니라 반품입니다. 비고에 '가공 전·후' 등이 적혀 있으면 불량 반품입니다.</p>`; el.appendChild(d2);
+  makeTable(d2, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품목', v: r => r.items}, {h: '줄 수', v: r => r.n, n: 1, sum: 1}, {h: '돌아온 수량', v: r => r.q, n: 1, sum: 1}, {h: '금액', v: r => r.a, n: 1, sum: 1}, {h: '날짜', v: r => r.dates}, {h: '영업 비고', v: r => r.note, w: 1}, {h: '확인', v: r => r.mix, w: 1}], retRows, {key: 'r', total: 1, file: '불량반품'});
+  const d3 = document.createElement('div'); d3.innerHTML = `<h3>③ 불량 클레임 — 불량 때문에 돈으로 깎아 준 것</h3>`; el.appendChild(d3);
+  makeTable(d3, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품목', v: r => r.item}, {h: '일별마감 행', v: r => r.row}, {h: '날짜', v: r => r.date}, {h: '금액', v: r => r.a, n: 1, sum: 1}, {h: '영업 비고', v: r => r.note, w: 1}], claimRows, {key: 'c', total: 1, file: '불량클레임'});
+})();
+
+// ---------- 확인 필요 ----------
+(() => {
+  const el = document.getElementById('chk');
+  el.innerHTML = `<h2>확인 필요 — 영업에 물어볼 것</h2><p class="lead">단가·불량으로 설명이 안 되는 것입니다. 짐작하지 않고 그대로 모았습니다.</p><h3>① MES와 영업 자료가 안 맞는 것</h3>`;
+  const d1 = document.createElement('div'); el.appendChild(d1);
+  makeTable(d1, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품번', v: r => r.pn}, {h: '품명', v: r => r.item}, {h: '무엇이 다른가', v: r => r.why, w: 1}, {h: '금액 (영업 − MES)', v: r => r.a, n: 1, sum: 1}, {h: 'MES에는', v: r => r.mes, w: 1}, {h: '영업 자료에는', v: r => r.day, w: 1}, {h: 'MES NO', v: r => r.mesNo}, {h: '일별마감 행', v: r => r.dayRows}], chkRows, {key: 'q', total: 1, file: '확인필요'});
+  const d2 = document.createElement('div'); d2.innerHTML = `<h3>② 영업 소급 줄 중 판 수량과 못 맞춘 것 · 1개당 금액이 큰 것</h3>`; el.appendChild(d2);
+  makeTable(d2, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품목', v: r => (r.item + ' ' + (r.pn || '')).trim()}, {h: '일별마감 행', v: r => r.row}, {h: '비고', v: r => r.note}, {h: '금액', v: r => r.a, n: 1, sum: 1}, {h: '맞춰 본 결과', v: r => r.match, w: 1}, {h: '판단', v: r => r.judge, w: 1}], retroBad, {key: 'x', total: 1, file: '소급근거_확인'});
+  const d3 = document.createElement('div'); d3.innerHTML = `<h3>③ 소급 줄들과 섞여 적힌 마이너스 줄 (불량 반품이 맞는지)</h3>`; el.appendChild(d3);
+  makeTable(d3, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품목', v: r => r.items}, {h: '금액(그 거래처 반품 전체)', v: r => r.a, n: 1}, {h: '확인할 것', v: r => r.mix, w: 1}], mixRows, {key: 'y', file: '소급섞인반품_확인'});
+  const d4 = document.createElement('div'); d4.innerHTML = `<h3>④ 영업 자료에만 있고 다음 달로 넘긴 줄 — 이번 달 MES 출고가 없음</h3><p class="lead">이번 달 매출이 아니라(다음 달 계산서) 위 계단 금액에는 안 들어갑니다. 다음 달에도 MES에 '지난달 출고'로 안 나오므로 MES 출고 입력이 빠졌는지 확인할 것.</p>`; el.appendChild(d4);
+  makeTable(d4, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품번', v: r => r.pn}, {h: '품명', v: r => r.item}, {h: '수량', v: r => r.q, n: 1, sum: 1}, {h: '금액', v: r => r.a, n: 1, sum: 1}, {h: '내용', v: r => r.why, w: 1}, {h: '영업 자료에는', v: r => r.day, w: 1}, {h: '일별마감 행', v: r => r.dayRows}], nextRows, {key: 'z', total: 1, file: '다음달로넘긴줄_MES없음'});
+})();
+
+// ---------- 영업 소급 줄 점검 ----------
+(() => {
+  const el = document.getElementById('retro');
+  el.innerHTML = `<h2>영업 소급 줄 점검 — 불량을 소급으로 넣지 않았나?</h2><p class="lead">진짜 소급 = (예전에 판 수량) × (1개당 단가 차이), 1개당 차이는 보통 제품값의 몇 %. 일별마감 지난 시트에서 판 수량(판 것 − 반품, 불량대체·이월 빼고)을 도구가 직접 세어 맞췄습니다. 불량을 소급으로 넣었다면 1개당 금액이 제품값 전체이거나 수량이 안 맞습니다.</p>`;
+  makeTable(el, [{h: '월', v: r => mlab(r.ym)}, {h: '거래처', v: r => r.cust}, {h: '품목', v: r => (r.item + ' ' + (r.pn || '')).trim()}, {h: '일별마감 행', v: r => r.row}, {h: '비고', v: r => r.note || (r.lowU ? '(표시 없음 — 단가가 아주 작아 소급으로 봄)' : '')}, {h: '소급 수량', v: r => r.q, n: 1}, {h: '1개당 차이', v: r => r.u, n: 1, f: v => num2(v)}, {h: '소급 금액', v: r => r.a, n: 1, sum: 1}, {h: '제품 1개 값', v: r => r.price, n: 1}, {h: '제품값의 %', v: r => r.ratio, n: 1, f: v => v === null || v === undefined ? '' : (v * 100).toFixed(1) + '%'}, {h: '판 수량과 맞나', v: r => r.match, w: 1}, {h: '판단', v: r => r.judge, f: v => `<span class="tag ${/^★/.test(v) ? 't-chk' : 't-ok'}">${esc(v)}</span>`}], retroRows, {key: 'r', total: 1, file: '영업소급줄_점검'});
+})();
+
+// ---------- 달별 계단 ----------
+(() => {
+  const el = document.getElementById('bridge');
+  el.innerHTML = `<h2>달별 계단 — MES 금액에서 출발해 영업 매출까지</h2><p class="lead">MES는 '언제 나갔나', 영업은 '언제 계산서를 끊었나'라 금액이 다릅니다. 이유별로 더하고 빼면 1원도 안 틀리고 영업 매출이 됩니다. 노란 줄(⑧)만 진짜 다른 것입니다.</p><div class="mon" id="bm"></div><div id="bb"></div>`;
+  const bm = el.querySelector('#bm'), bb = el.querySelector('#bb');
+  bm.innerHTML = D.map(m => `<button data-y="${m.ym}">${mlab(m.ym)}</button>`).join('');
+  function draw(ym) {
+    const m = D.find(x => x.ym === ym); bm.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.y) === ym));
+    const tot = m.mesTot + sum(m.steps, s => s.amount);
+    let h = `<div class="box">일별마감 파일: ${esc(m.dailyFolder)} 폴더 '${esc(m.dailyFile)}' ${esc(m.dailySheet)} 시트 · MES ${m.mesRows}줄 · 일별마감 ${m.dailyRows}줄 · 짝 ${m.counts.all}개 (같음 ${m.counts.same} · 다르지만 정상 ${m.counts.ok} · 확인 ${m.counts.check}) · 만든 때 ${esc(m.made)}</div>
+      <div class="tw"><table class="steps"><thead><tr><th>단계</th><th class="n">금액 (원)</th><th>쉬운 설명</th></tr></thead><tbody><tr class="start"><td>출발: MES ${mlab(ym)} 국내 출고</td><td class="n">${won(m.mesTot)}</td><td>MES에 ${mlab(ym)} 출고로 적힌 국내 ${m.mesRows}줄 (신코·코마츠 포함)</td></tr>`;
+    for (const s of m.steps) h += `<tr class="${s.lvl === 2 ? 'l2' : ''}"><td>${esc(s.label)}</td><td class="${cls(s.amount)}">${won(s.amount)}</td><td>${esc(s.desc)}</td></tr>`;
+    h += `<tr class="end"><td>도착: 영업 ${mlab(ym)} 매출</td><td class="n">${won(tot)}</td><td>${Math.abs(tot - m.saleTot) < 1 ? '맞음 (1원도 안 틀림)' : '<b class="neg">안 맞음!</b>'} — 국내 ${won(m.saleDom)} + 신코·코마츠 ${won(m.saleJp)}</td></tr></tbody></table></div>`;
+    const keys = m.steps.map(s => s.key);
+    h += `<h3>거래처별</h3><div class="tw"><table><thead><tr><th>거래처</th><th class="n">MES 출고</th>${m.steps.map(s => `<th class="n">${esc(s.short)}</th>`).join('')}<th class="n">영업 매출</th><th>맞나</th></tr></thead><tbody>`;
+    for (const c of m.custs) { const t = c.mes + sum(keys, k => c.b[k] || 0); h += `<tr><td>${esc(c.name)}${c.dname && c.dname !== c.name ? `<div class="small muted">영업: ${esc(c.dname)}</div>` : ''}</td><td class="n">${won(c.mes)}</td>${keys.map(k => `<td class="${cls(c.b[k] || 0)}">${c.b[k] ? won(c.b[k]) : ''}</td>`).join('')}<td class="n">${won(c.sale)}</td><td>${Math.abs(t - c.sale) < 1 ? '맞음' : '<b class="neg">다름</b>'}</td></tr>`; }
+    h += `</tbody></table></div>`;
+    bb.innerHTML = h;
+  }
+  bm.onclick = e => { const b = e.target.closest('button'); if (b) draw(Number(b.dataset.y)); };
+  draw(months[months.length - 1]);
+})();
+
+// ---------- 매출 마감 결과 ----------
+(() => {
+  const el = document.getElementById('close');
+  let h = `<h2>매출 마감 결과 (해외·국내)</h2><p class="lead">해외는 회계 수출 파일, 국내는 MES · 일별마감 · 세금계산서 3자 비교로 마감한 결과입니다. 자세한 표는 아래 페이지에 있습니다.</p>
+  <div class="box"><b><a href="index.html">모아보기 (index.html)</a></b> — 1~${mlab(months[months.length - 1])} 해외매출·국내매출·이월매출·출하금액변동·세금계산서 오류·오류목록을 한 페이지에<br><b><a href="정리.html">정리 (정리.html)</a></b> — 지금까지 정한 기준 · 대표 보고 매출 · 확인 기다리는 것 · 매달 하는 순서</div>
+  <h3>달별 결과 페이지</h3><div class="mon">${D.map(m => `<a class="btn" href="${m.ym}/ekfmsrj.html">${mlab(m.ym)} 결과</a>`).join('')}</div>`;
+  if (S.length) { const hs = Object.keys(S[0]).filter(k => k !== 'm' && !/결과|만든/.test(k)); h += `<h3>월별 요약 (모아보기에서 가져옴)</h3><div class="tw"><table><thead><tr>${hs.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${S.map(r => `<tr>${hs.map(k => `<td class="${/\d/.test(r[k]) && k !== '월' ? 'n' : ''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+  el.innerHTML = h;
+})();
+
+// ---------- 쓰는 법 · 말 풀이 ----------
+document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"><ol>
+<li>위 메뉴에서 보고 싶은 것을 누릅니다. 표마다 <b>찾기</b>(거래처·품번·품명), <b>달</b>, <b>거래처</b>로 고를 수 있습니다.</li>
+<li><b>엑셀로 받기</b>를 누르면 지금 보이는 줄만 엑셀(CSV)로 받습니다 — 노빅스에 올리거나 보고서에 붙일 때 씁니다.</li>
+<li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
+<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 네모 칸(단가 소급·불량·다음 달 이월·같은 제품·변경 완료)·바꿀 단가·메모·작업자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>으로 받은 파일을 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더에 넣으면 다음에 만들 때 모두에게 보임(엑셀 '사람 체크' 시트).</li>
+<li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
+<li>새 달이 끝나면 '노빅스_전체.ps1 -YM YYYYMM'을 한 번 실행하면 이 페이지가 다시 만들어집니다.</li></ol></div>
+<h2>말 풀이</h2><div class="box"><ul>
+<li><b>MES</b> — 공장에서 물건이 나간 기록. 그 달에 나간 것만 있고 반품은 적지 않음.</li>
+<li><b>영업 일별마감</b> — 국내영업이 세금계산서를 끊으려고 적는 표(YYMM 시트). 그 달 계산서 = 그 달 매출.</li>
+<li><b>이월</b> — 물건은 나갔는데 계산서를 다음 달에 끊는 것.</li>
+<li><b>단가 소급</b> — 단가가 바뀌어 이미 판 물건의 차액만 나중에 청구(또는 돌려줌). 금액 = 판 수량 × 1개당 차이(보통 제품값의 몇 %).</li>
+<li><b>불량대체</b> — 불량 난 물건을 새 것으로 바꿔 보내는 것. 무상이라 금액 0원이어야 함.</li>
+<li><b>불량 반품</b> — 불량이라 물건이 통째로 돌아온 것. 원래 단가 그대로 마이너스.</li>
+<li><b>불량 클레임</b> — 불량 때문에 돈으로 깎아 준 것.</li>
+<li><b>계산서 단가</b> — 영업이 세금계산서로 실제 청구한 단가(맞는 단가). <b>MES 단가</b> — MES에 등록된 단가.</li>
+<li><b>MES NO · 일별마감 행</b> — 원래 자료에서 그 줄을 찾는 번호.</li></ul></div>`;
+
+show((location.hash || '#amr').slice(1) || 'amr');   // 첫 화면 = 매출액 (아마란스) (2026-12-14 사용자)
+</script></body></html>
+'@
+$html = $html.Replace('__DATA__', $dataJs).Replace('__SUMM__', $summJson).Replace('__ADJ__', $adjJson).Replace('__AMR__', $amrJson).Replace('__CHK__', $chkJson).Replace('__MADE__', $made)
+[IO.File]::WriteAllText($Out, $html, (New-Object Text.UTF8Encoding $false))
+"만듦: $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB, $($months.Count)달)"
