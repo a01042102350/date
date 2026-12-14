@@ -50,7 +50,7 @@ $chkMap = [ordered]@{}; $chkDir = Join-Path $Root '노빅스_체크'
 if (Test-Path -LiteralPath $chkDir) {
   foreach ($cf in @(Get-ChildItem -LiteralPath $chkDir -File -Filter '*.json' | sort Name)) {
     $cj = [IO.File]::ReadAllText($cf.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
-    foreach ($it in @($cj.items)) { $old = $chkMap[$it.key]; if (-not $old -or "$($it.when)" -ge "$($old.when)") { $chkMap[$it.key] = [ordered]@{ m = $it.m; memo = "$($it.memo)"; who = "$($it.who)"; when = "$($it.when)"; file = $cf.Name } } }
+    foreach ($it in @($cj.items)) { if (-not "$($it.when)") { continue }; $old = $chkMap[$it.key]; if (-not $old -or "$($it.when)" -ge "$($old.when)") { $chkMap[$it.key] = [ordered]@{ m = $it.m; nu = $(if ($null -eq $it.nu -or "$($it.nu)" -eq '') { '' } else { [double]$it.nu }); memo = "$($it.memo)"; who = "$($it.who)"; when = "$($it.when)"; file = $cf.Name } } }   # 손대지 않은 줄(언제 칸 빈 것)은 건너뜀
   }
 }
 $chkJson = if ($chkMap.Count) { ($chkMap | ConvertTo-Json -Depth 5 -Compress).Replace('</', '<\/') } else { '{}' }
@@ -226,10 +226,11 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   el.innerHTML = h;
 })();
 
-// ---------- 작업표: 회사 사람들이 한 줄씩 보고 네모 칸 체크 (예전 MES 탭 체크 칸처럼, 2026-12-14 사용자) ----------
+// ---------- 작업표: 회사 사람들이 한 줄씩 보고 네모 칸 체크 · 바꿀 단가 · 메모 · 작업자 (예전 MES 탭 체크 칸처럼, 2026-12-14 사용자) ----------
 (() => {
   const el = document.getElementById('home');
   const MK = [['p', '단가 소급'], ['b', '불량'], ['n', '다음 달 이월'], ['s', '같은 제품'], ['d', '확인 끝']];
+  const seg = s => { const m = /^([\-\d,\.]+)개 × ([\-\d,\.]+)원/.exec(s || ''); if (m) return {q: +m[1].replace(/,/g, ''), u: +m[2].replace(/,/g, '')}; const z = /\(0원\) ([\-\d,\.]+)개/.exec(s || ''); return z ? {q: +z[1].replace(/,/g, ''), u: 0} : null; };   // '금액 빈칸(0원) 4개'·'불량대체(0원) 29개' = 단가 0원
   const all = [], seen = {};
   const put = (arr, tool) => arr.forEach(r => all.push({...r, tool}));
   put(priceRows, '단가 소급'); put(badRows, '불량'); put(chkRows, '확인 필요'); put(nextRows, '다음 달로 넘김');
@@ -237,28 +238,34 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
     let k = [r.ym, r.tool, r.cust, r.mesNo || '', r.dayRows || '', r.pn || '', Math.round(r.q || 0), Math.round(r.a || 0)].join('|');
     seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '#' + seen[k]; r.key = k;
     r.def = {p: r.tool === '단가 소급' ? 1 : 0, b: r.tool === '불량' ? 1 : 0, n: r.tool === '다음 달로 넘김' ? 1 : 0, s: 0, d: 0};
-    r.desc = r.tool === '단가 소급' ? `MES 단가 ${num2(r.um)} → 계산서 단가 ${num2(r.ud)} (1개당 ${num2(r.per)})` : (r.why || r.judge || '');
+    const sm = seg((r.mes || '').split('\n')[0]), sd = seg((r.day || '').split('\n')[0]);
+    r.uM = r.um !== undefined && r.um !== null && r.tool !== '확인 필요' ? r.um : (sm ? sm.u : null);
+    r.uD = r.ud !== undefined && r.ud !== null ? r.ud : (sd ? sd.u : null);
+    r.qq = r.q !== undefined && r.q !== null ? r.q : (sm ? sm.q : (sd ? sd.q : null));
+    r.desc = r.tool === '단가 소급' ? (r.judge || '') : (r.why || r.judge || '');
   }
-  const LKEY = 'novix_checks_v1'; let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
+  const LKEY = 'novix_work_v2'; let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
+  let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
   const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(loc)); } catch (e) {} };
-  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, memo: s.memo || '', who: s.who, when: s.when} : {m: {...r.def}, memo: ''}; };
-  const cur = r => { const b = base(r), l = loc[r.key]; return l ? {m: {...b.m, ...l.m}, memo: l.memo ?? b.memo, who: l.who, when: l.when} : b; };
-  const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '');
-  const st = r => { const c = cur(r); return {c, unsaved: !!loc[r.key] && !same(c, base(r)), changed: !same({m: c.m, memo: ''}, {m: r.def, memo: ''}), done: !!c.m.d}; };
+  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || '', when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: '', when: ''}; };
+  const cur = r => { const b = base(r), l = loc[r.key]; return l ? {...b, ...l, m: {...b.m, ...l.m}} : b; };
+  const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && (x.who || '') === (y.who || '');
+  const st = r => { const c = cur(r), l = loc[r.key]; return {c, unsaved: !!l && !same(c, base(r)) && (!savedUpto || (l.when || '') > savedUpto), changed: !MK.every(([k]) => (+!!c.m[k]) === (+!!r.def[k])) || c.nu !== '', done: !!c.m.d}; };
+  const diffOf = (r, c) => (c.nu !== '' && r.qq !== null && r.uM !== null) ? Math.round(r.qq * (Number(c.nu) - r.uM)) : null;
   const custs = [...new Set(all.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const box = document.createElement('div');
-  box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 네모 칸을 체크해 주세요 (${all.length}줄)</h3>
-  <p class="lead">도구가 나눈 것(<b>단가 소급 · 불량 · 확인 필요 · 다음 달로 넘김</b>)이 맞는지 보고, 다르면 네모 칸을 바꾸고 메모를 남겨 주세요. 다 본 줄은 <b>확인 끝</b>에 체크.<br>
-  체크는 이 PC 브라우저에 바로 기억됩니다. 다른 사람도 보게 하려면 <b>체크 저장</b>을 눌러 파일을 저장하고, 그 파일을 <b>C:\\ai\\국내 해외 노빅스개발\\노빅스_체크</b> 폴더에 넣어 주세요 → 다음에 노빅스를 만들 때 모두에게 보이고 엑셀(노빅스_오류모음 '사람 체크' 시트)에도 들어갑니다.<br>
-  <span class="small">노란 줄 = 사람이 도구 판단을 바꾼 줄 · 왼쪽 주황 선 = 아직 저장 안 한 체크 · 초록 줄 = 확인 끝</span></p>
-  <div class="tool">이름 <input id="wk_who" placeholder="체크한 사람 (예: 영업 홍길동)" style="min-width:170px">
+  box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 네모 칸 · 바꿀 단가 · 메모를 적어 주세요 (${all.length}줄)</h3>
+  <p class="lead">도구가 나눈 것(<b>단가 소급 · 불량 · 확인 필요 · 다음 달로 넘김</b>)이 맞는지 보고, 다르면 네모 칸을 바꿔 주세요. 단가를 고쳐야 하면 <b>바꿀 단가</b> 칸에 맞는 단가를 적으면 옆에 차액(수량 × (바꿀 단가 − MES 단가))이 나옵니다. 다 본 줄은 <b>확인 끝</b>에 체크.<br>
+  적는 대로 이 PC 브라우저에 바로 기억됩니다. 다른 사람도 보게 하려면 <b>전부 저장</b>을 눌러 파일(527줄 전부)을 저장하고, 그 파일을 <b>C:\\ai\\국내 해외 노빅스개발\\노빅스_체크</b> 폴더에 넣어 주세요 → 다음에 노빅스를 만들 때 모두에게 보이고 엑셀(노빅스_오류모음 '사람 체크' 시트)에도 들어갑니다.<br>
+  <span class="small">노란 줄 = 사람이 도구 판단·단가를 바꾼 줄 · 왼쪽 주황 선 = 아직 저장 안 한 줄 · 초록 줄 = 확인 끝</span></p>
+  <div class="tool"><b>작업자명</b> <input id="wk_who" placeholder="작업자명 (예: 영업 홍길동)" style="min-width:190px;border:2px solid var(--blue)">
    <select id="wk_m"><option value="">모든 달</option>${[...new Set(all.map(r => r.ym))].sort().map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}</select>
    <select id="wk_c"><option value="">모든 거래처</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
    <select id="wk_t"><option value="">도구 판단 전부</option>${['단가 소급', '불량', '확인 필요', '다음 달로 넘김'].map(x => `<option>${x}</option>`).join('')}</select>
    <select id="wk_s"><option value="">전부</option><option value="todo">아직 확인 안 한 줄</option><option value="done">확인 끝</option><option value="chg">사람이 바꾼 줄</option><option value="uns">저장 안 한 줄</option></select>
-   <input id="wk_q" placeholder="찾기 (거래처·품번·품명·내용)">
-   <button class="btn" id="wk_save">체크 저장</button><span class="cnt" id="wk_n"></span></div>
-  <div class="tw"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">금액 (영업 − MES)</th>${MK.map(([, h]) => `<th>${h}</th>`).join('')}<th>메모</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>누가 · 언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
+   <input id="wk_q" placeholder="찾기 (거래처·품번·품명·내용·메모)">
+   <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><span class="cnt" id="wk_n"></span></div>
+  <div class="tw"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th>${MK.map(([, h]) => `<th>${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
   el.appendChild(box);
   const $ = id => box.querySelector('#' + id), tb = $('wk_b');
   try { $('wk_who').value = localStorage.getItem('novix_who') || ''; } catch (e) {}
@@ -266,35 +273,38 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   const tagOf = t => t === '단가 소급' ? 't-price' : t === '불량' ? 't-bad' : 't-chk';
   let view = [];
   function rowHtml(r, i) {
-    const s = st(r), c = s.c;
-    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="${cls(r.a)}">${won(r.a)}</td>${MK.map(([k]) => `<td class="cb"><input type="checkbox" data-m="${k}" ${c.m[k] ? 'checked' : ''}></td>`).join('')}<td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td class="why small">${esc(r.desc)}</td><td>${esc(r.mesNo)}</td><td>${esc(r.dayRows)}</td><td class="small muted">${c.who || c.when ? esc((c.who || '') + ' ' + (c.when || '')) : ''}</td></tr>`;
+    const s = st(r), c = s.c, df = diffOf(r, c), uDiff = r.uM !== null && r.uD !== null && Math.abs(r.uM - r.uD) > 0.004;
+    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td>${MK.map(([k]) => `<td class="cb"><input type="checkbox" data-m="${k}" ${c.m[k] ? 'checked' : ''}></td>`).join('')}<td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="작업자" style="width:90px"></td><td class="why small">${esc(r.desc)}</td><td>${esc(r.mesNo)}</td><td>${esc(r.dayRows)}</td><td class="small muted">${esc(c.when || '')}</td></tr>`;
   }
   function draw() {
     const m = $('wk_m').value, cu = $('wk_c').value, tt = $('wk_t').value, sv = $('wk_s').value, q = $('wk_q').value.trim().toLowerCase();
-    view = all.filter(r => (!m || String(r.ym) === m) && (!cu || r.cust === cu) && (!tt || r.tool === tt) && (!q || [r.cust, r.pn, r.item, r.desc, cur(r).memo].join(' ').toLowerCase().includes(q)) && (() => { if (!sv) return true; const s = st(r); return sv === 'todo' ? !s.done : sv === 'done' ? s.done : sv === 'chg' ? s.changed : s.unsaved; })());
-    tb.innerHTML = view.map((r, i) => rowHtml(r, i)).join('') || `<tr><td colspan="16" class="muted">없음</td></tr>`;
+    view = all.filter(r => (!m || String(r.ym) === m) && (!cu || r.cust === cu) && (!tt || r.tool === tt) && (!q || [r.cust, r.pn, r.item, r.desc, cur(r).memo, cur(r).who].join(' ').toLowerCase().includes(q)) && (() => { if (!sv) return true; const s = st(r); return sv === 'todo' ? !s.done : sv === 'done' ? s.done : sv === 'chg' ? s.changed : s.unsaved; })());
+    tb.innerHTML = view.map((r, i) => rowHtml(r, i)).join('') || `<tr><td colspan="23" class="muted">없음</td></tr>`;
     count();
   }
-  function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length; $('wk_n').textContent = `${view.length}줄 보임 · 확인 끝 ${d}/${all.length} · 저장 안 한 체크 ${u}줄`; }
+  function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length, g = all.filter(r => st(r).changed).length; $('wk_n').textContent = `${view.length}줄 보임 · 확인 끝 ${d}/${all.length} · 사람이 바꾼 줄 ${g} · 저장 안 한 줄 ${u}`; }
+  const stamp = () => { const now = new Date(), pad = n => String(n).padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`; };
   function edit(tr) {
     const r = view[+tr.dataset.i], m = {}; tr.querySelectorAll('input[type=checkbox]').forEach(x => m[x.dataset.m] = x.checked ? 1 : 0);
-    const memo = tr.querySelector('input.memo').value.trim(), now = new Date(), who = $('wk_who').value.trim();
-    const pad = n => String(n).padStart(2, '0'), when = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    const nv = {m, memo, who, when};
+    const nuS = tr.querySelector('input.nu').value.replace(/[,\s원]/g, ''), nu = nuS === '' || isNaN(Number(nuS)) ? '' : Number(nuS);
+    const prevWho = cur(r).who || '', top = $('wk_who').value.trim(); let who = tr.querySelector('input.who').value.trim(); if (!who || (who === prevWho && top)) who = top || who;   // 고친 사람 = 지금 작업자 (칸에 다른 이름을 직접 적으면 그 이름)
+    const nv = {m, nu, memo: tr.querySelector('input.memo').value.trim(), who, when: stamp()};
     if (same(nv, base(r))) delete loc[r.key]; else loc[r.key] = nv;
     keep(); const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, +tr.dataset.i); tr.replaceWith(tmp.firstElementChild); count();
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
   ['wk_m', 'wk_c', 'wk_t', 'wk_s'].forEach(id => $(id).addEventListener('change', draw)); $('wk_q').addEventListener('input', draw);
   $('wk_save').onclick = async () => {
-    const items = all.filter(r => st(r).unsaved).map(r => { const c = cur(r); return {key: r.key, ym: r.ym, cust: r.cust, pn: r.pn, item: r.item, tool: r.tool, a: Math.round(r.a || 0), m: c.m, memo: c.memo, who: c.who || $('wk_who').value.trim(), when: c.when}; });
-    if (!items.length) { $('wk_n').textContent = '저장할 새 체크가 없습니다 (모두 저장됐거나 바꾼 게 없음).'; return; }
-    const now = new Date(), pad = n => String(n).padStart(2, '0'), who = ($('wk_who').value.trim() || '이름없음').replace(/[\\/:*?"<>|\s]+/g, '_');
-    const name = `노빅스_체크_${who}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.json`;
-    const txt = JSON.stringify({who: $('wk_who').value.trim(), made: now.toISOString(), items}, null, 1);
-    try { if (window.showSaveFilePicker) { const fh = await showSaveFilePicker({suggestedName: name, types: [{description: '노빅스 체크 파일', accept: {'application/json': ['.json']}}]}); const w = await fh.createWritable(); await w.write(txt); await w.close(); $('wk_n').textContent = `${items.length}줄 저장함 → 이 파일이 국내 해외 노빅스개발\\노빅스_체크 폴더에 있으면 다음에 노빅스를 만들 때 들어갑니다.`; return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const top = $('wk_who').value.trim();
+    if (!top) { $('wk_n').textContent = '먼저 맨 왼쪽 작업자명을 적어 주세요.'; $('wk_who').focus(); return; }
+    const items = all.map(r => { const c = cur(r); return {key: r.key, ym: r.ym, cust: r.cust, pn: r.pn, item: r.item, tool: r.tool, q: r.qq, um: r.uM, ud: r.uD, nu: c.nu, diff: diffOf(r, c), m: c.m, memo: c.memo, who: c.who, when: c.when}; });
+    const now = new Date(), pad = n => String(n).padStart(2, '0'), who = top.replace(/[\\/:*?"<>|\s]+/g, '_');
+    const name = `노빅스_작업_${who}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+    const txt = JSON.stringify({who: top, made: stamp(), rows: items.length, items}, null, 1);
+    const done = msg => { savedUpto = stamp(); try { localStorage.setItem('novix_saved_upto', savedUpto); } catch (e) {} draw(); $('wk_n').textContent = msg; };
+    try { if (window.showSaveFilePicker) { const fh = await showSaveFilePicker({suggestedName: name, types: [{description: '노빅스 작업 파일', accept: {'application/json': ['.json']}}]}); const w = await fh.createWritable(); await w.write(txt); await w.close(); done(`${items.length}줄 전부 저장함 → 이 파일이 국내 해외 노빅스개발\\노빅스_체크 폴더에 있으면 다음에 노빅스를 만들 때 들어갑니다.`); return; } } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = name; a.click();
-    $('wk_n').textContent = `${items.length}줄 → 내려받기 폴더에 ${name} 저장됨. 국내 해외 노빅스개발\\노빅스_체크 폴더로 옮겨 주세요.`;
+    done(`${items.length}줄 전부 → 내려받기 폴더에 ${name} 저장됨. 국내 해외 노빅스개발\\노빅스_체크 폴더로 옮겨 주세요.`);
   };
   draw();
 })();
@@ -429,7 +439,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 <li>위 메뉴에서 보고 싶은 것을 누릅니다. 표마다 <b>찾기</b>(거래처·품번·품명), <b>달</b>, <b>거래처</b>로 고를 수 있습니다.</li>
 <li><b>엑셀로 받기</b>를 누르면 지금 보이는 줄만 엑셀(CSV)로 받습니다 — 노빅스에 올리거나 보고서에 붙일 때 씁니다.</li>
 <li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
-<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 네모 칸(단가 소급·불량·다음 달 이월·같은 제품·확인 끝)과 메모를 남기는 곳. 체크는 그 PC에 바로 기억되고, <b>체크 저장</b>으로 받은 파일을 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더에 넣으면 다음에 만들 때 모두에게 보임(엑셀 '사람 체크' 시트).</li>
+<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 네모 칸(단가 소급·불량·다음 달 이월·같은 제품·확인 끝)·바꿀 단가·메모·작업자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>으로 받은 파일을 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더에 넣으면 다음에 만들 때 모두에게 보임(엑셀 '사람 체크' 시트).</li>
 <li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
 <li>새 달이 끝나면 '노빅스_전체.ps1 -YM YYYYMM'을 한 번 실행하면 이 페이지가 다시 만들어집니다.</li></ol></div>
 <h2>말 풀이</h2><div class="box"><ul>
