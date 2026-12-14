@@ -25,6 +25,8 @@ details.fold[open] summary{margin-bottom:4px}
 .tw{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;background:#fff}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #edf0f4;padding:6px 8px;vertical-align:top;text-align:left}
 th{position:sticky;top:0;background:#eef2f8;z-index:1;font-weight:600;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
+th.c,td.c{text-align:center}
+table.fit{width:auto} table.fit th,table.fit td{padding:6px 14px}
 tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.tot td{font-weight:700;background:#f2f5f9}
 .neg{color:var(--red)}.wk-ch td{background:#fff8e1}.wk-un td{box-shadow:inset 3px 0 0 #e67e22}.wk-ok td{background:#eef8f0}td.cb{text-align:center}td.cb input{width:17px;height:17px;cursor:pointer}input.memo{width:180px;padding:4px 6px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
@@ -23997,7 +23999,7 @@ const S = JSON.parse(document.getElementById('summ').textContent);
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
 const AMR = JSON.parse(document.getElementById('amrd').textContent);
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
-const MADE = '2026-12-14 16:07';
+const MADE = '2026-12-14 16:17';
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -24071,11 +24073,15 @@ const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
 // ---------- 메뉴 ----------
-const TABS = [['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['home', 'MES와 매출 대조'],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검', retroRows.length], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
+const TABS = [['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['home', 'MES와 매출 대조'],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검'], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
 const nav = document.getElementById('nav');
-nav.innerHTML = TABS.map(t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`).join('');
-function show(t) { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t)); nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); location.hash = t; window.scrollTo(0, 0); }
-nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+// 탭이 길어서: 매출액·MES와 매출 대조만 늘 보이고, 나머지는 '확인' 버튼을 누르면 아래 줄에 나옴 (2026-12-14 사용자)
+const MAIN = ['amr', 'home'], tabBtn = t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`;
+nav.innerHTML = TABS.filter(t => MAIN.includes(t[0])).map(tabBtn).join('') + `<button data-x="more" id="nav_more">확인 <span id="nav_ar">▾</span></button><div id="nav2" style="display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--line)">${TABS.filter(t => !MAIN.includes(t[0])).map(tabBtn).join('')}</div>`;
+const nav2 = document.getElementById('nav2'), navMore = document.getElementById('nav_more');
+const nav2Open = o => { nav2.style.display = o ? 'flex' : 'none'; document.getElementById('nav_ar').textContent = o ? '▴' : '▾'; };
+function show(t) { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t)); nav.querySelectorAll('button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t)); const sub = !MAIN.includes(t); navMore.classList.toggle('on', sub); if (sub) nav2Open(true); location.hash = t; window.scrollTo(0, 0); }
+nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'more') { nav2Open(nav2.style.display === 'none'); return; } show(b.dataset.t); };
 
 // ---------- MES와 매출 대조 (예전 '처음 화면') ----------
 (() => {
@@ -24151,7 +24157,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   const custs = [...new Set(all.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const box = document.createElement('div');
   box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 네모 칸 · 바꿀 단가 · 메모를 적어 주세요 (${all.length}줄)</h3>
-  <div class="tw" style="max-width:760px;margin:8px 0 14px"><table><thead><tr><th>판단</th><th class="n">줄 수</th><th>설명</th></tr></thead><tbody>${[['단가 소급', '수량은 같은데 MES 단가와 영업 단가가 다름'], ['불량', '무상 불량대체를 MES가 금액으로 넣었거나 MES 출고가 빠짐'], ['확인 필요', '수량이 안 맞거나 MES·영업 자료 중 한쪽에만 있음'], ['다음 달로 넘김', 'MES는 이번 달 출고, 영업은 다음 달 매출로 잡음'], ['소급 계산 불일치', '영업이 넣은 소급 줄이 지난 시트의 판 수량 × 1개당 차이로 계산 불일치 (불량을 소급으로 넣었는지 확인)'], ['반품 섞임', '불량 반품 줄에 반품 말고 다른 것(소급 등)이 섞여 있음']].map(([k, d]) => `<tr><td><span class="tag ${k === '단가 소급' ? 't-price' : k === '불량' ? 't-bad' : 't-chk'}">${k}</span></td><td class="n"><b>${all.filter(r => r.tool === k).length}</b></td><td>${d}</td></tr>`).join('')}<tr class="tot"><td>합계</td><td class="n">${all.length}</td><td></td></tr></tbody></table></div>
+  <div class="tw" style="max-width:760px;margin:8px 0 14px"><table><thead><tr><th>판단</th><th class="n">줄 수</th><th class="c">설명</th></tr></thead><tbody>${[['단가 소급', '수량은 같은데 MES 단가와 영업 단가가 다름'], ['불량', '무상 불량대체를 MES가 금액으로 넣었거나 MES 출고가 빠짐'], ['확인 필요', '수량이 안 맞거나 MES·영업 자료 중 한쪽에만 있음'], ['다음 달로 넘김', 'MES는 이번 달 출고, 영업은 다음 달 매출로 잡음'], ['소급 계산 불일치', '영업이 넣은 소급 줄이 지난 시트의 판 수량 × 1개당 차이로 계산 불일치 (불량을 소급으로 넣었는지 확인)'], ['반품 섞임', '불량 반품 줄에 반품 말고 다른 것(소급 등)이 섞여 있음']].map(([k, d]) => `<tr><td><span class="tag ${k === '단가 소급' ? 't-price' : k === '불량' ? 't-bad' : 't-chk'}">${k}</span></td><td class="n"><b>${all.filter(r => r.tool === k).length}</b></td><td>${d}</td></tr>`).join('')}<tr class="tot"><td>합계</td><td class="n">${all.length}</td><td></td></tr></tbody></table></div>
   <div id="wk_mb" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px"><button class="btn wkm" data-wm="" style="font-weight:700">전체 ${all.length}줄</button>${[...new Set(all.map(r => r.ym))].sort().map(m => `<button class="btn wkm" data-wm="${m}">${mlab(m)} ${all.filter(r => r.ym === m).length}줄</button>`).join('')}</div>
   <div class="tool"><b>작업자명</b> <input id="wk_who" placeholder="작업자명 (예: 영업 홍길동)" style="min-width:190px;border:2px solid var(--blue)">
    <select id="wk_m"><option value="">모든 달</option>${[...new Set(all.map(r => r.ym))].sort().map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}</select>
@@ -24248,18 +24254,18 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
    <div class="card blue"><div class="k">매출액 합계 (아마란스)</div><div class="v">${won(sumOk(x => x.dom.amr + x.exp.amr))}원</div><div class="s">국내 + 해외</div></div>
    <div class="card ${A.some(x => !x.partial && x.status !== '맞음') ? 'red' : 'grn'}"><div class="k">아마란스와 일치</div><div class="v">${ok.length} / ${A.length - part.length}달 일치</div><div class="s">${part.length ? part.map(x => x.m + '월').join(', ') + ' 분개장 기다림' : '모든 달 맞춰 봄'}</div></div>
   </div>
-  <h3>달마다</h3><div class="tw"><table><thead><tr><th>월</th><th class="n">국내매출 (아마란스)</th><th class="n">해외매출 (아마란스)</th><th class="n">합계 (아마란스)</th><th>일치</th><th class="n">모아보기 국내매출</th><th class="n">국내 차이 (이유)</th><th class="n">회계 해외매출</th><th class="n">해외 차이</th><th class="n">설명 안 됨</th><th>사람이 정한 것</th></tr></thead><tbody>`;
+  <h3>달마다</h3><div class="tw" style="display:inline-block;max-width:100%"><table class="fit"><thead><tr><th>월</th><th class="n">국내매출 (아마란스)</th><th class="n">해외매출 (아마란스)</th><th class="n">합계 (아마란스)</th><th class="c">일치</th><th class="n">모아보기 국내매출</th><th class="n">국내 차이 (이유)</th><th class="n">회계 해외매출</th><th class="n">해외 차이</th><th class="n">설명 안 됨</th><th>사람이 정한 것</th></tr></thead><tbody>`;
   for (const x of A) {
     const p = x.partial;
-    h += `<tr><td>${x.m}월</td><td class="n">${p ? '<span class="muted">(' + won(x.dom.amr) + ')</span>' : won(x.dom.amr)}</td><td class="n">${p ? '<span class="muted">(' + won(x.exp.amr) + ')</span>' : won(x.exp.amr)}</td><td class="n">${p ? '' : won(x.dom.amr + x.exp.amr)}</td><td>${stTag(x)}</td><td class="n">${won(x.dom.ours)}</td><td class="${cls(p ? 0 : x.dom.diff)}">${p ? '' : won(x.dom.diff) + ` <span class="small muted">(${x.dom.why.length}건)</span>`}</td><td class="n">${won(x.exp.ours)}</td><td class="${cls(p ? 0 : x.exp.diff)}">${p ? '' : won(x.exp.diff)}</td><td class="n">${p ? '' : (x.dom.unexplained || x.exp.unexplained ? '<b class="neg">' + won(x.dom.unexplained + x.exp.unexplained) + '</b>' : '0')}</td><td class="small">${x.notes.length ? x.notes.length + '건' : ''}</td></tr>`;
+    h += `<tr><td>${x.m}월</td><td class="n">${p ? '<span class="muted">(' + won(x.dom.amr) + ')</span>' : won(x.dom.amr)}</td><td class="n">${p ? '<span class="muted">(' + won(x.exp.amr) + ')</span>' : won(x.exp.amr)}</td><td class="n">${p ? '' : won(x.dom.amr + x.exp.amr)}</td><td class="c">${stTag(x)}</td><td class="n">${won(x.dom.ours)}</td><td class="${cls(p ? 0 : x.dom.diff)}">${p ? '' : won(x.dom.diff) + ` <span class="small muted">(${x.dom.why.length}건)</span>`}</td><td class="n">${won(x.exp.ours)}</td><td class="${cls(p ? 0 : x.exp.diff)}">${p ? '' : won(x.exp.diff)}</td><td class="n">${p ? '' : (x.dom.unexplained || x.exp.unexplained ? '<b class="neg">' + won(x.dom.unexplained + x.exp.unexplained) + '</b>' : '0')}</td><td class="small">${x.notes.length ? x.notes.length + '건' : ''}</td></tr>`;
   }
   h += `</tbody></table></div><p class="small muted">괄호 안 금액 = 아직 다 안 들어온 분개장의 금액(참고). 국내 차이 = 아마란스 − 모아보기, 아래 달별 표에서 이유를 한 줄씩 볼 수 있습니다.</p>
-  <h3>달별로 보기 — 모아보기에서 아마란스까지</h3><div class="mon" id="am"></div><div id="ab"></div>`;
+  <h3>달별 모아보기</h3><div class="mon" id="am"></div><div id="ab"></div>`;
   el.innerHTML = h;
   const am = el.querySelector('#am'), ab = el.querySelector('#ab');
   am.innerHTML = A.map(x => `<button data-m="${x.m}">${x.m}월</button>`).join('');
   const steps = (title, startLbl, x, endLbl) => {
-    let s = `<h3>${title}</h3><div class="tw"><table class="steps"><thead><tr><th>단계</th><th>거래처</th><th class="n">금액 (원)</th><th>왜 다른가 (쉬운 설명)</th></tr></thead><tbody><tr class="start"><td>출발: ${startLbl}</td><td></td><td class="n">${won(x.ours)}</td><td></td></tr>`;
+    let s = `<h3>${title}</h3><div class="tw"><table class="steps"><thead><tr><th>단계</th><th>거래처</th><th class="n">금액 (원)</th><th class="c">설명</th></tr></thead><tbody><tr class="start"><td>출발: ${startLbl}</td><td></td><td class="n">${won(x.ours)}</td><td></td></tr>`;
     for (const w of x.why) s += `<tr class="${w.red ? 'l2' : ''}"><td>${w.red ? '<span class="tag t-bad">설명 안 됨</span>' : esc(w.kind)}</td><td>${esc(w.cust)}</td><td class="${cls(w.a)}">${won(w.a)}</td><td class="why">${esc(w.text)}</td></tr>`;
     if (!x.why.length) s += `<tr><td colspan="4" class="muted">차이 없음</td></tr>`;
     const t = x.ours + sum(x.why, w => w.a);
@@ -24335,12 +24341,12 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
     const m = D.find(x => x.ym === ym); bm.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.y) === ym));
     const tot = m.mesTot + sum(m.steps, s => s.amount);
     let h = `<div class="box">일별마감 파일: ${esc(m.dailyFolder)} 폴더 '${esc(m.dailyFile)}' ${esc(m.dailySheet)} 시트 · MES ${m.mesRows}줄 · 일별마감 ${m.dailyRows}줄 · 짝 ${m.counts.all}개 (같음 ${m.counts.same} · 다르지만 정상 ${m.counts.ok} · 확인 ${m.counts.check}) · 만든 때 ${esc(m.made)}</div>
-      <div class="tw"><table class="steps"><thead><tr><th>단계</th><th class="n">금액 (원)</th><th>쉬운 설명</th></tr></thead><tbody><tr class="start"><td>출발: MES ${mlab(ym)} 국내 출고</td><td class="n">${won(m.mesTot)}</td><td>MES에 ${mlab(ym)} 출고로 적힌 국내 ${m.mesRows}줄 (신코·코마츠 포함)</td></tr>`;
+      <div class="tw"><table class="steps"><thead><tr><th>단계</th><th class="n">금액 (원)</th><th class="c">설명</th></tr></thead><tbody><tr class="start"><td>출발: MES ${mlab(ym)} 국내 출고</td><td class="n">${won(m.mesTot)}</td><td>MES에 ${mlab(ym)} 출고로 적힌 국내 ${m.mesRows}줄 (신코·코마츠 포함)</td></tr>`;
     for (const s of m.steps) h += `<tr class="${s.lvl === 2 ? 'l2' : ''}"><td>${esc(s.label)}</td><td class="${cls(s.amount)}">${won(s.amount)}</td><td>${esc(s.desc)}</td></tr>`;
     h += `<tr class="end"><td>도착: 영업 ${mlab(ym)} 매출</td><td class="n">${won(tot)}</td><td>${Math.abs(tot - m.saleTot) < 1 ? '일치' : '<b class="neg">불일치!</b>'} — 국내 ${won(m.saleDom)} + 신코·코마츠 ${won(m.saleJp)}</td></tr></tbody></table></div>`;
     const keys = m.steps.map(s => s.key);
-    h += `<h3>거래처별</h3><div class="tw"><table><thead><tr><th>거래처</th><th class="n">MES 출고</th>${m.steps.map(s => `<th class="n">${esc(s.short)}</th>`).join('')}<th class="n">영업 매출</th><th>일치</th></tr></thead><tbody>`;
-    for (const c of m.custs) { const t = c.mes + sum(keys, k => c.b[k] || 0); h += `<tr><td>${esc(c.name)}${c.dname && c.dname !== c.name ? `<div class="small muted">영업: ${esc(c.dname)}</div>` : ''}</td><td class="n">${won(c.mes)}</td>${keys.map(k => `<td class="${cls(c.b[k] || 0)}">${c.b[k] ? won(c.b[k]) : ''}</td>`).join('')}<td class="n">${won(c.sale)}</td><td>${Math.abs(t - c.sale) < 1 ? '일치' : '<b class="neg">불일치</b>'}</td></tr>`; }
+    h += `<h3>거래처별</h3><div class="tw"><table><thead><tr><th>거래처</th><th class="n">MES 출고</th>${m.steps.map(s => `<th class="n">${esc(s.short)}</th>`).join('')}<th class="n">영업 매출</th><th class="c">일치</th></tr></thead><tbody>`;
+    for (const c of m.custs) { const t = c.mes + sum(keys, k => c.b[k] || 0); h += `<tr><td>${esc(c.name)}${c.dname && c.dname !== c.name ? `<div class="small muted">영업: ${esc(c.dname)}</div>` : ''}</td><td class="n">${won(c.mes)}</td>${keys.map(k => `<td class="${cls(c.b[k] || 0)}">${c.b[k] ? won(c.b[k]) : ''}</td>`).join('')}<td class="n">${won(c.sale)}</td><td class="c">${Math.abs(t - c.sale) < 1 ? '일치' : '<b class="neg">불일치</b>'}</td></tr>`; }
     h += `</tbody></table></div>`;
     bb.innerHTML = h;
   }
