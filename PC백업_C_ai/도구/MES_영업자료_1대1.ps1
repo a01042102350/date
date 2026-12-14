@@ -492,7 +492,7 @@ foreach ($x in $res) {
   }
 }
 $mesTot = [double](($mes | measure A -Sum).Sum); $saleTot = [double]((@($daily | ? { $_.Cat -notin 'carry', 'bad' }) | measure A -Sum).Sum)
-"다리 표: MES {0:N0} + 합 {1:N0} = {2:N0} / 영업 이번 달 매출 {3:N0}" -f $mesTot, (($bk.Values | measure -Sum).Sum), ($mesTot + ($bk.Values | measure -Sum).Sum), $saleTot
+"다리 표(원 미만 반올림 전, 1원쯤 다를 수 있음 — 원 단위 점검은 아래에서 함): MES {0:N0} + 합 {1:N2} = {2:N2} / 영업 이번 달 매출 {3:N2}" -f $mesTot, (($bk.Values | measure -Sum).Sum), ($mesTot + ($bk.Values | measure -Sum).Sum), $saleTot
 $bk.GetEnumerator() | % { "  {0} {1:N0}" -f $_.Key, $_.Value }
 $jpK = @($groups.Keys | ? { $_ -match '^(신코|코마츠)$' })
 $saleDom = [double]((@($daily | ? { $_.Cat -notin 'carry', 'bad' -and $jpK -notcontains $_.Key }) | measure A -Sum).Sum)
