@@ -6,7 +6,7 @@ $yy = [math]::Floor($YM / 100); $mNo = $YM % 100; $nextNo = $mNo % 12 + 1; $prev
 function Num($x) { $d = 0.0; if ([double]::TryParse(("$x" -replace ',', ''), [ref]$d)) { $d } else { $null } }
 function PK($x) { ("$x" -replace '[^A-Za-z0-9]', '').ToUpper() }
 $kNorm = { param($x) (("$x" -replace '\(주\)|㈜|（주）|주식회사|\(유\)|\s', '' -replace '에스앤티', 'SNT' -replace '디엔솔루션즈', 'DN솔루션즈' -replace '^STX엔진방산$', 'STX엔진제1사업장').ToUpper()) }
-function DT($n) { if ($n) { [DateTime]::FromOADate($n).ToString('M/d') } else { '' } }
+function DT($n) { if ($n) { [DateTime]::FromOADate($n).ToString('M"/"d') } else { '' } }
 
 $xl = New-Object -ComObject Excel.Application
 $xl.Visible = $false; $xl.DisplayAlerts = $false; $xl.AskToUpdateLinks = $false
@@ -278,53 +278,164 @@ $chkRows = Build-Rows @($res | ? { $_.Lvl -eq 2 })
 $cnt = @{ Same = @($res | ? { $_.Lvl -eq 0 }).Count; Ok = @($res | ? { $_.Lvl -eq 1 }).Count; Chk = @($res | ? { $_.Lvl -eq 2 }).Count }
 "짝: 전체 $($res.Count) / 같음 $($cnt.Same) / 다르지만 정상 $($cnt.Ok) / 확인 부탁 $($cnt.Chk)"
 $res | % { [pscustomobject]@{ 거래처 = $_.Cust; 결과 = $_.Kind; 단계 = $_.Lvl; MES = (($_.Ms | % { "$($_.Row)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A)" }) -join ' ; '); 영업 = (($_.Ds | % { "$($_.R)행 $(DT $_.D) $($_.Pn) [$($_.Nm)] $($_.Q)x$($_.U)=$($_.A) [$($_.Cat)]" }) -join ' ; '); 설명 = $_.Why } } | Export-Csv -LiteralPath (Join-Path (Split-Path $PSCommandPath) '1대1_점검.csv') -NoTypeInformation -Encoding UTF8
+# ---------- 다리 표: MES 11월 출고 → (더하고 빼기) → 영업 11월 매출 ----------
+$bk = [ordered]@{ carry = 0.0; prev = 0.0; ret = 0.0; retro = 0.0; etc = 0.0; jp = 0.0; rep = 0.0; check = 0.0; mesonly = 0.0; dayonly = 0.0; other = 0.0; bad = 0.0 }
+$bkC = @{}   # 거래처별
+function AddB($g, $k, $v) { if ([math]::Abs($v) -lt 0.5) { return }; $script:bk[$k] += $v; if (-not $script:bkC.Contains($g)) { $script:bkC[$g] = [ordered]@{} }; if (-not $script:bkC[$g].Contains($k)) { $script:bkC[$g][$k] = 0.0 }; $script:bkC[$g][$k] += $v }
+foreach ($x in $res) {
+  $daC = [double]((@($x.Ds | ? { $_.Cat -eq 'carry' }) | measure A -Sum).Sum); $daB = [double]((@($x.Ds | ? { $_.Cat -eq 'bad' }) | measure A -Sum).Sum)
+  if ($x.Ms.Count -and $x.Ds.Count) {
+    $df = $x.DA - $x.MA
+    $k = if ($x.Lvl -eq 2) { 'check' } elseif ($x.Jp -and $x.Kind -ne '교체품') { 'jp' } elseif ($x.Kind -eq '교체품') { 'rep' } else { 'other' }
+    AddB $x.G $k $df; AddB $x.G 'carry' (-$daC); AddB $x.G 'bad' (-$daB)
+  } elseif ($x.Ms.Count) { AddB $x.G 'mesonly' (-$x.MA) }
+  else {
+    $d = $x.Ds[0]
+    if ($d.Cat -in 'carry', 'bad') { continue }
+    $k = switch -regex ($x.Kind) { '^반품' { 'ret' } '소급' { 'retro' } '금형|비용|선급금' { 'etc' } '출고분' { 'prev' } default { 'dayonly' } }
+    AddB $x.G $k $x.DA
+  }
+}
+$mesTot = [double](($mes | measure A -Sum).Sum); $saleTot = [double]((@($daily | ? { $_.Cat -notin 'carry', 'bad' }) | measure A -Sum).Sum)
+"다리 표: MES {0:N0} + 합 {1:N0} = {2:N0} / 영업 11월 매출 {3:N0}" -f $mesTot, (($bk.Values | measure -Sum).Sum), ($mesTot + ($bk.Values | measure -Sum).Sum), $saleTot
+$bk.GetEnumerator() | % { "  {0} {1:N0}" -f $_.Key, $_.Value }
+$jpK = @($groups.Keys | ? { $_ -match '^(신코|코마츠)$' })
+$saleDom = [double]((@($daily | ? { $_.Cat -notin 'carry', 'bad' -and $jpK -notcontains $_.Key }) | measure A -Sum).Sum)
+"영업 11월 매출 중 국내(신코·코마츠 뺌): {0:N0}" -f $saleDom
 if ($env:ONLY_CSV) { return }
 
 $xl = New-Object -ComObject Excel.Application
 $xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -lt 3) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
-  $s1 = $wb.Worksheets.Item(1); $s1.Name = '요약'
+  $s1 = $wb.Worksheets.Item(1); $s1.Name = '쉽게 보기'
   $s2 = $wb.Worksheets.Item(2); $s2.Name = '확인 부탁 (다른 것만)'
   $s3 = $wb.Worksheets.Item(3); $s3.Name = '1대1 전체'
   Write-Sheet $s2 "$($yy)년 $mLab MES ↔ 영업 일별마감 — 확인 부탁드릴 것 $($cnt.Chk)건" "노란 칸 = MES와 영업 자료가 달라서 어느 쪽이 맞는지 확인이 필요한 것. 왼쪽(파랑) = MES, 가운데(녹색) = 영업 일별마감 $($dSheet) 시트." $chkRows
   Write-Sheet $s3 "$($yy)년 $mLab MES ↔ 영업 일별마감 — 한 줄씩 맞춘 전체 ($($res.Count)건)" "색 없음 = 같음 / 연한 파랑 = 다르지만 정상(이월·반품·소급·$pLab 출고분 등) / 노랑 = 확인 부탁. 같은 번호에 여러 줄 = 한쪽이 나눠 적은 것(합계로 맞춤)." $allRows
 
-  # 요약 시트
-  $s1.Cells.Font.Name = '맑은 고딕'; $s1.Cells.Font.Size = 10
-  $sumL = New-Object Collections.ArrayList
-  [void]$sumL.Add(@("$($yy)년 $mLab MES 출고 ↔ 영업 일별마감 한 줄씩 맞춰 보기", '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@("만든 날 $((Get-Date).ToString('yyyy-MM-dd')) · MES = 노빅스 결과 파일 mes$($mNo)월 시트(국내, 신코·코마츠 포함) · 영업 = $($yy)년 일별마감list $dSheet 시트", '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@('', '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@('읽는 법', '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@("· MES 출고 한 줄과 영업 일별마감 한 줄을 같은 거래처·같은 품번(품번이 서로 들어 있으면 같은 품목)·수량·날짜로 짝지었습니다.", '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@("· 한쪽이 여러 줄로 나눠 적은 경우(예: MES 1줄 216개 = 영업 2줄 108개+108개)는 수량 합으로 짝지었습니다.", '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@("· 같음 $($cnt.Same)건 / 다르지만 정상 $($cnt.Ok)건(이월·반품·단가 소급·$pLab 출고분·금형비 등) / 확인 부탁 $($cnt.Chk)건 → '확인 부탁 (다른 것만)' 시트", '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@('', '', '', '', '', '', '', '', '', ''))
-  [void]$sumL.Add(@('거래처', 'MES 줄 수', "MES 금액 ($mLab 출고)", '영업 줄 수', "영업 금액 ($dSheet 시트 전체: 반품·이월·지난달 출고분 포함)", '같음', '다르지만 정상', '확인 부탁', '확인 부탁 금액 차이 (영업−MES)', '확인 부탁 내용'))
-  $hdrRow = $sumL.Count
-  foreach ($gk in $groups.Keys) {
-    $g = $groups[$gk]; $rs = @($res | ? { $_.G -eq $gk })
-    $kinds = @($rs | ? { $_.Lvl -eq 2 } | group Kind | % { "$($_.Name) $($_.Count)" }) -join ', '
-    $nm = if ($g.M.Count -and $g.DName -and (& $kNorm $g.DName) -ne $gk) { "$($g.Name) (영업: $($g.DName))" } else { $g.Name }
-    $chkA = [math]::Round([double]((@($rs | ? { $_.Lvl -eq 2 }) | % { $_.DA - $_.MA } | measure -Sum).Sum), 0)
-    [void]$sumL.Add(@($nm, $g.M.Count, [math]::Round([double](($g.M | measure A -Sum).Sum), 0), $g.D.Count, [math]::Round([double](($g.D | measure A -Sum).Sum), 0), @($rs | ? { $_.Lvl -eq 0 }).Count, @($rs | ? { $_.Lvl -eq 1 }).Count, @($rs | ? { $_.Lvl -eq 2 }).Count, $(if (@($rs | ? { $_.Lvl -eq 2 }).Count) { $chkA } else { $null }), $kinds))
+  # ---------- 쉽게 보기 (첫 시트) ----------
+  $ws = $s1; $ws.Cells.Font.Name = '맑은 고딕'; $ws.Cells.Font.Size = 11
+  function W($r, $c, $v) { $a = New-Object 'object[,]' 1, 1; $a[0,0] = $v; $ws.Cells.Item($r, $c).Value2 = $a }
+  function WF($r, $c, $f) { $ws.Cells.Item($r, $c).Formula = $f }
+  function MG($r, $c1, $c2) { $rg = $ws.Range($ws.Cells.Item($r, $c1), $ws.Cells.Item($r, $c2)); $rg.Merge(); $rg.WrapText = $true; $rg.VerticalAlignment = -4108 }
+  function Sec($r, $text) { W $r 1 $text; $ws.Cells.Item($r, 1).Font.Bold = $true; $ws.Cells.Item($r, 1).Font.Size = 13; $ws.Cells.Item($r, 1).Font.Color = 0x7F3F1F }
+  function Box($r1, $r2, $c2) { $rg = $ws.Range($ws.Cells.Item($r1, 1), $ws.Cells.Item($r2, $c2)); $rg.Borders.LineStyle = 1; $rg.Borders.Color = 0xA6A6A6 }
+  function Hd($r, $c2) { $rg = $ws.Range($ws.Cells.Item($r, 1), $ws.Cells.Item($r, $c2)); $rg.Font.Bold = $true; $rg.Interior.Color = 0xE0E0E0; $rg.HorizontalAlignment = -4108; $rg.VerticalAlignment = -4108; $rg.WrapText = $true }
+  $widths = @(22, 30, 17, 17, 17, 17, 17, 17, 17, 17, 18, 9); for ($j = 0; $j -lt 12; $j++) { $ws.Columns.Item($j + 1).ColumnWidth = $widths[$j] }
+  $saleJp = $saleTot - $saleDom
+  W 1 1 "$($yy)년 $mLab MES 출고 ↔ 영업 일별마감 — 쉽게 보기"; $ws.Cells.Item(1,1).Font.Size = 16; $ws.Cells.Item(1,1).Font.Bold = $true
+  W 2 1 "만든 날 $((Get-Date).ToString('yyyy-MM-dd')) · 국내 거래처(신코·코마츠 포함) · 자세한 줄은 '확인 부탁 (다른 것만)'·'1대1 전체' 시트"; $ws.Cells.Item(2,1).Font.Color = 0x808080
+
+  $r = 4; Sec $r '1. 두 자료가 뭔가요?'
+  $r++; W $r 1 'MES'; MG $r 2 12 | Out-Null; W $r 2 "공장에서 물건이 나간 기록. $($mLab)에 트럭에 실려 나간 것만 있음. 반품은 적지 않음."
+  $r++; W $r 1 '영업 일별마감'; MG $r 2 12 | Out-Null; W $r 2 "국내영업이 세금계산서를 끊으려고 적는 표($dSheet 시트). $($mLab)에 계산서를 끊은 것 = $mLab 매출. 지난달에 나갔는데 이번 달에 계산서 끊은 것, 반품, 단가 소급도 여기 들어감."
+  $r++; W $r 1 '왜 금액이 다른가'; MG $r 2 12 | Out-Null; W $r 2 "MES는 '언제 나갔나', 영업은 '언제 계산서를 끊었나'라서 금액이 대부분 다름 — 이건 정상. 아래 계단에서 이유별로 더하고 빼면 1원도 안 틀리고 맞음. 진짜 이상한 건 ⑧번(노란색)뿐."; $null = "(MES)와 '언제 계산서를 끊었나'(영업)가 달라서 대부분 다름 — 이건 정상. 아래 계단에서 이유별로 더하고 빼면 1원도 안 틀리고 맞음. 진짜 이상한 건 ⑧번(노란색)뿐."
+  foreach ($k in 5..7) { $ws.Cells.Item($k, 1).Font.Bold = $true; $ws.Rows.Item($k).RowHeight = 33 }
+  Box 5 7 12
+
+  $r = 9; Sec $r "2. MES 금액에서 출발해서 영업 매출까지 (계단)"
+  $r++; W $r 1 '단계'; MG $r 1 2 | Out-Null; W $r 3 '금액 (원)'; W $r 4 '쉬운 설명'; MG $r 4 10 | Out-Null; W $r 11 '영업에 물어볼까?'; Hd $r 11
+  $steps = @(
+    @('출발: MES 11월에 나간 물건', $mesTot, "MES에 $mLab 출고로 적힌 국내 $($mes.Count)줄의 금액", '', 0),
+    @('① 11월에 나갔지만 계산서는 12월', $bk.carry, "물건은 $($mLab)에 나갔는데 영업이 '$nLab 이월'로 넘김 → $nLab 매출. 빼야 함", '아니요 (정상)', 1),
+    @('② 10월 이전에 나갔는데 계산서는 11월', $bk.prev, "지난달(또는 그 전)에 나간 물건을 $($mLab)에 계산서 끊음. MES에는 나간 달에 있으니 이번 달 MES엔 없음. 더해야 함", '아니요 (정상)', 1),
+    @('③ 반품', $bk.ret, '돌아온 물건(마이너스). MES에는 반품을 안 적음', '아니요 (정상)', 1),
+    @('④ 단가 소급', $bk.retro, '이미 판 물건의 단가를 나중에 고쳐 차액만 청구·차감 (명화 −1,999,128 등)', '아니요 (정상)', 1),
+    @('⑤ 물건 없이 청구한 것', $bk.etc, '금형비·목형(두원 77,805,000 등)·비용 정산(현대로템 ESC 등). 물건이 안 나가니 MES에 없음', '아니요 (정상)', 1),
+    @('⑥ 신코·코마츠 환율 차이', $bk.jp, 'MES는 1엔 = 8.5원으로 고정 계산, 영업은 실제 그날 환율. 엔화 금액은 맞음 (신코는 출하마다 엔화 단가도 조금씩 다름)', '아니요 (정상)', 1),
+    @('⑦ 신코 교체품', $bk.rep, '교체품(Replacement)은 MES 금액이 0인데 영업은 청구 — 참고', '참고', 1),
+    @('⑧ MES와 영업이 정말 다른 것', $bk.check, 'MES 단가가 틀리거나, 불량대체(무상)가 MES에 금액으로 들어간 것 등 → 아래 3번 표', '★ 예 — 이것만', 2)
+  )
+  $r0 = $r + 1
+  foreach ($s in $steps) { $r++; W $r 1 $s[0]; MG $r 1 2 | Out-Null; W $r 3 ([math]::Round([double]$s[1], 0)); W $r 4 $s[2]; MG $r 4 10 | Out-Null; W $r 11 $s[3]; $ws.Rows.Item($r).RowHeight = 33
+    if ($s[4] -eq 2) { $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Interior.Color = 0x99FFFF; $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Font.Bold = $true }
+    elseif ($s[4] -eq 0) { $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Font.Bold = $true; $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Interior.Color = 0xF2E6DC } }
+  $r++; W $r 1 '도착: 영업 11월 매출'; MG $r 1 2 | Out-Null; WF $r 3 "=SUM(C$($r0):C$($r - 1))"
+  W $r 4 ("국내 {0:N0}원 (11월 국내매출 자동전표·세금계산서 금액과 같음) + 신코·코마츠 {1:N0}원" -f $saleDom, $saleJp); MG $r 4 10 | Out-Null
+  W $r 11 $(if ([math]::Abs($saleTot - ($mesTot + ($bk.Values | measure -Sum).Sum)) -lt 1) { '맞음 (1원도 안 틀림)' } else { '안 맞음!' })
+  $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Font.Bold = $true; $ws.Range($ws.Cells.Item($r,1), $ws.Cells.Item($r,11)).Interior.Color = 0xD9EFE2; $ws.Rows.Item($r).RowHeight = 33
+  $ws.Range("C$($r0):C$r").NumberFormat = '#,##0'; Box ($r0 - 1) $r 11
+  $ws.Range("A$($r0):B$r").VerticalAlignment = -4108; $ws.Range("C$($r0):C$r").VerticalAlignment = -4108; $ws.Range("K$($r0):K$r").VerticalAlignment = -4108; $ws.Range("K$($r0):K$r").HorizontalAlignment = -4108
+
+  # 3. 영업에 물어볼 것 (거래처·품목별)
+  $chk = @($res | ? { $_.Lvl -eq 2 })
+  $r += 2; Sec $r ("3. 영업에 물어볼 것 — {0}곳, 금액 차이 합계 {1:N0}원 (영업 − MES)" -f @($chk | % Cust | select -Unique).Count, [math]::Round([double](($chk | % { $_.DA - $_.MA } | measure -Sum).Sum), 0))
+  $r++; W $r 1 '거래처'; W $r 2 '품목'; W $r 3 '무엇이 다른가'; MG $r 3 4 | Out-Null; W $r 5 'MES에는'; MG $r 5 6 | Out-Null; W $r 7 '영업 자료에는'; MG $r 7 8 | Out-Null; W $r 9 '금액 차이 (영업 − MES)'; W $r 10 '물어볼 말'; MG $r 10 12 | Out-Null; Hd $r 12; $ws.Rows.Item($r).RowHeight = 33
+  $q1 = $r + 1
+  function Desc($rows, $isM) {
+    $isB = { param($o) ((-not $isM -and $o.Bd) -or ($isM -and $o.Blank)) }
+    $o = foreach ($gq in @(@($rows | ? { -not (& $isB $_) }) | group { "$($_.U)" })) { "{0:N0}개 × {1:N0}원 ({2})" -f [double](($gq.Group | measure Q -Sum).Sum), [double]$gq.Name, (@($gq.Group | % { DT $_.D } | select -Unique) -join '·') }
+    $bdR = @($rows | ? { & $isB $_ }); if ($bdR.Count) { $o = @($o) + @("불량대체(0원) {0:N0}개 ({1})" -f [double](($bdR | measure Q -Sum).Sum), (@($bdR | % { DT $_.D } | select -Unique) -join '·')) }
+    (@($o) -join "`n") }
+  foreach ($cg in @($chk | group Cust)) {
+    foreach ($ig in @($cg.Group | group { if ($_.Ms.Count) { $_.Ms[0].Nm } else { $_.Ds[0].Nm } })) {
+      $xs = @($ig.Group); $kinds = @($xs | % Kind | select -Unique)
+      $allM = @($xs | % { $_.Ms } | ? { $_ }); $allD = @($xs | % { $_.Ds } | ? { $_ })
+      $what = switch -regex ($kinds[0]) {
+        '단가' { "단가가 다름 ({0}번 출고)" -f $xs.Count }
+        '불량대체 다름' { $uMs = [double]((@($allM | ? { -not $_.Blank }) | group D | select -First 1 | % { $_.Group } | % U | measure -Sum).Sum); $uDs = [double](@($allD | ? { -not $_.Bd } | % U)[0]); '불량대체(무상)로 나간 것이 MES에는 금액으로 들어감' + $(if ([math]::Abs($uMs - $uDs) -ge 1) { " + 단가도 다름" }) + $(if ((@($allM | % D | select -Unique) -join ',') -ne (@($allD | % D | select -Unique) -join ',')) { " + 날짜도 다름" }) }
+        '영업에만' { '영업 자료엔 불량대체로 나갔는데 MES에 출고가 없음' }
+        '품번' { '품번·품명이 다름 (같은 날·수량·단가)' }
+        default { $kinds -join ', ' } }
+      $ask = switch -regex ($kinds[0]) {
+        '단가' { '어느 단가가 맞나요? MES 단가를 고쳐야 하나요?' }
+        '불량대체 다름' { '불량대체 수량·출고일이 맞나요? MES 금액을 비워야 하나요?' }
+        '영업에만' { 'MES에 출고 입력이 빠진 건가요?' }
+        '품번' { '실제로 나간 품번은 어느 쪽인가요?' }
+        default { '어느 쪽이 맞나요?' } }
+      $nmT = if ($allD.Count -and $allM.Count) { "$($allD[0].Nm)`n(품번 $($allM[0].Pn))" } elseif ($allM.Count) { "$($allM[0].Nm)`n(품번 $($allM[0].Pn))" } else { "$($allD[0].Nm)`n(품번 $($allD[0].Pn))" }
+      if ($kinds[0] -match '품번') { $nmT = "MES: $($allM[0].Nm) ($($allM[0].Pn))`n영업: $($allD[0].Nm) ($($allD[0].Pn))" }
+      if (@($allM | % Nm | select -Unique).Count -gt 1) { $nmT = (@($allM | % Nm | select -Unique) -join ' + ') + "`n(" + (@($allM | % Pn | select -Unique) -join ', ') + ')' }
+      if ($what -match '단가도') { $ask += ' 단가는 어느 쪽이 맞나요?' }; if ($what -match '날짜도') { $ask += ' 출고일은 언제가 맞나요?' }
+      $r++; W $r 1 $cg.Name; W $r 2 $nmT; W $r 3 $what; MG $r 3 4 | Out-Null
+      W $r 5 $(if ($allM.Count) { Desc $allM $true } else { '없음' }); MG $r 5 6 | Out-Null
+      W $r 7 $(if ($allD.Count) { Desc $allD $false } else { '없음' }); MG $r 7 8 | Out-Null
+      W $r 9 ([math]::Round([double](($xs | % { $_.DA - $_.MA } | measure -Sum).Sum), 0)); W $r 10 $ask; MG $r 10 12 | Out-Null
+      $lnN = [math]::Max(2, [math]::Max(@($allM | group U).Count, @($allD | group U).Count)); $ws.Rows.Item($r).RowHeight = [math]::Min(130, 17 * ($lnN + 1))
+    }
   }
-  $endRow = $sumL.Count
-  [void]$sumL.Add(@('합계', [double]$mes.Count, [math]::Round([double](($mes | measure A -Sum).Sum), 0), [double]$daily.Count, [math]::Round([double](($daily | measure A -Sum).Sum), 0), [double]$cnt.Same, [double]$cnt.Ok, [double]$cnt.Chk, [math]::Round([double]((@($res | ? { $_.Lvl -eq 2 }) | % { $_.DA - $_.MA } | measure -Sum).Sum), 0), ''))
-  $sa = New-Object 'object[,]' $sumL.Count, 10
-  for ($i = 0; $i -lt $sumL.Count; $i++) { for ($j = 0; $j -lt 10; $j++) { $sa[$i,$j] = $sumL[$i][$j] } }
-  $s1.Range($s1.Cells(1,1), $s1.Cells($sumL.Count, 10)).Value2 = $sa
-  $s1.Range('A1').Font.Size = 14; $s1.Range('A1').Font.Bold = $true; $s1.Range('A4').Font.Bold = $true
-  $hr = $s1.Range($s1.Cells($hdrRow,1), $s1.Cells($hdrRow,10)); $hr.Font.Bold = $true; $hr.Interior.Color = 0xE0E0E0; $hr.HorizontalAlignment = -4108; $hr.WrapText = $true; $hr.VerticalAlignment = -4108
-  $tb = $s1.Range($s1.Cells($hdrRow,1), $s1.Cells($sumL.Count,10)); $tb.Borders.LineStyle = 1; $tb.Borders.Color = 0xBFBFBF
-  $s1.Range($s1.Cells($sumL.Count,1), $s1.Cells($sumL.Count,10)).Font.Bold = $true; $s1.Range($s1.Cells($hdrRow + 1,9), $s1.Cells($sumL.Count,9)).NumberFormat = '#,##0'
-  $s1.Range($s1.Cells($hdrRow + 1,3), $s1.Cells($sumL.Count,3)).NumberFormat = '#,##0'; $s1.Range($s1.Cells($hdrRow + 1,5), $s1.Cells($sumL.Count,5)).NumberFormat = '#,##0'
-  for ($i = $hdrRow + 1; $i -le $endRow; $i++) { if ([double]$s1.Cells($i, 8).Value2 -gt 0) { $s1.Range($s1.Cells($i,8), $s1.Cells($i,10)).Interior.Color = 0x99FFFF } }
-  $sw = @(34, 7, 15, 7, 20, 7, 9, 8, 15, 50); for ($j = 0; $j -lt 10; $j++) { $s1.Columns.Item($j + 1).ColumnWidth = $sw[$j] }
-  $s1.Range($s1.Cells($hdrRow + 1,10), $s1.Cells($sumL.Count,10)).WrapText = $true
-  $s1.Activate(); $xl.ActiveWindow.Zoom = 100
-  $s1.PageSetup.Orientation = 2; $s1.PageSetup.Zoom = $false; $s1.PageSetup.FitToPagesWide = 1; $s1.PageSetup.FitToPagesTall = $false
+  $ws.Range("A$($q1):L$r").VerticalAlignment = -4108; $ws.Range("A$($q1):B$r").WrapText = $true; $ws.Range("I$($q1):I$r").NumberFormat = '#,##0'
+  $ws.Range("A$($q1):L$r").Interior.Color = 0xCCFFFF; Box ($q1 - 1) $r 12
+  $r++; W $r 1 '합계'; WF $r 9 "=SUM(I$($q1):I$($r - 1))"; $ws.Cells.Item($r, 9).NumberFormat = '#,##0'; $ws.Range("A$($r):L$r").Font.Bold = $true; Box $r $r 12
+
+  # 4. 거래처별 계단
+  $r += 2; Sec $r '4. 거래처별로 보면 (위 계단을 거래처마다 나눈 것)'
+  $r++; $hd4 = @('거래처', 'MES 11월 출고', '① 12월로 넘김', '② 10월 이전 출고분', '③ 반품', '④ 단가 소급', '⑤ 물건 없이 청구', '⑥ 신코·코마츠 환율', '⑦ 교체품', '⑧ 정말 다른 것', '영업 11월 매출 (결과)', '계산 맞나')
+  for ($j = 0; $j -lt 12; $j++) { W $r ($j + 1) $hd4[$j] }; Hd $r 12; $ws.Rows.Item($r).RowHeight = 33; $ws.Cells.Item($r, 10).Interior.Color = 0x66FFFF
+  $c1 = $r + 1
+  $keys = @('carry', 'prev', 'ret', 'retro', 'etc', 'jp', 'rep', 'check')
+  foreach ($gk in $groups.Keys) {
+    $g = $groups[$gk]; $r++
+    $nm = if ($g.M.Count -and $g.DName -and (& $kNorm $g.DName) -ne $gk) { "$($g.Name)`n(영업: $($g.DName))" } else { $g.Name }
+    W $r 1 $nm; W $r 2 ([math]::Round([double](($g.M | measure A -Sum).Sum), 0))
+    for ($j = 0; $j -lt 8; $j++) { $v = if ($bkC.Contains($gk) -and $bkC[$gk].Contains($keys[$j])) { [math]::Round([double]$bkC[$gk][$keys[$j]], 0) } else { $null }; if ($null -ne $v -and $v -ne 0) { W $r (3 + $j) $v } }
+    W $r 11 ([math]::Round([double]((@($g.D | ? { $_.Cat -notin 'carry', 'bad' }) | measure A -Sum).Sum), 0))
+    WF $r 12 "=IF(ABS(B$r+SUM(C$($r):J$r)-K$r)<1,""맞음"",""다름"")"
+    if ($bkC.Contains($gk) -and $bkC[$gk].Contains('check') -and [math]::Abs($bkC[$gk]['check']) -ge 0.5) { $ws.Cells.Item($r, 10).Interior.Color = 0x99FFFF }
+    if (@($res | ? { $_.G -eq $gk -and $_.Lvl -eq 2 }).Count) { $ws.Cells.Item($r, 10).Interior.Color = 0x99FFFF; $ws.Cells.Item($r, 1).Interior.Color = 0x99FFFF }
+  }
+  $r++; W $r 1 '합계'; for ($j = 2; $j -le 11; $j++) { $cl = [char](64 + $j); WF $r $j "=SUM($cl$($c1):$cl$($r - 1))" }; WF $r 12 "=IF(ABS(B$r+SUM(C$($r):J$r)-K$r)<1,""맞음"",""다름"")"
+  $ws.Range("A$($r):L$r").Font.Bold = $true; $ws.Range("A$($r):L$r").Interior.Color = 0xD9EFE2
+  $ws.Range("B$($c1):K$r").NumberFormat = '#,##0;-#,##0;'; $ws.Range("A$($c1):A$r").WrapText = $true; $ws.Range("L$($c1):L$r").HorizontalAlignment = -4108; Box ($c1 - 1) $r 12
+  $ws.Range("A$($c1):L$r").VerticalAlignment = -4108
+
+  # 5. 말 풀이
+  $r += 2; Sec $r '5. 말 풀이'
+  $words = @(
+    @('이월', "물건은 나갔는데 계산서를 다음 달에 끊는 것. 영업 자료 K열 '12월 이월'"),
+    @('반품', '고객이 돌려보낸 물건. 영업 자료에 마이너스로 적음. MES에는 없음'),
+    @('단가 소급', '단가가 바뀌어 이미 판 물건의 차액만 나중에 청구(또는 돌려줌)'),
+    @('불량대체', '불량 난 물건을 새 물건으로 바꿔 보내는 것 — 무상이라 금액 0원이어야 함'),
+    @('교체품 (Replacement)', '신코에 바꿔 보낸 물건. MES 금액 0원'),
+    @('출고Lot · NO', "MES에서 그 출고를 찾는 번호. '1대1 전체' 시트에 줄마다 있음")
+  )
+  $w1 = $r + 1
+  foreach ($w in $words) { $r++; W $r 1 $w[0]; W $r 2 $w[1]; MG $r 2 12 | Out-Null; $ws.Cells.Item($r, 1).Font.Bold = $true }
+  Box $w1 $r 12
+
+  $ws.Activate(); $xl.ActiveWindow.DisplayGridlines = $false; $xl.ActiveWindow.Zoom = 90
+  $ws.PageSetup.Orientation = 2; $ws.PageSetup.Zoom = $false; $ws.PageSetup.FitToPagesWide = 1; $ws.PageSetup.FitToPagesTall = $false
   $wb.SaveAs($Out, 51); $wb.Close($false)
   "저장: $Out"
 } finally { $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
