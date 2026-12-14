@@ -31,7 +31,7 @@ if (Test-Path -LiteralPath $idx) {
     $summ += , $o
   }
 }
-# 3) 모아보기 국내매출과 맞추기: 아트라스(국·해외, 회계 원화로 국내매출에 넣음)·사람이 정한 조정(국내기타_지정.csv, 일별마감 줄 없는 것)
+# 3) 모아보기 국내매출과 맞추기: 아트라스(국·해외, 회계 원화로 국내매출에 넣음, 영업 일별마감에는 없음)
 $adjMap = @{}
 if (Test-Path -LiteralPath $idx) {
   $secD = [regex]::Match($h, '<section class="sheet" id="as-dom"[\s\S]*?</section>').Value
@@ -40,8 +40,7 @@ if (Test-Path -LiteralPath $idx) {
     if ($c.Count -gt 12 -and $c[0] -match '^(\d{1,2})월$' -and $c[1] -match 'ATLAS|아트라스') { $mk = "$([int]$matches[1])"; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
   }
 }
-$etcF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\국내기타_지정.csv'
-if (Test-Path -LiteralPath $etcF) { foreach ($o in @(Import-Csv -LiteralPath $etcF -Encoding UTF8 | ? { -not "$($_.일별마감행)".Trim() -and $_.종류 -ne '장부 맞추기용' -and "$($_.금액)".Trim() })) { $mk = "$([int]("$($o.매출월)".Substring(4,2)))"; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; $adjMap[$mk] += , ([ordered]@{ cust = $o.거래처; a = [double]$o.금액; why = "사람이 정한 조정: $($o.사유)" }) } }
+# (6월 엘에스엠트론 불량환입 -2,166,183은 일별마감 478행 소계 안에 있어 대조 쪽에서 이미 매출 차감으로 셈 → 따로 더하지 않음)
 $adjJson = if ($adjMap.Count) { $adjMap | ConvertTo-Json -Depth 5 -Compress } else { '{}' }
 $adjJson = $adjJson.Replace('</', '<\/')
 $summJson = ($summ | ConvertTo-Json -Depth 4 -Compress); if (-not $summ.Count) { $summJson = '[]' } elseif ($summ.Count -eq 1) { $summJson = "[$summJson]" }
@@ -191,7 +190,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
     h += `<tr><td>${mlab(m.ym)}</td><td class="n">${won(sv(m.ym, '해외매출 원화'))}</td><td class="n">${won(m.saleDom)}</td><td class="n">${won(sDom(m.ym))}</td><td>${(() => { const ad = adjOf(m.ym), g = sDom(m.ym) - m.saleDom - sum(ad, x => x.a); return (g === 0 ? '맞음' : '<b class="neg">' + won(g) + '원 다름</b>') + (ad.length ? '<div class="small muted">' + ad.map(x => esc(x.cust) + ' ' + won(x.a)).join(', ') + ' 더함</div>' : ''); })()}</td><td class="n">${won(m.mesTot)}</td><td class="n">${won(m.saleTot)}</td><td class="${cls(sum(pr, r => r.a))}">${won(sum(pr, r => r.a))}</td><td class="${cls(sum(bd, r => r.a))}">${won(sum(bd, r => r.a))}</td><td class="${cls(sum(ck, r => r.a))}">${won(sum(ck, r => r.a))}</td><td class="n">${ck.length + rb.length + mx.length + nextRows.filter(r => r.ym === m.ym).length}</td><td>${rt.length ? `${rt.length - rb.length}/${rt.length} 맞음` : '없음'}</td><td class="n">${err === null ? '' : err}</td><td><a href="${m.ym}/ekfmsrj.html">결과</a></td></tr>`;
   }
   h += `<tr class="tot"><td>합계</td><td class="n">${won(exp)}</td><td class="n">${won(dom)}</td><td class="n">${won(sum(D, m => sDom(m.ym)))}</td><td></td><td class="n">${won(sum(D, m => m.mesTot))}</td><td class="n">${won(sum(D, m => m.saleTot))}</td><td class="${cls(pA)}">${won(pA)}</td><td class="${cls(bA)}">${won(bA)}</td><td class="${cls(sum(chkRows, r => r.a))}">${won(sum(chkRows, r => r.a))}</td><td class="n">${cN}</td><td>${retroRows.length - retroBad.length}/${retroRows.length}</td><td class="n">${sum(D, m => sv(m.ym, '에러'))}</td><td></td></tr></tbody></table></div>
-  <p class="small muted">'모아보기 국내매출'은 아트라스콥코(MES는 해외 출고, 세금계산서로 거래)를 회계 원화로 넣고 사람이 정한 조정(6월 엘에스엠트론 불량환입 등)을 더한 금액이라, 영업 일별마감만 본 '국내매출(일별마감)'과 그만큼 다릅니다 — '모아보기와' 칸이 그 차이를 빼고 1원까지 맞는지 보여 줍니다. 해외매출·남은 에러 = 매출 마감 결과(모아보기 index.html). 국내매출 = 영업 일별마감에서 그달 계산서를 끊은 금액(최신 일별마감 파일 기준). 단가 차이·불량·확인 필요 = 영업 매출 − MES (마이너스 = 영업이 MES보다 적음).</p>`;
+  <p class="small muted">'모아보기 국내매출'은 아트라스콥코(MES는 해외 출고, 세금계산서로 거래)를 회계 원화로 넣은 금액이라, 영업 일별마감만 본 '국내매출(일별마감)'과 그만큼 다릅니다 — '모아보기와' 칸이 그 차이를 빼고 1원까지 맞는지 보여 줍니다. 해외매출·남은 에러 = 매출 마감 결과(모아보기 index.html). 국내매출 = 영업 일별마감에서 그달 계산서를 끊은 금액(최신 일별마감 파일 기준). 단가 차이·불량·확인 필요 = 영업 매출 − MES (마이너스 = 영업이 MES보다 적음).</p>`;
   el.innerHTML = h;
 })();
 
