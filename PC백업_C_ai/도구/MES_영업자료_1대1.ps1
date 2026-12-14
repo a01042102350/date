@@ -4,12 +4,13 @@
 #   영업 확인 사항(같은 제품·LME 단가 변경)은 국내 해외 노빅스개발\MES_영업_확인.csv 에 한 줄씩.  그다음 노빅스_만들기.ps1 · 노빅스_엑셀.ps1 (또는 노빅스_전체.ps1)
 param([string]$Out, [int]$YM = 0, [string]$DailyFile, [string]$Json, [string]$ConfirmCsv = 'C:\ai\국내 해외 노빅스개발\MES_영업_확인.csv', [switch]$NoExcel)
 # 일별마감 = 영업이 가장 최근에 준 파일 하나로 모든 달을 봄 (영업이 지난달 시트를 고치기도 함 — 2026-12-14 확인: 1월 라인 1칸·7월 부경테크윈 1줄·10월 1칸)
-if (-not $DailyFile) { $DailyFile = @(Get-ChildItem -Path 'C:\ai\국내 해외 노빅스개발\2026*\2026년 일별마감list.xlsx' | sort LastWriteTime -Descending)[0].FullName }
+# (일별마감 파일은 아래에서 달을 정한 뒤 그 해 파일로 고름 — 2026-12-14 내년에도 쓰게)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 $base = "C:\ai\국내 해외 노빅스개발\$YM"
 $yy = [math]::Floor($YM / 100); $mNo = $YM % 100; $nextNo = $mNo % 12 + 1; $prevNo = ($mNo + 10) % 12 + 1
+if (-not $DailyFile) { $dfs = @(Get-ChildItem -Path "C:\ai\국내 해외 노빅스개발\$($yy)*\$($yy)년 일별마감list.xlsx" -ErrorAction SilentlyContinue | sort LastWriteTime -Descending); if (-not $dfs.Count) { throw "$($yy)년 일별마감list.xlsx 가 '국내 해외 노빅스개발\$($yy)MM' 달 폴더에 없음 — 영업에게 받은 일별마감 파일을 넣을 것" }; $DailyFile = $dfs[0].FullName }   # 그 해 파일 중 가장 최근 것 (해마다 파일이 따로)
 if (-not $Json) { $Json = "$base\MES_영업_대조.json" }; if (-not $Out) { $Out = "$base\MES-영업 대조 ($($yy)년 $($mNo)월).xlsx" }
 function Num($x) { $d = 0.0; if ([double]::TryParse(("$x" -replace ',', ''), [ref]$d)) { $d } else { $null } }
 function PK($x) { ("$x" -replace '[^A-Za-z0-9]', '').ToUpper() }

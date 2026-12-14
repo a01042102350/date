@@ -23,10 +23,10 @@ if (Test-Path -LiteralPath $idx) {
   $h = [IO.File]::ReadAllText($idx, [Text.Encoding]::UTF8)
   $sec = [regex]::Match($h, '<section class="sheet" id="s-month"[\s\S]*?</section>').Value
   $heads = @([regex]::Matches([regex]::Match($sec, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { Txt $_.Groups[1].Value })
-  foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr[^>]*>([\s\S]*?)</tr>')) {
-    $cells = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value })
-    if (-not $cells.Count -or $cells[0] -notmatch '^(\d{1,2})월$') { continue }
-    $o = [ordered]@{ m = [int]$matches[1] }
+  foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr([^>]*)>([\s\S]*?)</tr>')) {
+    $cells = @([regex]::Matches($tr.Groups[2].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); $ym0 = [regex]::Match($tr.Groups[1].Value, 'data-m="(\d{6})"').Groups[1].Value   # 달 = 줄의 data-m(YYYYMM), 2027년~ 해가 섞여도 맞게
+    if (-not $cells.Count -or -not $ym0) { continue }
+    $o = [ordered]@{ m = [int]$ym0 % 100; ym = [int]$ym0 }
     for ($i = 0; $i -lt $heads.Count -and $i -lt $cells.Count; $i++) { $o[$heads[$i]] = $cells[$i] }
     $summ += , $o
   }
@@ -35,9 +35,9 @@ if (Test-Path -LiteralPath $idx) {
 $adjMap = @{}
 if (Test-Path -LiteralPath $idx) {
   $secD = [regex]::Match($h, '<section class="sheet" id="as-dom"[\s\S]*?</section>').Value
-  foreach ($tr in [regex]::Matches($secD, '<tr[^>]*>([\s\S]*?)</tr>')) {
-    $c = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value })
-    if ($c.Count -gt 12 -and $c[0] -match '^\d{1,2}월$' -and $c[1] -match 'ATLAS|아트라스') { $mk = "$([int]($c[0] -replace '\D', ''))"; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
+  foreach ($tr in [regex]::Matches($secD, '<tr([^>]*)>([\s\S]*?)</tr>')) {
+    $c = @([regex]::Matches($tr.Groups[2].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); $ym0 = [regex]::Match($tr.Groups[1].Value, 'data-m="(\d{6})"').Groups[1].Value
+    if ($c.Count -gt 12 -and $ym0 -and $c[1] -match 'ATLAS|아트라스') { $mk = $ym0; $v0 = $c[12] -replace '[^\d\-]', ''; if (-not $adjMap[$mk]) { $adjMap[$mk] = @() }; if ($v0) { $adjMap[$mk] += , ([ordered]@{ cust = $c[1]; a = [double]$v0; why = '아트라스콥코: MES는 해외 출고지만 세금계산서로 거래 → 모아보기는 회계 원화를 국내매출에 넣음 (영업 일별마감에는 없음)' }) } }
   }
 }
 # (6월 엘에스엠트론 불량환입 -2,166,183은 일별마감 478행 소계 안에 있어 대조 쪽에서 이미 매출 차감으로 셈 → 따로 더하지 않음)
@@ -130,9 +130,10 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
 .muted{color:var(--sub)}a{color:var(--blue)}ol li,ul li{margin:3px 0}.small{font-size:12px}
 .mon{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mon button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;font-family:inherit}.mon button.on{background:var(--ink);color:#fff}
-@media print{nav,.tool{display:none}section{display:block!important;page-break-before:always}.tw{max-height:none;overflow:visible}}
+.yrs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.yrs button{border:1px solid #ffffff66;background:transparent;color:#fff;border-radius:16px;padding:4px 16px;cursor:pointer;font-family:inherit;font-size:14px}.yrs button.on{background:#fff;color:#14213d;font-weight:700;border-color:#fff}.yrs button.empty{opacity:.65;border-style:dashed}
+@media print{nav,.tool,.yrs{display:none}section{display:block!important;page-break-before:always}.tw{max-height:none;overflow:visible}}
 </style></head><body>
-<header><h1>재무팀-노빅스 매출 마감</h1><p id="hdr"></p></header>
+<header><h1>재무팀-노빅스 매출 마감</h1><div id="yrs" class="yrs"></div><p id="hdr"></p></header>
 <nav id="nav"></nav>
 <main>
 <section id="amr"></section>
@@ -154,13 +155,29 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 <script id="mesd" type="application/json">__MESD__</script>
 <script id="mesc" type="application/json">__MESC__</script>
 <script>
-const D = JSON.parse(document.getElementById('data').textContent);
-const S = JSON.parse(document.getElementById('summ').textContent);
+// 해 고르기 (2026-12-14 사용자: 내년에도 씀) — 맨 위 [2026년][2027년] 단추, 고른 해의 달만 보임. 자료가 아직 없는 다음 해도 단추가 있음 (주소 뒤 ?y=2027)
+const DALL = JSON.parse(document.getElementById('data').textContent);
+const YRS = (() => { const s = [...new Set(DALL.map(m => Math.floor(m.ym / 100)))].sort((a, b) => a - b); return s.concat(s[s.length - 1] + 1); })();
+const SELY = (() => { const q = +(new URLSearchParams(location.search).get('y') || 0); return YRS.includes(q) ? q : YRS[YRS.length - 2]; })();
+const inY = ym => Math.floor(Number(ym) / 100) === SELY;
+const D = DALL.filter(m => inY(m.ym));
+const S = JSON.parse(document.getElementById('summ').textContent).filter(x => inY(x.ym));
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
-const AMR = JSON.parse(document.getElementById('amrd').textContent);
+const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.ym)); return ms.length ? {...a, months: ms} : null; })(JSON.parse(document.getElementById('amrd').textContent));
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
-const MESD = JSON.parse(document.getElementById('mesd').textContent), MESC = JSON.parse(document.getElementById('mesc').textContent);
+const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const MADE = '__MADE__';
+(() => {
+  const yb = document.getElementById('yrs');
+  yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
+  yb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.y !== SELY) location.href = location.href.split(/[?#]/)[0] + '?y=' + b.dataset.y + location.hash; };
+})();
+if (!D.length) {   // 자료가 아직 없는 해 (예: 2027년 1월 마감 전)
+  document.getElementById('nav').style.display = 'none';
+  document.getElementById('hdr').textContent = `${SELY}년 — 아직 자료 없음`;
+  document.querySelector('main').innerHTML = `<div class="box"><h2>${SELY}년 자료가 아직 없습니다</h2><p>달마다 마감이 끝나면 여기에 ${SELY}년 1월, 2월 … 이 생깁니다. 위 단추로 다른 해를 볼 수 있습니다.</p><ol><li><b>C:\\ai\\국내 해외 노빅스개발\\${SELY}01</b> 같은 달 폴더에 그달 자료(MES 출고 mes1월.xls · 회계 ${SELY}년 수출 파일 · <b>${SELY}년 일별마감list.xlsx</b> · 세금계산서 등)를 넣고 월마감 ①~⑤를 돌립니다.</li><li><b>도구\\노빅스_전체.ps1 -YM ${SELY}01</b> 을 돌리면 이 페이지가 다시 만들어지고 ${SELY}년 단추에 1월이 나옵니다.</li><li>매출액(아마란스) 맞추기는 ${SELY}년 전표가 들어간 분개장을 '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣으면 됩니다.</li></ol></div>`;
+  throw new Error(SELY + '년 자료 없음');
+}
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -203,7 +220,7 @@ function makeTable(el, cols, rows, opt = {}) {
 
 // ---------- 자료 모으기 ----------
 const priceRows = [], badRows = [], chkRows = [], nextRows = [], retroRows = [], retRows = [], claimRows = [];
-for (const m of D) {
+for (const m of DALL) {   // 모든 해로 모은 뒤(12월 ↔ 다음 해 1월 짝 찾기) 아래에서 고른 해만 남김
   for (const c of m.checks) {
     const base = {ym: m.ym, kind: c.kind, cust: c.cust, item: c.item, pn: c.pnM || c.pnD, pnD: c.pnD, mesNo: c.mesNo, mesLot: c.mesLot, dayRows: c.dayRows, judge: c.judge, mes: (c.mes || []).join('\n'), day: (c.day || []).join('\n'), diff: c.diff};
     for (const p of c.parts) {
@@ -230,6 +247,7 @@ for (const m of D) {
     b.why += ` → ${mlab(a.ym)} MES에 같은 수량·단가 출고가 있음(${sa.d}, MES NO ${a.mesNo}): 같은 물건이면 날짜만 다른 것`;
   }
 })();
+[priceRows, badRows, chkRows, nextRows, retroRows, retRows, claimRows].forEach(a => { const k = a.filter(r => inY(r.ym)); a.length = 0; a.push(...k); });   // 고른 해만
 const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
@@ -247,10 +265,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
 // ---------- MES와 매출 대조 (예전 '처음 화면') ----------
 (() => {
   const el = document.getElementById('home');
-  const sv = (m, k) => { const r = S.find(x => x.m === m % 100); if (!r) return null; const key = Object.keys(r).find(x => x.startsWith(k)); return key ? Number(String(r[key]).replace(/[^\d\-]/g, '')) : null; };
+  const sv = (m, k) => { const r = S.find(x => +x.ym === +m); if (!r) return null; const key = Object.keys(r).find(x => x.startsWith(k)); return key ? Number(String(r[key]).replace(/[^\d\-]/g, '')) : null; };
   const exp = sum(D, m => sv(m.ym, '해외매출 원화')), dom = sum(D, m => m.saleDom);
   const pA = sum(priceRows, r => r.a), bA = sum(badRows, r => r.a), cN = chkRows.length + retroBad.length + mixRows.length + nextRows.length;
-  const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym % 100)] || []);
+  const sDom = ym => sv(ym, '국내 당월'), adjOf = ym => (ADJ[String(ym)] || []);
   // 국내매출 상자 아래: 아마란스 국내매출과 얼마·왜 다른지 짧게 (분개장이 다 들어온 달만, 1원까지 — 남으면 '설명 안 됨' 빨간)
   const amrNote = (() => {
     if (!AMR) return '';
@@ -310,7 +328,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
   let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
   const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(loc)); } catch (e) {} };
-  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || '', when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: '', when: ''}; };
+  // 작업자 칸 = 처음엔 그 줄 MES 담당자 (MES 출고를 입력한 사람, 2026-12-14 사용자) — 고친 사람이 있으면 그 이름으로 바뀜. 영업 자료에만 있는 줄은 빈칸
+  const mwhoOf = {}; MESD.forEach(a => { mwhoOf[a[0] + '|' + a[1]] = a[16] || ''; });
+  all.forEach(r => { r.mwho0 = [...new Set((String(r.mesNo || '').match(/\d+/g) || []).map(n => mwhoOf[r.ym + '|' + n]).filter(Boolean))].join(', '); });
+  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || r.mwho0, when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: r.mwho0, when: ''}; };
   const cur = r => { const b = base(r), l = loc[r.key]; return l ? {...b, ...l, m: {...b.m, ...l.m}} : b; };
   const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && (x.who || '') === (y.who || '');
   const st = r => { const c = cur(r), l = loc[r.key]; return {c, unsaved: !!l && !same(c, base(r)) && (!savedUpto || (l.when || '') > savedUpto), changed: !MK.every(([k]) => (+!!c.m[k]) === (+!!r.def[k])) || c.nu !== '', done: !!c.m.d}; };
@@ -680,7 +701,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   let h = `<h2>매출 마감 결과 (해외·국내)</h2><p class="lead">해외는 회계 수출 파일, 국내는 MES · 일별마감 · 세금계산서 3자 비교로 마감한 결과입니다. 자세한 표는 아래 페이지에 있습니다.</p>
   <div class="box"><b><a href="index.html">모아보기 (index.html)</a></b> — 1~${mlab(months[months.length - 1])} 해외매출·국내매출·이월매출·출하금액변동·세금계산서 오류·오류목록을 한 페이지에<br><b><a href="정리.html">정리 (정리.html)</a></b> — 지금까지 정한 기준 · 대표 보고 매출 · 확인 기다리는 것 · 매달 하는 순서</div>
   <h3>달별 결과 페이지</h3><div class="mon">${D.map(m => `<a class="btn" href="${m.ym}/ekfmsrj.html">${mlab(m.ym)} 결과</a>`).join('')}</div>`;
-  if (S.length) { const hs = Object.keys(S[0]).filter(k => k !== 'm' && !/결과|만든/.test(k)); h += `<h3>월별 요약 (모아보기에서 가져옴)</h3><div class="tw"><table><thead><tr>${hs.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${S.map(r => `<tr>${hs.map(k => `<td class="${/\d/.test(r[k]) && k !== '월' ? 'n' : ''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+  if (S.length) { const hs = Object.keys(S[0]).filter(k => k !== 'm' && k !== 'ym' && !/결과|만든/.test(k)); h += `<h3>월별 요약 (모아보기에서 가져옴)</h3><div class="tw"><table><thead><tr>${hs.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${S.map(r => `<tr>${hs.map(k => `<td class="${/\d/.test(r[k]) && k !== '월' ? 'n' : ''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
   el.innerHTML = h;
 })();
 

@@ -73,6 +73,10 @@ foreach ($dir in $dirs) {
     })
 }
 
+# 해가 둘 이상이면(2027년~) 달 이름에 해를 붙임. 줄의 data-m 은 늘 YYYYMM (노빅스·아마란스 대조가 해까지 읽음, 2026-12-14 사용자: 내년에도 씀)
+$YRS = @($SUMM | ForEach-Object { $_.YM.Substring(0, 4) } | Select-Object -Unique); $multiY = $YRS.Count -gt 1
+function MLab($x) { if ($multiY) { "$($x.YM.Substring(0, 4))년 $($x.M)월" } else { "$($x.M)월" } }
+
 # 칸 모으기: 최근 달 칸 순서를 먼저, 예전 달에만 있는 칸은 뒤에
 $UNI = @{}
 foreach ($id in $SECS.Keys) {
@@ -88,10 +92,10 @@ function Build-Rows([string]$id, [bool]$onlyErr) {
     foreach ($r in $x.Tab.Rows) {
       if ($onlyErr -and (Cell-Txt $r $ic) -ne '에러') { continue }
       $n++
-      [void]$sb.Append('<tr data-m="').Append([string]$x.M).Append('"')
+      [void]$sb.Append('<tr data-m="').Append([string]$x.YM).Append('"')
       if ($r.Tags) { [void]$sb.Append(' data-tags="').Append($r.Tags).Append('"') }
       if ($r.Cls) { [void]$sb.Append(' class="').Append($r.Cls).Append('"') }
-      [void]$sb.Append('><td class="c mo">').Append([string]$x.M).Append('월</td>')
+      [void]$sb.Append('><td class="c mo">').Append((MLab $x)).Append('</td>')
       foreach ($hd in $UNI[$id]) {
         if ($idx.ContainsKey($hd) -and $idx[$hd] -lt $r.Cells.Count) {
           $cell = $r.Cells[$idx[$hd]]
@@ -104,7 +108,7 @@ function Build-Rows([string]$id, [bool]$onlyErr) {
   [pscustomobject]@{ Html = $sb.ToString(); Count = $n }
 }
 function Build-Head([string]$id) { '<thead><tr><th scope="col">월</th>' + (($UNI[$id] | ForEach-Object { '<th scope="col">' + (Enc $_) + '</th>' }) -join '') + '</tr></thead>' }
-$monOpts = '<option value="">전체 달</option>' + (($SUMM | ForEach-Object { '<option value="' + $_.M + '">' + $_.M + '월</option>' }) -join '')
+$monOpts = '<option value="">전체 달</option>' + (($SUMM | ForEach-Object { '<option value="' + $_.YM + '">' + (MLab $_) + '</option>' }) -join '')
 function Build-Section([string]$sid, [string]$title, [string]$desc, [string]$tableId, [string]$thead, $built, [string]$onlyLabel, [string]$onlyKind) {
   $chk = if ($onlyLabel) { '<label><input type="checkbox" class="only" data-kind="' + $onlyKind + '"> ' + $onlyLabel + '</label>' } else { '' }
   if ($built.Count -gt 0) {
@@ -121,7 +125,7 @@ foreach ($x in $SUMM) {
   foreach ($k in @($tot.Keys)) { if ($null -ne $x.$k) { $tot[$k] += $x.$k } }
   $links = '<a class="btn" href="' + $x.Link + '" target="_blank" rel="noopener">결과</a>' + $(if ($x.Sub) { '<a class="btn ghost" href="' + $x.Sub + '" target="_blank" rel="noopener">제출본</a>' } else { '' })
   $badE = if ($x.ErrN -gt 0) { 'num st-bad' } else { 'num' }; $badT = if ($x.TxN -gt 0) { 'num st-bad' } else { 'num' }
-  [void]$sbS.Append('<tr data-m="' + $x.M + '"><td class="c mo">' + $x.M + '월</td>' +
+  [void]$sbS.Append('<tr data-m="' + $x.YM + '"><td class="c mo">' + (MLab $x) + '</td>' +
     '<td class="num">' + $(if ($null -ne $x.Mes) { Won $x.Mes } else { '' }) + '</td><td class="num">' + $(if ($null -ne $x.Red) { Won $x.Red } else { '' }) + '</td>' +
     '<td class="num">' + (Won $x.SumN) + '</td><td class="num">' + (Won $x.SumK) + '</td>' +
     '<td class="num">' + (Won $x.DomN) + '</td><td class="num">' + (Won $x.DomK) + '</td><td class="num">' + $(if ($x.TaxK) { Won $x.TaxK } else { '' }) + '</td>' +
@@ -137,10 +141,10 @@ $sumFoot = '<tfoot><tr><td class="c">합계</td><td class="num">' + (Won $tot.Me
 $bErr = Build-Rows 's-err' $true
 $bAll = @{}; foreach ($id in $SECS.Keys) { $bAll[$id] = Build-Rows $id $false }
 $yr = $dirs[-1].Name.Substring(0, 4); $m1 = $SUMM[0].M; $m2 = $SUMM[-1].M
-$range = if ($SUMM.Count -eq 1) { "$($m2)월" } else { "$($m1)~$($m2)월" }
+$range = if ($SUMM.Count -eq 1) { "$($m2)월" } else { "$($m1)~$($m2)월" }; if ($multiY) { $yr = "$($YRS[0])~$($YRS[-1])"; $range = "$(MLab $SUMM[0]) ~ $(MLab $SUMM[-1])" }
 $now = Get-Date -Format 'yyyy-MM-dd HH:mm'
 
-$madeList = ($SUMM | ForEach-Object { "$($_.M)월 $($_.Made.ToString('MM-dd HH:mm'))" }) -join ' · '
+$madeList = ($SUMM | ForEach-Object { "$(MLab $_) $($_.Made.ToString('MM-dd HH:mm'))" }) -join ' · '
 $readme = @(
   @('이 페이지', "기초자료 폴더(C:\ai\국내 해외 노빅스개발\YYYYMM)에 넣은 자료로 달마다 만든 결과 페이지(ekfmsrj.html) $($SUMM.Count)개를 한 페이지로 모은 것입니다. 표마다 맨 앞 '월' 칸이 마감한 달입니다. 칸 이름의 '당월'은 그 줄의 마감 달, '다음 달'은 그다음 달입니다."),
   @('달별 결과', "MES 출고 데이터(한 줄 = 한 품목)는 양이 많아 여기서는 뺐습니다. '월별 요약'의 '결과' 버튼이나 위쪽 달 버튼을 누르면 그 달 전체 결과가 열립니다. 해결한 항목 체크도 그 달 페이지에서 합니다."),
@@ -217,13 +221,13 @@ if(cp)cp.addEventListener('click',function(){var el=document.getElementById('gpt
 
 $totErr = $tot.ErrN
 $stats = '<div class="stats">' +
-'<div class="stat"><b>' + $SUMM.Count + '개월</b><span>마감 결과 (' + $yr + '년 ' + $range + ')</span></div>' +
+'<div class="stat"><b>' + $SUMM.Count + '개월</b><span>마감 결과 (' + $(if ($multiY) { $range } else { $yr + '년 ' + $range }) + ')</span></div>' +
 '<div class="stat"><b>' + (Won $tot.SumN) + '건</b><span>해외매출</span></div>' +
 '<div class="stat"><b>' + (Won $tot.SumK) + '원</b><span>해외매출 원화(회계) 합계</span></div>' +
 '<div class="stat"><b>' + (Won $tot.DomK) + '원</b><span>국내 매출(일별마감) 합계</span></div>' +
 '<div class="stat"><b>' + (Won $tot.CarN) + '건</b><span>이월매출 (다음 달로)</span></div>' +
 '<div class="stat' + $(if ($totErr -gt 0) { ' bad' } else { '' }) + '"><b>' + (Won $totErr) + '건</b><span>남은 에러 (오류목록 ' + (Won $tot.ErrAll) + '줄 중)</span></div></div>'
-$monBtns = '<div class="months"><span>달별 결과 열기</span>' + (($SUMM | ForEach-Object { '<a class="btn ghost" href="' + $_.Link + '" target="_blank" rel="noopener">' + $_.M + '월</a>' }) -join '') + '</div>'
+$monBtns = '<div class="months"><span>달별 결과 열기</span>' + (($SUMM | ForEach-Object { '<a class="btn ghost" href="' + $_.Link + '" target="_blank" rel="noopener">' + (MLab $_) + '</a>' }) -join '') + '</div>'
 $gpt = "이 페이지의 'README'를 먼저 읽고, '남은 에러'와 '오류목록'의 분류 열을 기준으로 달별로 정리해줘. 비교 기준은 회계 파일이고, 신코·코마츠 행의 외화금액은 엔화야. '이월매출'(다음 달로 넘어가는 건), '출하금액변동', '참고'는 정상이니 '에러'만 정리해줘."
 
 $nav = '<nav class="tabs" aria-label="시트"><button data-t="readme">README</button><button data-t="s-month">월별 요약 (' + $SUMM.Count + ')</button><button data-t="s-left">남은 에러 (' + $bErr.Count + ')</button>' +
@@ -239,7 +243,7 @@ $DESC = @{
 }
 $sb = New-Object Text.StringBuilder
 [void]$sb.Append('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + $yr + '년 매출 마감 모아보기</title><style>' + $css + '</style></head><body>')
-[void]$sb.Append('<header><h1>' + $yr + '년 매출 마감 대사 데이터 (' + $range + ')</h1><p class="sub">대신금속 · 기초자료 폴더 달별 결과 ' + $SUMM.Count + '개 모음 · 비교 기준 = 회계 파일 · ' + $now + ' 기준 · <a href="' + (Href '정리.html') + '">정리 페이지(정한 기준 · 확인할 것 · 매달 순서) 보기</a></p>' + $stats + $monBtns)
+[void]$sb.Append('<header><h1>' + $(if ($multiY) { '매출 마감 대사 데이터 (' + $range + ')' } else { $yr + '년 매출 마감 대사 데이터 (' + $range + ')' }) + '</h1><p class="sub">대신금속 · 기초자료 폴더 달별 결과 ' + $SUMM.Count + '개 모음 · 비교 기준 = 회계 파일 · ' + $now + ' 기준 · <a href="' + (Href '정리.html') + '">정리 페이지(정한 기준 · 확인할 것 · 매달 순서) 보기</a></p>' + $stats + $monBtns)
 [void]$sb.Append('<div class="prompt"><p><b>GPT에 이 페이지를 줄 때 함께 붙일 문장</b></p><p id="gpt">' + (Enc $gpt) + '</p><button id="copy" type="button">문장 복사</button></div></header><main>' + $nav)
 [void]$sb.Append('<section class="sheet" id="readme"><h2>README (규칙)</h2><div class="wrap"><table><thead><tr><th scope="col">구분</th><th scope="col">내용</th></tr></thead><tbody>' + $readmeRows + '</tbody></table></div></section>')
 [void]$sb.Append('<section class="sheet" id="s-month"><h2>월별 요약</h2><p class="sub">달마다 결과 페이지의 숫자를 한 줄로. 에러·세금계산서 금액 오류가 있으면 빨간 칸. 금액 합계는 마감한 달을 모두 더한 값.</p><div class="wrap"><table id="t-month">' + $sumHead + '<tbody>' + $sbS.ToString() + '</tbody>' + $sumFoot + '</table></div></section>')
@@ -253,7 +257,7 @@ foreach ($id in $SECS.Keys) {
 [IO.File]::WriteAllText($Out, $sb.ToString(), (New-Object Text.UTF8Encoding $false))
 
 "만듦: $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"
-"달: " + (($SUMM | ForEach-Object { "$($_.M)월(해외 $($_.SumN)·국내 $($_.DomN)·이월 $($_.CarN)·에러 $($_.ErrN))" }) -join ' ')
+"달: " + (($SUMM | ForEach-Object { "$(MLab $_)(해외 $($_.SumN)·국내 $($_.DomN)·이월 $($_.CarN)·에러 $($_.ErrN))" }) -join ' ')
 "합계: 해외 $(Won $tot.SumN)건 $(Won $tot.SumK)원 / 국내 $(Won $tot.DomK)원 / 이월 $(Won $tot.CarN)건 / 남은 에러 $(Won $tot.ErrN)건 (오류목록 $(Won $tot.ErrAll)줄)"
 foreach ($id in $SECS.Keys) { "칸 [$($SECS[$id])]: " + ($UNI[$id] -join ' | ') }
 if ($WARN.Count) { '확인 필요:'; $WARN } else { '확인: 달마다 해외매출 원화 합계가 결과 페이지 머리말과 같음' }

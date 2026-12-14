@@ -56,7 +56,7 @@ function Sec($id) {
   $sec = [regex]::Match($h, "<section class=`"sheet`" id=`"$id`"[\s\S]*?</section>").Value
   if (-not $sec) { throw "모아보기에 '$id' 표가 없음" }
   $heads = @([regex]::Matches([regex]::Match($sec, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { Txt $_.Groups[1].Value })
-  $rs = foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr[^>]*>([\s\S]*?)</tr>')) { , @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }) }
+  $rs = foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr([^>]*)>([\s\S]*?)</tr>')) { $cc = @([regex]::Matches($tr.Groups[2].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); $y0 = [regex]::Match($tr.Groups[1].Value, 'data-m="(\d{6})"').Groups[1].Value; if ($y0 -and $cc.Count) { $cc[0] = $y0 }; , $cc }   # 맨 앞 '월' 칸 = 줄의 data-m(YYYYMM) — 2027년~ 해가 섞여도 맞게
   [pscustomobject]@{ H = $heads; R = @($rs) }
 }
 $SM = Sec 's-month'; $SD = Sec 'as-dom'
@@ -80,10 +80,10 @@ function NK([string]$s) {
 
 # ---------- 5) 달마다 맞추기 ----------
 $months = @()
-foreach ($r in $SM.R) { if ($r.Count -gt $cM -and $r[0] -match '^(\d{1,2})월$') { $months += , ([pscustomobject]@{ m = [int]$matches[1]; exp = (NumV $r[$cM]); dom = (NumV $r[$cMD]) }) } }
-$yr = 2026; $outM = @(); $bad = 0
+foreach ($r in $SM.R) { if ($r.Count -gt $cM -and $r[0] -match '^(\d{4})(\d{2})$') { $months += , ([pscustomobject]@{ y = [int]$matches[1]; m = [int]$matches[2]; ym = [int]$r[0]; exp = (NumV $r[$cM]); dom = (NumV $r[$cMD]) }) } }
+$outM = @(); $bad = 0   # 해는 달마다 모아보기 data-m(YYYYMM)에서 (예전엔 2026 고정, 2026-12-14 내년에도 쓰게 고침)
 # 분개장 고르기 (2026-12-14 사용자: 11월만 받아 넣어도 되게) — 달마다 그 달 줄이 들어 있는 가장 최근 분개장(받은 때 = 파일 이름의 날짜·시각)
-$need = @($months | % { $yr * 100 + $_.m }); $JM = @{}; $jUsed = @()
+$need = @($months | % { $_.ym }); $JM = @{}; $jUsed = @()
 $cands = if ($Journal) { @(Get-Item -LiteralPath $Journal) } else { @(Get-ChildItem -LiteralPath $JDir -File -Filter 'ACA0050Grid_excel_*.xlsx' | sort { ExpOf $_ } -Descending) }
 foreach ($f in $cands) {
   if (-not @($need | ? { -not $JM.ContainsKey($_) }).Count) { break }
@@ -94,12 +94,12 @@ foreach ($f in $cands) {
 }
 if (-not $JM.Count) { throw "$JDir 에 분개장(ACA0050Grid_excel_….xlsx)이 없음" }
 foreach ($mo in $months) {
-  $m = $mo.m; $ym = $yr * 100 + $m
+  $m = $mo.m; $ym = $mo.ym; $yr = $mo.y
   $jE = $JM[$ym]; $jr = if ($jE) { @($jE.J.Rows | ? { $_.d.Year -eq $yr -and $_.d.Month -eq $m }) } else { @() }
   $aDom = [double](($jr | ? { $_.ca -match '4130000' } | measure cr -Sum).Sum) - [double](($jr | ? { $_.da -match '4130000' } | measure dr -Sum).Sum)
   $aExp = [double](($jr | ? { $_.ca -match '4140000' } | measure cr -Sum).Sum) - [double](($jr | ? { $_.da -match '4140000' } | measure dr -Sum).Sum)
   # 우리 쪽 (모아보기 국내매출 표)
-  $dr = @($SD.R | ? { $_.Count -gt $cEtcT -and $_[0] -eq "$($m)월" })
+  $dr = @($SD.R | ? { $_.Count -gt $cEtcT -and $_[0] -eq "$ym" })
   $oDom = [double](($dr | % { NumV $_[$cSale] } | ? { $null -ne $_ } | measure -Sum).Sum)
   $notes = @()
   foreach ($x in @($fixDom | ? { "$($_.매출월)".Trim() -eq "$ym" -and $_.종류 -match '이월' })) { $notes += , ([ordered]@{ side = '국내'; text = "$($x.거래처): 사람이 정한 다음 달 이월 ($($x.정한날)) — $($x.사유)" }) }

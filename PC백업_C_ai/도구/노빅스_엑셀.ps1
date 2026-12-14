@@ -6,7 +6,8 @@ $ErrorActionPreference = 'Stop'
 if (-not $Out) { $Out = Join-Path $Root '노빅스_오류모음.xlsx' }
 $D = @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -match '^\d{6}$' } | sort Name | % { $jf = Join-Path $_.FullName 'MES_영업_대조.json'; if (Test-Path -LiteralPath $jf) { [IO.File]::ReadAllText($jf, [Text.Encoding]::UTF8) | ConvertFrom-Json } })
 if (-not $D.Count) { throw '대조 결과(json)가 없음' }
-function ML($ym) { "$([int]$ym % 100)월" }
+$multiY = @($D | % { [math]::Floor([int]$_.ym / 100) } | select -Unique).Count -gt 1   # 해가 둘 이상(2027년~)이면 달 이름에 해를 붙임
+function ML($ym) { if ($multiY) { "$([math]::Floor([int]$ym / 100))년 $([int]$ym % 100)월" } else { "$([int]$ym % 100)월" } }
 function N($v) { if ($null -eq $v -or $v -is [Management.Automation.PSCustomObject] -or "$v" -eq '') { $null } else { [double]$v } }   # json 빈 값은 {} 로 옴
 
 # ---- 표 만들기 ----
@@ -36,7 +37,7 @@ $amrF = Join-Path $Root '아마란스_매출대조.json'
 if (Test-Path -LiteralPath $amrF) {
   $AMR = [IO.File]::ReadAllText($amrF, [Text.Encoding]::UTF8) | ConvertFrom-Json
   foreach ($x in $AMR.months) {
-    $ml = "$($x.m)월"
+    $ml = ML $x.ym
     if ($x.partial) {
       [void]$amrS.Add(@($ml, $null, $null, $null, "분개장에 아직 다 안 들어옴 (쓴 분개장 받은 때 $($x.jexp))", [double]$x.dom.ours, $null, [double]$x.exp.ours, $null, $null, ''))
       [void]$amrD.Add(@($ml, '', '분개장에 아직 다 안 들어옴', '', $null, "받은 분개장($($x.jfile))에 $ml 전표가 아직 다 안 들어 있음 — 그달 자동전표까지 들어간 분개장을 받으면 다시 맞춰 봄"))

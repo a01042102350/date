@@ -11,13 +11,14 @@ $AJ = [IO.File]::ReadAllText((Join-Path $Root '아마란스_매출대조.json'),
 $html = [IO.File]::ReadAllText((Join-Path $Root 'index.html'), [Text.Encoding]::UTF8)
 $secD = [regex]::Match($html, '<section class="sheet" id="as-dom"[\s\S]*?</section>').Value
 $atl = @{}
-foreach ($tr in [regex]::Matches($secD, '<tr[^>]*>([\s\S]*?)</tr>')) { $c = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); if ($c.Count -gt 12 -and $c[1] -match 'ATLAS|아트라스' -and $c[12] -match '\d') { $atl[[int]($c[0] -replace '\D', '')] += [double]($c[12] -replace '[^\d\-]', '') } }
+foreach ($tr in [regex]::Matches($secD, '<tr([^>]*)>([\s\S]*?)</tr>')) { $c = @([regex]::Matches($tr.Groups[2].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); $ym0 = [regex]::Match($tr.Groups[1].Value, 'data-m="(\d{6})"').Groups[1].Value; if ($ym0 -and $c.Count -gt 12 -and $c[1] -match 'ATLAS|아트라스' -and $c[12] -match '\d') { $atl[[int]$ym0] += [double]($c[12] -replace '[^\d\-]', '') } }   # 달 = 줄의 data-m(YYYYMM)
 
 # 달마다 한 줄: 월, 영업, 아트라스, 신우텍, STX, 알멕, 선급금, 공제, 끝자리, 아마란스 실제
 $rowsM = @()
-foreach ($x in @($AJ.months | ? { -not $_.partial })) {
+$Y = [int](@($AJ.months | % { [math]::Floor([int]$_.ym / 100) } | sort)[-1])   # 가장 최근 해만 (2027년~엔 그 해 합계, 2026-12-14)
+foreach ($x in @($AJ.months | ? { -not $_.partial -and [math]::Floor([int]$_.ym / 100) -eq $Y })) {
   $mj = [IO.File]::ReadAllText((Join-Path $Root "$($x.ym)\MES_영업_대조.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
-  $v = [ordered]@{ sale = [double]$mj.saleDom; atl = [double]$atl[[int]$x.m]; shin = 0.0; stx = 0.0; almek = 0.0; adv = 0.0; ded = 0.0; one = 0.0 }
+  $v = [ordered]@{ sale = [double]$mj.saleDom; atl = [double]$atl[[int]$x.ym]; shin = 0.0; stx = 0.0; almek = 0.0; adv = 0.0; ded = 0.0; one = 0.0 }
   if ([math]::Abs($v.sale + $v.atl - [double]$x.dom.ours) -ge 0.5) { throw "$($x.m)월: 영업 + 아트라스 ≠ 모아보기 국내매출" }
   foreach ($w in $x.dom.why) {
     if ($w.red) { throw "$($x.m)월에 설명 안 된 차이가 있음 — 먼저 확인" }
@@ -37,7 +38,7 @@ try {
   foreach ($s in $wb.Worksheets) { $s.Cells.Font.Name = '맑은 고딕'; $s.Cells.Font.Size = 12 }
   # ---------- 시트 1: 한눈에 ----------
   $ws = $wb.Worksheets.Item(1); $ws.Name = '한눈에'
-  $ws.Cells(1, 1).Value2 = "국내매출 숫자가 왜 3개인가요? (2026년 $mFrom~$($mTo)월 합계)"; $ws.Cells(1, 1).Font.Size = 18; $ws.Cells(1, 1).Font.Bold = $true
+  $ws.Cells(1, 1).Value2 = "국내매출 숫자가 왜 3개인가요? ($($Y)년 $mFrom~$($mTo)월 합계)"; $ws.Cells(1, 1).Font.Size = 18; $ws.Cells(1, 1).Font.Bold = $true
   $ws.Cells(2, 1).Value2 = '같은 국내매출인데 어디까지 넣느냐에 따라 숫자가 3개입니다. 위에서부터 차례로 더하고 빼면 ① → ② → ③으로 일치합니다.'
   $ws.Cells(2, 1).Font.Color = 0x666666
   $hd = @('단계', '무엇', '금액 (원)', '설명', '어디서 보는 숫자인가')

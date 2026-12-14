@@ -29547,7 +29547,7 @@ const ADJ = JSON.parse(document.getElementById('adj').textContent);
 const AMR = JSON.parse(document.getElementById('amrd').textContent);
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent), MESC = JSON.parse(document.getElementById('mesc').textContent);
-const MADE = '2026-12-14 16:57';
+const MADE = '2026-12-14 17:00';
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -29697,7 +29697,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
   let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
   const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(loc)); } catch (e) {} };
-  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || '', when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: '', when: ''}; };
+  // 작업자 칸 = 처음엔 그 줄 MES 담당자 (MES 출고를 입력한 사람, 2026-12-14 사용자) — 고친 사람이 있으면 그 이름으로 바뀜. 영업 자료에만 있는 줄은 빈칸
+  const mwhoOf = {}; MESD.forEach(a => { mwhoOf[a[0] + '|' + a[1]] = a[16] || ''; });
+  all.forEach(r => { r.mwho0 = [...new Set((String(r.mesNo || '').match(/\d+/g) || []).map(n => mwhoOf[r.ym + '|' + n]).filter(Boolean))].join(', '); });
+  const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || r.mwho0, when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: r.mwho0, when: ''}; };
   const cur = r => { const b = base(r), l = loc[r.key]; return l ? {...b, ...l, m: {...b.m, ...l.m}} : b; };
   const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && (x.who || '') === (y.who || '');
   const st = r => { const c = cur(r), l = loc[r.key]; return {c, unsaved: !!l && !same(c, base(r)) && (!savedUpto || (l.when || '') > savedUpto), changed: !MK.every(([k]) => (+!!c.m[k]) === (+!!r.def[k])) || c.nu !== '', done: !!c.m.d}; };
