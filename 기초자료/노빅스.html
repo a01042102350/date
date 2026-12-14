@@ -23999,7 +23999,7 @@ const S = JSON.parse(document.getElementById('summ').textContent);
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
 const AMR = JSON.parse(document.getElementById('amrd').textContent);
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
-const MADE = '2026-12-14 16:17';
+const MADE = '2026-12-14 16:34';
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -24075,9 +24075,9 @@ const mixRows = retRows.filter(r => r.mix);
 // ---------- 메뉴 ----------
 const TABS = [['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['home', 'MES와 매출 대조'],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검'], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
 const nav = document.getElementById('nav');
-// 탭이 길어서: 매출액·MES와 매출 대조만 늘 보이고, 나머지는 '확인' 버튼을 누르면 아래 줄에 나옴 (2026-12-14 사용자)
+// 탭이 길어서: 매출액·MES와 매출 대조만 늘 보이고, 나머지는 '기타' 버튼을 누르면 아래 줄에 나옴 (2026-12-14 사용자)
 const MAIN = ['amr', 'home'], tabBtn = t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`;
-nav.innerHTML = TABS.filter(t => MAIN.includes(t[0])).map(tabBtn).join('') + `<button data-x="more" id="nav_more">확인 <span id="nav_ar">▾</span></button><div id="nav2" style="display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--line)">${TABS.filter(t => !MAIN.includes(t[0])).map(tabBtn).join('')}</div>`;
+nav.innerHTML = TABS.filter(t => MAIN.includes(t[0])).map(tabBtn).join('') + `<button data-x="more" id="nav_more">기타 <span id="nav_ar">▾</span></button><div id="nav2" style="display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--line)">${TABS.filter(t => !MAIN.includes(t[0])).map(tabBtn).join('')}</div>`;
 const nav2 = document.getElementById('nav2'), navMore = document.getElementById('nav_more');
 const nav2Open = o => { nav2.style.display = o ? 'flex' : 'none'; document.getElementById('nav_ar').textContent = o ? '▴' : '▾'; };
 function show(t) { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t)); nav.querySelectorAll('button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t)); const sub = !MAIN.includes(t); navMore.classList.toggle('on', sub); if (sub) nav2Open(true); location.hash = t; window.scrollTo(0, 0); }
