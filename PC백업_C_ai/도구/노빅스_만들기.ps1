@@ -43,6 +43,9 @@ if (Test-Path -LiteralPath $idx) {
 # (6월 엘에스엠트론 불량환입 -2,166,183은 일별마감 478행 소계 안에 있어 대조 쪽에서 이미 매출 차감으로 셈 → 따로 더하지 않음)
 $adjJson = if ($adjMap.Count) { $adjMap | ConvertTo-Json -Depth 5 -Compress } else { '{}' }
 $adjJson = $adjJson.Replace('</', '<\/')
+# 4) 아마란스 매출 대조 (아마란스_매출대조.ps1 결과: 달마다 국내·해외 매출이 아마란스와 1원까지 맞는지 + 이유)
+$amrF = Join-Path $Root '아마란스_매출대조.json'
+$amrJson = if (Test-Path -LiteralPath $amrF) { [IO.File]::ReadAllText($amrF, [Text.Encoding]::UTF8).Replace('</', '<\/') } else { 'null' }
 $summJson = ($summ | ConvertTo-Json -Depth 4 -Compress); if (-not $summ.Count) { $summJson = '[]' } elseif ($summ.Count -eq 1) { $summJson = "[$summJson]" }
 $dataJs = '[' + ($months -join ",`n") + ']'
 $made = (Get-Date).ToString('yyyy-MM-dd HH:mm')
@@ -85,6 +88,7 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 <nav id="nav"></nav>
 <main>
 <section id="home"></section>
+<section id="amr"></section>
 <section id="price"></section>
 <section id="bad"></section>
 <section id="chk"></section>
@@ -96,10 +100,12 @@ tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.to
 <script id="data" type="application/json">__DATA__</script>
 <script id="summ" type="application/json">__SUMM__</script>
 <script id="adj" type="application/json">__ADJ__</script>
+<script id="amrd" type="application/json">__AMR__</script>
 <script>
 const D = JSON.parse(document.getElementById('data').textContent);
 const S = JSON.parse(document.getElementById('summ').textContent);
 const ADJ = JSON.parse(document.getElementById('adj').textContent);
+const AMR = JSON.parse(document.getElementById('amrd').textContent);
 const MADE = '__MADE__';
 const won = v => (v === null || v === undefined || v === '') ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
 const num2 = v => (v === null || v === undefined || v === '') ? '' : (Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
@@ -174,7 +180,7 @@ const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
 // ---------- 메뉴 ----------
-const TABS = [['home', '처음 화면'], ['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검', retroRows.length], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
+const TABS = [['home', '처음 화면'], ['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검', retroRows.length], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
 const nav = document.getElementById('nav');
 nav.innerHTML = TABS.map(t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`).join('');
 function show(t) { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t)); nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); location.hash = t; window.scrollTo(0, 0); }
@@ -194,6 +200,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
    <div class="card blue"><div class="k">단가 소급으로 정리할 것</div><div class="v">${priceRows.length}건 · ${won(pA)}원</div><div class="s">MES 단가 ≠ 계산서 단가 (정확한 단가·소급분은 '단가 소급' 탭)</div></div>
    <div class="card red"><div class="k">불량 (MES 고칠 것)</div><div class="v">${badRows.length}건 · ${won(bA)}원</div><div class="s">무상 불량대체를 MES가 금액으로 넣음 / MES 출고 빠짐</div></div>
    <div class="card org"><div class="k">확인 필요 (영업에 물어볼 것)</div><div class="v">${cN}건</div><div class="s">수량이 안 맞음·한쪽에만 있음·소급 근거 못 맞춤 등</div></div>
+   ${AMR ? (() => { const P = AMR.months.filter(x => x.partial), N = AMR.months.filter(x => !x.partial), G = N.filter(x => x.status === '맞음'); return `<div class="card ${G.length === N.length ? 'grn' : 'red'}"><div class="k">아마란스 손익계산서 매출액과</div><div class="v">${G.length} / ${N.length}달 맞음</div><div class="s">${P.length ? P.map(x => x.m + '월').join(', ') + '은 분개장 기다림 · ' : ''}'매출액 (아마란스)' 탭에 이유</div></div>`; })() : ''}
    <div class="card"><div class="k">영업 소급 줄 점검</div><div class="v">${retroRows.length - retroBad.length} / ${retroRows.length}줄 맞음</div><div class="s">판 수량 × 단가 차이로 딱 맞는지 지난 시트에서 셈</div></div>
   </div>
   <h3>달마다</h3><div class="tw"><table><thead><tr><th>월</th><th class="n">해외매출(회계)</th><th class="n">국내매출(일별마감)</th><th class="n">모아보기 국내매출</th><th>모아보기와</th><th class="n">MES 국내 출고</th><th class="n">영업 매출(신코·코마츠 포함)</th><th class="n">단가 차이</th><th class="n">불량</th><th class="n">확인 필요 금액</th><th class="n">확인 필요 건수</th><th>소급 줄</th><th class="n">매출 마감 남은 에러</th><th>달별 결과</th></tr></thead><tbody>`;
@@ -205,6 +212,51 @@ nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset
   h += `<tr class="tot"><td>합계</td><td class="n">${won(exp)}</td><td class="n">${won(dom)}</td><td class="n">${won(sum(D, m => sDom(m.ym)))}</td><td></td><td class="n">${won(sum(D, m => m.mesTot))}</td><td class="n">${won(sum(D, m => m.saleTot))}</td><td class="${cls(pA)}">${won(pA)}</td><td class="${cls(bA)}">${won(bA)}</td><td class="${cls(sum(chkRows, r => r.a))}">${won(sum(chkRows, r => r.a))}</td><td class="n">${cN}</td><td>${retroRows.length - retroBad.length}/${retroRows.length}</td><td class="n">${sum(D, m => sv(m.ym, '에러'))}</td><td></td></tr></tbody></table></div>
   <p class="small muted">'모아보기 국내매출'은 아트라스콥코(MES는 해외 출고, 세금계산서로 거래)를 회계 원화로 넣은 금액이라, 영업 일별마감만 본 '국내매출(일별마감)'과 그만큼 다릅니다 — '모아보기와' 칸이 그 차이를 빼고 1원까지 맞는지 보여 줍니다. 해외매출·남은 에러 = 매출 마감 결과(모아보기 index.html). 국내매출 = 영업 일별마감에서 그달 계산서를 끊은 금액(최신 일별마감 파일 기준). 단가 차이·불량·확인 필요 = 영업 매출 − MES (마이너스 = 영업이 MES보다 적음).</p>`;
   el.innerHTML = h;
+})();
+
+// ---------- 매출액 (아마란스와 맞춤) ----------
+(() => {
+  const el = document.getElementById('amr');
+  if (!AMR) { el.innerHTML = `<h2>매출액 (아마란스)</h2><p class="lead">아마란스 대조 결과(아마란스_매출대조.json)가 없습니다. '아마란스_매출대조.ps1'을 실행하세요.</p>`; return; }
+  const A = AMR.months, ok = A.filter(x => x.status === '맞음'), part = A.filter(x => x.partial);
+  const stTag = x => x.status === '맞음' ? '<span class="tag t-ok">맞음 (1원도 안 틀림)</span>' : (x.partial ? '<span class="tag t-chk">분개장에 아직 다 안 들어옴</span>' : '<span class="tag t-bad">설명 안 된 차이 있음</span>');
+  const sumOk = (f) => sum(A.filter(x => !x.partial), f);
+  let h = `<h2>매출액 — 아마란스 손익계산서와 맞춤</h2><p class="lead">달마다 <b>국내매출</b>(아마란스 국내매출 계정)과 <b>해외매출</b>(아마란스 국외매출 계정)이 아마란스 손익계산서와 1원까지 같은지 봤습니다. 모아보기(매출 마감 결과) 금액에서 출발해 <b>이유별로 더하고 빼면 아마란스 금액</b>이 됩니다. 이유로 설명이 안 되는 금액은 빨간색 '설명 안 됨'으로 남깁니다.</p>
+  <div class="box">아마란스 분개장: ${esc(AMR.journal.file)} (받은 때 ${esc(AMR.journal.exported)}, 마지막 작성일 ${esc(AMR.journal.last)}) · 맞춘 때 ${esc(AMR.made)}${part.length ? `<br><b>${part.map(x => x.m + '월').join(', ')}</b>은 받은 분개장에 그달 전표가 아직 다 안 들어 있어 맞춰 보지 못했습니다 — 그달 자동전표까지 들어간 분개장을 다시 받아 '법인카드 마감(이화성)\\장부(분개장·거래처원장)' 폴더에 넣고 다시 만들면 맞춰 봅니다.` : ''}</div>
+  <div class="cards">
+   <div class="card grn"><div class="k">국내매출 (아마란스, ${ok.length ? ok[0].m + '~' + ok[ok.length - 1].m + '월' : ''})</div><div class="v">${won(sumOk(x => x.dom.amr))}원</div><div class="s">모아보기 ${won(sumOk(x => x.dom.ours))}원 + 이유 ${won(sumOk(x => x.dom.diff))}원</div></div>
+   <div class="card grn"><div class="k">해외매출 (아마란스)</div><div class="v">${won(sumOk(x => x.exp.amr))}원</div><div class="s">회계 수출 파일 ${won(sumOk(x => x.exp.ours))}원</div></div>
+   <div class="card blue"><div class="k">매출액 합계 (아마란스)</div><div class="v">${won(sumOk(x => x.dom.amr + x.exp.amr))}원</div><div class="s">국내 + 해외</div></div>
+   <div class="card ${A.some(x => !x.partial && x.status !== '맞음') ? 'red' : 'grn'}"><div class="k">아마란스와 맞나</div><div class="v">${ok.length} / ${A.length - part.length}달 맞음</div><div class="s">${part.length ? part.map(x => x.m + '월').join(', ') + ' 분개장 기다림' : '모든 달 맞춰 봄'}</div></div>
+  </div>
+  <h3>달마다</h3><div class="tw"><table><thead><tr><th>월</th><th class="n">국내매출 (아마란스)</th><th class="n">해외매출 (아마란스)</th><th class="n">합계 (아마란스)</th><th>맞나</th><th class="n">모아보기 국내매출</th><th class="n">국내 차이 (이유)</th><th class="n">회계 해외매출</th><th class="n">해외 차이</th><th class="n">설명 안 됨</th><th>사람이 정한 것</th></tr></thead><tbody>`;
+  for (const x of A) {
+    const p = x.partial;
+    h += `<tr><td>${x.m}월</td><td class="n">${p ? '<span class="muted">(' + won(x.dom.amr) + ')</span>' : won(x.dom.amr)}</td><td class="n">${p ? '<span class="muted">(' + won(x.exp.amr) + ')</span>' : won(x.exp.amr)}</td><td class="n">${p ? '' : won(x.dom.amr + x.exp.amr)}</td><td>${stTag(x)}</td><td class="n">${won(x.dom.ours)}</td><td class="${cls(p ? 0 : x.dom.diff)}">${p ? '' : won(x.dom.diff) + ` <span class="small muted">(${x.dom.why.length}건)</span>`}</td><td class="n">${won(x.exp.ours)}</td><td class="${cls(p ? 0 : x.exp.diff)}">${p ? '' : won(x.exp.diff)}</td><td class="n">${p ? '' : (x.dom.unexplained || x.exp.unexplained ? '<b class="neg">' + won(x.dom.unexplained + x.exp.unexplained) + '</b>' : '0')}</td><td class="small">${x.notes.length ? x.notes.length + '건' : ''}</td></tr>`;
+  }
+  h += `</tbody></table></div><p class="small muted">괄호 안 금액 = 아직 다 안 들어온 분개장의 금액(참고). 국내 차이 = 아마란스 − 모아보기, 아래 달별 표에서 이유를 한 줄씩 볼 수 있습니다.</p>
+  <h3>달별로 보기 — 모아보기에서 아마란스까지</h3><div class="mon" id="am"></div><div id="ab"></div>`;
+  el.innerHTML = h;
+  const am = el.querySelector('#am'), ab = el.querySelector('#ab');
+  am.innerHTML = A.map(x => `<button data-m="${x.m}">${x.m}월</button>`).join('');
+  const steps = (title, startLbl, x, endLbl) => {
+    let s = `<h3>${title}</h3><div class="tw"><table class="steps"><thead><tr><th>단계</th><th>거래처</th><th class="n">금액 (원)</th><th>왜 다른가 (쉬운 설명)</th></tr></thead><tbody><tr class="start"><td>출발: ${startLbl}</td><td></td><td class="n">${won(x.ours)}</td><td></td></tr>`;
+    for (const w of x.why) s += `<tr class="${w.red ? 'l2' : ''}"><td>${w.red ? '<span class="tag t-bad">설명 안 됨</span>' : esc(w.kind)}</td><td>${esc(w.cust)}</td><td class="${cls(w.a)}">${won(w.a)}</td><td class="why">${esc(w.text)}</td></tr>`;
+    if (!x.why.length) s += `<tr><td colspan="4" class="muted">차이 없음</td></tr>`;
+    const t = x.ours + sum(x.why, w => w.a);
+    s += `<tr class="end"><td>도착: ${endLbl}</td><td></td><td class="n">${won(x.amr)}</td><td>${Math.abs(t - x.amr) < 1 ? (x.unexplained ? '<b class="neg">설명 안 된 ' + won(x.unexplained) + '원 포함</b>' : '맞음 (1원도 안 틀림)') : '<b class="neg">계산 안 맞음!</b>'}</td></tr></tbody></table></div>`;
+    return s;
+  };
+  function draw(m) {
+    const x = A.find(y => y.m === m); am.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.m) === m));
+    let s = `<div class="box">${x.m}월: ${stTag(x)} · 아마란스 국내매출 <b>${won(x.dom.amr)}</b>원 · 해외매출 <b>${won(x.exp.amr)}</b>원 · 합계 <b>${won(x.dom.amr + x.exp.amr)}</b>원${x.check ? `<br><b class="neg">${esc(x.check)}</b>` : ''}</div>`;
+    if (x.partial) s += `<p class="lead">받은 분개장(${esc(AMR.journal.exported)})에 ${x.m}월 전표가 아직 다 안 들어 있습니다(국내 ${won(x.dom.amr)}원, 해외 ${won(x.exp.amr)}원만 있음). 그달 자동전표까지 들어간 분개장을 받으면 맞춰 봅니다.</p>`;
+    else s += steps('국내매출', '모아보기 국내매출 (MES·일별마감·세금계산서 마감)', x.dom, '아마란스 국내매출') + steps('해외매출', '회계 수출 파일 해외매출', x.exp, '아마란스 국외매출');
+    if (x.notes.length) s += `<h3>맞추려고 사람이 정한 것</h3><div class="box"><ul>${x.notes.map(n => `<li><b>${esc(n.side)}</b> — ${esc(n.text)}</li>`).join('')}</ul></div>`;
+    ab.innerHTML = s;
+  }
+  am.onclick = e => { const b = e.target.closest('button'); if (b) draw(Number(b.dataset.m)); };
+  draw((ok.length ? ok[ok.length - 1] : A[A.length - 1]).m);
 })();
 
 // ---------- 단가 소급 ----------
@@ -308,6 +360,6 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 show((location.hash || '#home').slice(1) || 'home');
 </script></body></html>
 '@
-$html = $html.Replace('__DATA__', $dataJs).Replace('__SUMM__', $summJson).Replace('__ADJ__', $adjJson).Replace('__MADE__', $made)
+$html = $html.Replace('__DATA__', $dataJs).Replace('__SUMM__', $summJson).Replace('__ADJ__', $adjJson).Replace('__AMR__', $amrJson).Replace('__MADE__', $made)
 [IO.File]::WriteAllText($Out, $html, (New-Object Text.UTF8Encoding $false))
 "만듦: $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB, $($months.Count)달)"

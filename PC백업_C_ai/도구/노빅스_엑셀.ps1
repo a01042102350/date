@@ -30,6 +30,30 @@ foreach ($m in $D) {
   [void]$sum.Add(@((ML $m.ym), [double]$m.mesTot, [double]$m.saleTot, [double]$m.saleDom, [double]$m.saleJp, $st['carry'], $st['prev'], $st['ret'], $st['retro'], $st['claim'], $st['etc'], $st['jp'], $st['rep'], $st['chkP'], $st['chkB'], $st['chkQ'], $st['rnd'], ([double]$m.mesTot + [double](($m.steps | measure amount -Sum).Sum) - [double]$m.saleTot), $nIn, $nNext, "$($m.retro.Count - $rb)/$($m.retro.Count)"))
 }
 
+# ---- 아마란스 매출액 대조 (아마란스_매출대조.ps1 결과) ----
+$amrS = New-Object Collections.ArrayList; $amrD = New-Object Collections.ArrayList
+$amrF = Join-Path $Root '아마란스_매출대조.json'
+if (Test-Path -LiteralPath $amrF) {
+  $AMR = [IO.File]::ReadAllText($amrF, [Text.Encoding]::UTF8) | ConvertFrom-Json
+  foreach ($x in $AMR.months) {
+    $ml = "$($x.m)월"
+    if ($x.partial) {
+      [void]$amrS.Add(@($ml, $null, $null, $null, "분개장에 아직 다 안 들어옴 (받은 분개장 $($AMR.journal.exported))", [double]$x.dom.ours, $null, [double]$x.exp.ours, $null, $null, ''))
+      [void]$amrD.Add(@($ml, '', '분개장에 아직 다 안 들어옴', '', $null, "받은 분개장($($AMR.journal.file))에 $ml 전표가 아직 다 안 들어 있음 — 그달 자동전표까지 들어간 분개장을 받으면 다시 맞춰 봄"))
+      continue
+    }
+    $un = [double]$x.dom.unexplained + [double]$x.exp.unexplained
+    [void]$amrS.Add(@($ml, [double]$x.dom.amr, [double]$x.exp.amr, ([double]$x.dom.amr + [double]$x.exp.amr), $(if ($x.status -eq '맞음') { '맞음 (1원도 안 틀림)' } else { $x.status }), [double]$x.dom.ours, [double]$x.dom.diff, [double]$x.exp.ours, [double]$x.exp.diff, $un, (@($x.notes | % { "$($_.side): $($_.text)" }) -join ' / ')))
+    foreach ($sd0 in @(@('국내', $x.dom, '모아보기 국내매출', '아마란스 국내매출'), @('해외', $x.exp, '회계 수출 파일 해외매출', '아마란스 국외매출'))) {
+      $p = $sd0[1]
+      [void]$amrD.Add(@($ml, $sd0[0], "출발: $($sd0[2])", '', [double]$p.ours, ''))
+      foreach ($w in $p.why) { [void]$amrD.Add(@($ml, $sd0[0], $(if ($w.red) { '설명 안 됨' } else { $w.kind }), $w.cust, [double]$w.a, $w.text)) }
+      [void]$amrD.Add(@($ml, $sd0[0], "도착: $($sd0[3])", '', [double]$p.amr, $(if ([double]$p.unexplained) { "설명 안 된 금액 $('{0:N0}' -f [double]$p.unexplained)원 포함" } else { '맞음 (1원도 안 틀림)' })))
+    }
+    foreach ($n0 in $x.notes) { [void]$amrD.Add(@($ml, $n0.side, '사람이 정한 것', '', $null, $n0.text)) }
+  }
+}
+
 $sheets = @(
   @{ N = '달별 요약'; H = @('월', 'MES 국내 출고', '영업 매출(신코·코마츠 포함)', '그중 국내', '그중 신코·코마츠', '① 다음 달로 넘김', '② 지난달 이전 출고분', '③ 반품', '④ 영업 단가 소급 줄', '불량 클레임', '⑤ 물건 없이 청구(금형비 등)', '⑥ 신코·코마츠 환율', '⑦ 교체품', '⑧-1 단가 다름', '⑧-2 불량', '⑧-3 확인 필요', '원 미만 반올림', '안 맞는 금액(0이어야 함)', '확인할 건수', '다음 달로 넘긴 확인 건수', '영업 소급 줄(맞음/전체)'); R = $sum; Money = @(2..18) }
   @{ N = '단가 소급'; H = @('월', '거래처', '품번', '품명', '수량', 'MES 단가', '계산서 단가(맞는 단가)', '1개당 차이', '소급분', '근거 · 설명', 'MES NO', '일별마감 행'); R = $price; Money = @(5, 6, 7, 8, 9) }
@@ -38,6 +62,10 @@ $sheets = @(
   @{ N = '영업 소급 줄 점검'; H = @('월', '거래처', '품목', '일별마감 행', '비고', '소급 수량', '1개당 차이', '소급 금액', '제품 1개 값', '제품값의 비율', '판 수량과 맞나', '판단'); R = $retro; Money = @(6, 7, 8, 9) }
   @{ N = '불량 반품'; H = @('월', '거래처', '품목', '줄 수', '돌아온 수량', '금액', '날짜', '영업 비고', '확인'); R = $ret; Money = @(4, 5, 6) }
 )
+if ($amrS.Count) {
+  $sheets = @(@{ N = '매출액(아마란스)'; H = @('월', '국내매출(아마란스)', '해외매출(아마란스)', '합계(아마란스)', '아마란스와 맞나', '모아보기 국내매출', '국내 차이(아마란스 − 모아보기)', '회계 해외매출', '해외 차이', '설명 안 된 금액', '맞추려고 사람이 정한 것'); R = $amrS; Money = @(2, 3, 4, 6, 7, 8, 9, 10); NoTot = $true }
+    @{ N = '아마란스와 다른 이유'; H = @('월', '구분', '단계 · 이유', '거래처', '금액', '쉬운 설명'); R = $amrD; Money = @(5); NoTot = $true }) + $sheets
+}
 
 $tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
 $xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
@@ -56,7 +84,7 @@ try {
     if ($sd.N -eq '영업 소급 줄 점검') { $ws.Columns(10).NumberFormat = '0.0%'; & $fmtU 7 }
     if ($sd.N -eq '단가 소급') { foreach ($cn in 6, 7, 8) { & $fmtU $cn } }
     if ($sd.N -eq '불량') { & $fmtU 6 }
-    if ($sd.R.Count -and $sd.N -ne '달별 요약') {   # 합계 줄
+    if ($sd.R.Count -and $sd.N -ne '달별 요약' -and -not $sd.NoTot) {   # 합계 줄
       $tr = $nr + 1; $ws.Cells($tr, 1).Value2 = "합계 $($sd.R.Count)건"
       foreach ($cn in $sd.Money) { if ($sd.N -eq '단가 소급' -and $cn -in 6, 7, 8) { continue }; if ($sd.N -eq '영업 소급 줄 점검' -and $cn -in 7, 9) { continue }; if ($sd.N -eq '불량' -and $cn -eq 6) { continue }; $ws.Cells($tr, $cn).Formula = "=SUM($($ws.Cells(2, $cn).Address($false, $false)):$($ws.Cells($nr, $cn).Address($false, $false)))" }
       $ws.Range($ws.Cells($tr, 1), $ws.Cells($tr, $nc)).Font.Bold = $true }
