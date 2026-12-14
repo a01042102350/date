@@ -38,7 +38,7 @@ try {
   # ---------- 시트 1: 한눈에 ----------
   $ws = $wb.Worksheets.Item(1); $ws.Name = '한눈에'
   $ws.Cells(1, 1).Value2 = "국내매출 숫자가 왜 3개인가요? (2026년 $mFrom~$($mTo)월 합계)"; $ws.Cells(1, 1).Font.Size = 18; $ws.Cells(1, 1).Font.Bold = $true
-  $ws.Cells(2, 1).Value2 = '같은 국내매출인데 어디까지 넣느냐에 따라 숫자가 3개입니다. 위에서부터 차례로 더하고 빼면 1원도 안 틀리고 ① → ② → ③으로 이어집니다.'
+  $ws.Cells(2, 1).Value2 = '같은 국내매출인데 어디까지 넣느냐에 따라 숫자가 3개입니다. 위에서부터 차례로 더하고 빼면 ① → ② → ③으로 일치합니다.'
   $ws.Cells(2, 1).Font.Color = 0x666666
   $hd = @('단계', '무엇', '금액 (원)', '쉬운 설명', '어디서 보는 숫자인가')
   for ($i = 0; $i -lt $hd.Count; $i++) { $ws.Cells(4, $i + 1).Value2 = $hd[$i] }
@@ -72,7 +72,7 @@ try {
   }
   $r3 = $r - 1
   $ws.Cells($r, 1).Value2 = '확인'; $ws.Cells($r, 2).Value2 = '아마란스에 실제로 있는 금액'; SetN $ws.Cells($r, 3) $amrT
-  $ws.Cells($r, 4).Formula = "=IF(ROUND(C$r3-C$r,0)=0,""맞음 — ③ 계산과 장부 실제 금액이 1원도 안 틀림"",""안 맞음! ""&TEXT(C$r3-C$r,""#,##0"")&""원"")"
+  $ws.Cells($r, 4).Formula = "=IF(ROUND(C$r3-C$r,0)=0,""일치 — ③ 계산과 장부 실제 금액 일치"",""불일치! ""&TEXT(C$r3-C$r,""#,##0"")&""원"")"
   $ws.Range("A$($r):E$($r)").Font.Color = 0x1E8449; $ws.Range("A$($r):E$($r)").Font.Bold = $true
   $ws.Range("C5:C$r").NumberFormat = '#,##0'
   $ws.Range("A4:E4").Font.Bold = $true; $ws.Range("A4:E4").Interior.Color = 0x6B4A2C; $ws.Range("A4:E4").Font.Color = 0xFFFFFF
@@ -91,7 +91,7 @@ try {
   # ---------- 시트 2: 달마다 ----------
   $w2 = $wb.Worksheets.Item(2); $w2.Name = '달마다'
   $w2.Cells(1, 1).Value2 = '달마다 국내매출 — ① 영업 → ② 매출 마감 → ③ 회사 장부(아마란스)'; $w2.Cells(1, 1).Font.Size = 16; $w2.Cells(1, 1).Font.Bold = $true
-  $h2 = @('월', '① 영업이 판 물건', '+ 아트라스콥코', '② 매출 마감 결과', '+ 신우텍 스크랩·AL재', '+ STX 작년 수정분', '+ 알멕 외주가공비 등', '− 현대로템 선급금', '+ 현대로템 선급금 공제', '+ 끝자리', '③ 회사 장부 (계산)', '아마란스 실제', '맞나')
+  $h2 = @('월', '① 영업이 판 물건', '+ 아트라스콥코', '② 매출 마감 결과', '+ 신우텍 스크랩·AL재', '+ STX 작년 수정분', '+ 알멕 외주가공비 등', '− 현대로템 선급금', '+ 현대로템 선급금 공제', '+ 끝자리', '③ 회사 장부 (계산)', '아마란스 실제', '일치')
   for ($i = 0; $i -lt $h2.Count; $i++) { $w2.Cells(3, $i + 1).Value2 = $h2[$i] }
   $rr = 4
   foreach ($q in $rowsM) {
@@ -99,12 +99,12 @@ try {
     SetN $w2.Cells($rr, 2) $q.V.sale; SetN $w2.Cells($rr, 3) $q.V.atl; $w2.Cells($rr, 4).Formula = "=B$rr+C$rr"
     $col = 5; foreach ($k in 'shin', 'stx', 'almek', 'adv', 'ded', 'one') { if ($q.V[$k]) { SetN $w2.Cells($rr, $col) $q.V[$k] }; $col++ }
     $w2.Cells($rr, 11).Formula = "=D$rr+SUM(E$($rr):J$($rr))"; SetN $w2.Cells($rr, 12) $q.Amr
-    $w2.Cells($rr, 13).Formula = "=IF(ROUND(K$rr-L$rr,0)=0,""맞음"",""안 맞음 ""&TEXT(K$rr-L$rr,""#,##0""))"
+    $w2.Cells($rr, 13).Formula = "=IF(ROUND(K$rr-L$rr,0)=0,""일치"",""불일치 ""&TEXT(K$rr-L$rr,""#,##0""))"
     $rr++
   }
   $w2.Cells($rr, 1).Value2 = '합계'
   for ($cc = 2; $cc -le 12; $cc++) { $a1 = $w2.Cells(4, $cc).Address($false, $false); $a2 = $w2.Cells($rr - 1, $cc).Address($false, $false); $w2.Cells($rr, $cc).Formula = "=SUM($($a1):$($a2))" }
-  $w2.Cells($rr, 13).Formula = "=IF(ROUND(K$rr-L$rr,0)=0,""맞음"",""안 맞음"")"
+  $w2.Cells($rr, 13).Formula = "=IF(ROUND(K$rr-L$rr,0)=0,""일치"",""불일치"")"
   $w2.Range("B4:L$rr").NumberFormat = '#,##0'
   $w2.Range("A3:M3").Font.Bold = $true; $w2.Range("A3:M3").WrapText = $true; $w2.Range("A3:M3").Interior.Color = 0x6B4A2C; $w2.Range("A3:M3").Font.Color = 0xFFFFFF; $w2.Rows(3).RowHeight = 36
   $w2.Range("B4:B$rr").Interior.Color = 0xF7E8DA; $w2.Range("D4:D$rr").Interior.Color = 0xDDF2E2; $w2.Range("K4:K$rr").Interior.Color = 0x9ED6A9

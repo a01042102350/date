@@ -506,7 +506,7 @@ $stepDefs = @(
   [pscustomobject]@{ Key = 'retro'; Always = 1; Lvl = 1; Ask = '아니요 (정상)'; Short = '④ 단가 소급'; Label = '④ 단가 소급'; Desc = "이미 판 물건의 단가를 나중에 고쳐 차액만 청구·차감. 소급 줄마다 판 수량 × 단가 차이로 맞춰 봄 → 아래 4번 표" + (TopEx 'retro') }
   [pscustomobject]@{ Key = 'claim'; Always = 0; Lvl = 1; Ask = '참고 (불량)'; Short = '④-2 불량 클레임'; Label = '④-2 불량 클레임'; Desc = "불량 때문에 돈으로 깎아 준 것(영업 비고 '클레임'). 물건 출고가 아님 → 아래 4번 표" + (TopEx 'claim') }
   [pscustomobject]@{ Key = 'etc'; Always = 1; Lvl = 1; Ask = '아니요 (정상)'; Short = '⑤ 물건 없이 청구'; Label = '⑤ 물건 없이 청구한 것'; Desc = "금형비·목형·선급금·비용 정산 등. 물건이 안 나가니 MES에 없음" + (TopEx 'etc') }
-  [pscustomobject]@{ Key = 'jp'; Always = 1; Lvl = 1; Ask = '아니요 (정상)'; Short = '⑥ 신코·코마츠 환율'; Label = '⑥ 신코·코마츠 환율 차이'; Desc = 'MES는 1엔 = 8.5원으로 고정 계산, 영업은 실제 그날 환율. 엔화 금액은 맞음 (신코는 출하마다 엔화 단가도 조금씩 다름)' }
+  [pscustomobject]@{ Key = 'jp'; Always = 1; Lvl = 1; Ask = '아니요 (정상)'; Short = '⑥ 신코·코마츠 환율'; Label = '⑥ 신코·코마츠 환율 차이'; Desc = 'MES는 1엔 = 8.5원으로 고정 계산, 영업은 실제 그날 환율. 엔화 금액은 일치 (신코는 출하마다 엔화 단가도 조금씩 다름)' }
   [pscustomobject]@{ Key = 'rep'; Always = 1; Lvl = 1; Ask = '참고'; Short = '⑦ 교체품'; Label = '⑦ 신코 교체품'; Desc = '교체품(Replacement)은 MES 금액이 0인데 영업은 청구 — 참고' }
   [pscustomobject]@{ Key = 'bad'; Always = 0; Lvl = 1; Ask = '참고'; Short = '불량반출'; Label = '불량반출'; Desc = "영업 비고 '불량반출' — 매출 아님" + (TopEx 'bad') }
   [pscustomobject]@{ Key = 'other'; Always = 0; Lvl = 1; Ask = '참고'; Short = '금액 조금 다름'; Label = '같은 출고인데 금액이 조금 다름 (정상 범위)'; Desc = '같은 출고로 짝지었고 정상으로 본 것의 금액 차이' + (TopEx 'other') }
