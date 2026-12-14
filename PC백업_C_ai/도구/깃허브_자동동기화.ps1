@@ -22,6 +22,20 @@ function Log($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm}  {1}" -f
 $logN0 = if (Test-Path -LiteralPath $log) { @([IO.File]::ReadAllLines($log, [Text.Encoding]::UTF8)).Count } else { 0 }   # 이번 실행에서 생긴 '실패' 줄만 상태 보고에 넣으려고 (맨 아래)
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # git이 내보내는 한글 파일 이름이 기록에서 깨지지 않게 (2026-12-11: 작업 스케줄러로 돈 13:48 줄이 깨졌었음)
 
+# 클로드 대답·설명을 한국어로 (2026-12-15 사용자 "노트북도 한글로"): 이 PC 사용자 설정에 "language" 가 없으면 "language": "korean" 한 줄만 넣음 (다른 설정은 그대로, 넣기 전 파일은 settings.json.한국어넣기전.bak)
+function Set-ClaudeKorean([string]$cs) {
+  if (Test-Path -LiteralPath $cs) {
+    $ct = [IO.File]::ReadAllText($cs, [Text.Encoding]::UTF8)
+    if ($ct -match '"language"\s*:') { return $false }
+    $i0 = $ct.IndexOf('{'); if ($i0 -lt 0) { throw "설정 파일 모양이 이상함: $cs" }
+    Copy-Item -LiteralPath $cs -Destination "$cs.한국어넣기전.bak" -Force
+    $rest = $ct.Substring($i0 + 1); $sep = if ($rest.Trim().StartsWith('}')) { '' } else { ',' }
+    [IO.File]::WriteAllText($cs, $ct.Substring(0, $i0 + 1) + "`r`n  `"language`": `"korean`"$sep" + $rest, (New-Object Text.UTF8Encoding $false))
+  } else { New-Item -ItemType Directory -Force (Split-Path $cs) | Out-Null; [IO.File]::WriteAllText($cs, "{`r`n  `"language`": `"korean`"`r`n}`r`n", (New-Object Text.UTF8Encoding $false)) }
+  return $true
+}
+try { if (Set-ClaudeKorean (Join-Path $env:USERPROFILE '.claude\settings.json')) { Log '클로드 설정에 한국어(language: korean) 넣음 — 다음 대화부터 한글로' } } catch { Log ("실패: 클로드 한국어 설정 — {0}" -f $_.Exception.Message) }
+
 # 공개 저장소여도 올림 (사용자 결정 2026-10-29: "공개여도 상관없어")
 $env:GIT_TERMINAL_PROMPT = '1'
 
