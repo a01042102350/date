@@ -1,10 +1,12 @@
 ﻿# 영세율첨부서류제출명세서 엑셀 업로드 파일 만들기 (아마란스 부가가치세 > 영세율첨부서류제출명세서 > 엑셀 업로드) — 매달
-# 사용: powershell -ExecutionPolicy Bypass -File 영세율첨부서류_업로드.ps1 -YM 202610 [-CheckOnly]
+# 사용: powershell -ExecutionPolicy Bypass -File 영세율첨부서류_업로드.ps1 -YM 202610 [-CheckOnly] [-ExcludeReturns]
 # 근거(2026-12-15, 10월 아마란스 화면(acf3020) 10줄과 서류명·발급자·날짜·환율·외화·원화가 모두 같음을 확인):
 #  - 대상 = 수출 결과 파일(…_M월반영.xlsx) 'YY.MM(NEW)' 시트의 이번 달 매출 줄 중 면장 칸에 수출신고번호가 없는 줄 = 툴링비·관세
 #    · 다음 달 이월(회색 또는 '이월' 칸 금액)·ATLAS(국내 전자세금계산서)는 뺌
 #    · 수출신고번호가 있는 줄은 수출실적명세서(수출재화)에 들어가므로 뺌 — 툴링비라도 면장이 있으면 뺌(10월 DSM2610-24·27)
-#    · 마이너스 줄(고품 회수 = 반품)은 영세율 매출을 증명하는 서류가 아니라서 넣지 않고 참고로만 보여 줌(2026-12-15)
+#    · 마이너스 줄 중 수출신고번호(끝 글자 X)가 없는 줄 = 고품 회수(반품, 면장 칸 = 수입신고번호 …M) 등은 넣음, 비고 '고품 회수(반품)'
+#      — 수출실적명세서 기타영세율에 마이너스로 들어가 있어 두 서류 합계가 같아짐(2026-12-15 사용자: "넣어도 상관없으면 넣어줘").
+#      아마란스·홈택스가 마이너스 금액을 안 받으면 -ExcludeReturns 로 빼고 다시 만듦
 #  - 칸: 회사코드 1000(거래처 업로드 때 쓴 값) / 서류명 = 수출 파일 인보이스 그대로('(툴링비)'·'(관세)' 붙은 이름)
 #    / 발급자 = 도구\해외전표_거래처.csv 거래처명('-' 뺌 — 양식 설명) / 발급일자 = 선적일자 = BL일자(8자리 숫자) / 통화 = 거래처 설정 통화
 #    / 환율 = 수출 파일 환율 / 당기제출 = 당기신고: 외화(소수 둘째 자리까지 — 셋째 자리부터 버림, 아마란스도 이렇게 가지고 있음:
@@ -12,7 +14,7 @@
 #  - 양식 = 아마란스에서 받은 '부가세_엑셀업로드_양식'(1줄 이름·2줄 칸코드·3줄 설명, 4줄부터 자료) — 엑셀로 다시 저장하지 않고 양식 파일에 줄만 더함
 #    (월 폴더 '영세율첨부서류 엑셀'에 받은 양식이 있으면 그것, 없으면 도구\영세율첨부서류_업로드_양식.xlsx)
 #  - 같은 폴더에 아마란스 화면을 엑셀로 받은 'acf3020Grid…xlsx'가 있으면 서류명으로 짝지어 줄마다 비교
-param([Parameter(Mandatory = $true)][string]$YM, [switch]$CheckOnly, [string]$ResultFile, [string]$OutDir)
+param([Parameter(Mandatory = $true)][string]$YM, [switch]$CheckOnly, [switch]$ExcludeReturns, [string]$ResultFile, [string]$OutDir)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -70,8 +72,11 @@ try {
       # 다음 달 이월 = 인보이스·면장 칸이 회색이거나 '이월' 칸(K)에 금액 (해외매출_자동전표와 같은 규칙)
       $isGray = $false; foreach ($gc in 3, 4) { $cv = [int64]$ws.Cells($q, $gc).Interior.Color; $rr = $cv % 256; $gg = [int64][Math]::Floor($cv / 256) % 256; $bb = [int64][Math]::Floor($cv / 65536) % 256; if ($rr -eq $gg -and $gg -eq $bb -and $cv -ne 16777215) { $isGray = $true } }
       $hasCarry = [bool]"$($ws.Cells($q,11).Formula)".Trim()
+      $krwV = $ws.Cells($q, 9).Value2
+      # 마이너스 줄만 오른쪽 메모 칸(L~T)을 읽음 — '고품 회수' 표시를 비고에 씀
+      $memoT = if ($krwV -is [double] -and $krwV -lt 0) { (@(12..20 | ForEach-Object { "$($ws.Cells($q, $_).Text)".Trim() } | Where-Object { $_ }) -join ' / ') } else { '' }
       $ROWS.Add([pscustomobject]@{ 행 = $q; 키 = $(if ($a1 -like 'ALLISON*') { 'ALLISON' } else { $a1 }); 인보이스 = $invNo; 면장 = "$($ws.Cells($q, 4).Text)".Trim()
-          BL = $ws.Cells($q, 6).Value2; 환율 = $ws.Cells($q, 7).Value2; 외화 = $ws.Cells($q, 8).Value2; 원화 = $ws.Cells($q, 9).Value2; 이월 = ($isGray -or $hasCarry) }) | Out-Null
+          BL = $ws.Cells($q, 6).Value2; 환율 = $ws.Cells($q, 7).Value2; 외화 = $ws.Cells($q, 8).Value2; 원화 = $krwV; 이월 = ($isGray -or $hasCarry); 메모 = $memoT }) | Out-Null
     }
     $wb.Close($false)
     if (-not $endRow) { throw "'$sheetName' 시트에서 '총계' 줄을 못 찾았습니다." }
