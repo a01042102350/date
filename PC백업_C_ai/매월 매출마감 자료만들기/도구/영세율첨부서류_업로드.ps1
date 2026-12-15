@@ -83,43 +83,51 @@ try {
   } finally { Close-Xl $xl; $xl = $null }
 
   # ── ② 영세율첨부서류에 넣을 줄 고르기 ──
-  $declRx = '^\d{5}-\d{2}-\d{6}[A-Z]$'
-  $UP = New-Object Collections.Generic.List[object]; $nCarry = 0; $nAtlas = 0; $nDecl = 0
+  $declRx = '^\d{5}-\d{2}-\d{6}[A-Z]$'; $exportRx = '^\d{5}-\d{2}-\d{6}X$'   # 수출신고번호는 끝 글자 X, 수입신고번호(고품 회수)는 M
+  $UP = New-Object Collections.Generic.List[object]; $nCarry = 0; $nAtlas = 0; $nDecl = 0; $nOther = 0
   foreach ($r0 in $ROWS) {
     if ($r0.이월) { $nCarry++; continue }
     if ($r0.키 -like 'ATLAS*') { $nAtlas++; continue }
     $dKrw = NumD $r0.원화
-    if ($r0.면장 -match $declRx) {
+    $isMinus = ($null -ne $dKrw -and $dKrw -lt 0)
+    # 마이너스 줄 중 수출신고번호(…X)가 없는 줄 = 고품 회수(반품, 수입신고번호 …M) 등 → 수출실적명세서 기타영세율에 마이너스로 들어감 → 넣음 (2026-12-15 사용자)
+    $isReturn = $isMinus -and ($r0.면장 -notmatch $exportRx)
+    if ($isReturn -and $ExcludeReturns) { $nOther++; Chk '참고' $r0.인보이스 ("마이너스 줄({0:N0}원)은 -ExcludeReturns 라서 넣지 않았습니다." -f $dKrw); continue }
+    if (-not $isReturn -and $r0.면장 -match $declRx) {
       $nDecl++
-      if ($null -ne $dKrw -and $dKrw -lt 0) { Chk '참고' $r0.인보이스 ("마이너스 줄({0:N0}원, 면장 칸 '{1}')이라 넣지 않았습니다 — 반품(고품 회수 등)은 영세율 매출을 증명하는 서류가 아님." -f $dKrw, $r0.면장) }
+      if ($isMinus) { Chk '참고' $r0.인보이스 ("마이너스 줄({0:N0}원)인데 수출신고번호 '{1}'가 있어 수출실적명세서(수출재화)로 갑니다 — 넣지 않았습니다." -f $dKrw, $r0.면장) }
       continue }
     $isDuty = ($r0.인보이스 -match '관세') -or ($r0.면장 -match '관세'); $isTool = ($r0.인보이스 -match '툴링') -or ($r0.면장 -match '툴링')
-    if (-not ($isDuty -or $isTool)) { Chk '확인' $r0.인보이스 "면장 칸('$($r0.면장)')에 수출신고번호가 없는데 툴링비·관세도 아니라 넣지 않았습니다. 면장 번호를 확인해 주세요."; continue }
-    if ($null -eq $dKrw) { Chk '에러' $r0.인보이스 "원화 금액이 숫자가 아닙니다('$($r0.원화)')."; continue }
-    if ($dKrw -eq 0) { Chk '참고' $r0.인보이스 '원화 0원이라 넣지 않았습니다.'; continue }
-    if ($dKrw -lt 0) { Chk '참고' $r0.인보이스 ("마이너스 줄({0:N0}원)이라 넣지 않았습니다 — 반품 등은 영세율 매출을 증명하는 서류가 아님." -f $dKrw); continue }
-    $cu = $CUST[$r0.키]; if (-not $cu) { Chk '에러' $r0.인보이스 "도구\해외전표_거래처.csv에 '$($r0.키)' 거래처가 없어 발급자 이름을 모릅니다."; continue }
-    if (-not ($r0.BL -is [double])) { Chk '에러' $r0.인보이스 "BL일자가 날짜가 아닙니다('$($r0.BL)')."; continue }
+    if (-not ($isDuty -or $isTool -or $isReturn)) { $nOther++; Chk '확인' $r0.인보이스 "면장 칸('$($r0.면장)')에 수출신고번호가 없는데 툴링비·관세도 아니라 넣지 않았습니다. 면장 번호를 확인해 주세요."; continue }
+    if ($null -eq $dKrw) { $nOther++; Chk '에러' $r0.인보이스 "원화 금액이 숫자가 아닙니다('$($r0.원화)')."; continue }
+    if ($dKrw -eq 0) { $nOther++; Chk '참고' $r0.인보이스 '원화 0원이라 넣지 않았습니다.'; continue }
+    $cu = $CUST[$r0.키]; if (-not $cu) { $nOther++; Chk '에러' $r0.인보이스 "도구\해외전표_거래처.csv에 '$($r0.키)' 거래처가 없어 발급자 이름을 모릅니다."; continue }
+    if (-not ($r0.BL -is [double])) { $nOther++; Chk '에러' $r0.인보이스 "BL일자가 날짜가 아닙니다('$($r0.BL)')."; continue }
     $blDay = [DateTime]::FromOADate($r0.BL)
     $dRate = NumD $r0.환율; $dFx = NumD $r0.외화
-    if ($null -eq $dRate -or $dRate -le 0) { Chk '에러' $r0.인보이스 "환율이 비었거나 숫자가 아닙니다('$($r0.환율)')."; continue }
-    if ($null -eq $dFx -or $dFx -le 0) { Chk '에러' $r0.인보이스 "외화 금액이 비었거나 숫자가 아닙니다('$($r0.외화)')."; continue }
-    if ($dKrw -ne [decimal]::Truncate($dKrw)) { Chk '에러' $r0.인보이스 "원화에 원 미만 금액이 있습니다($dKrw)."; continue }
-    if ($dRate * 10000 -ne [decimal]::Truncate($dRate * 10000)) { Chk '에러' $r0.인보이스 "환율 $($dRate)이 소수 넷째 자리를 넘습니다(양식은 넷째 자리까지)."; continue }
+    if ($null -eq $dRate -or $dRate -le 0) { $nOther++; Chk '에러' $r0.인보이스 "환율이 비었거나 숫자가 아닙니다('$($r0.환율)')."; continue }
+    if ($null -eq $dFx -or $dFx -eq 0) { $nOther++; Chk '에러' $r0.인보이스 "외화 금액이 비었거나 0입니다('$($r0.외화)')."; continue }
+    if ([Math]::Sign($dFx) -ne [Math]::Sign($dKrw)) { $nOther++; Chk '에러' $r0.인보이스 ("외화 {0}와 원화 {1:N0}원의 부호(+/−)가 다릅니다." -f $dFx, $dKrw); continue }
+    if ($dKrw -ne [decimal]::Truncate($dKrw)) { $nOther++; Chk '에러' $r0.인보이스 "원화에 원 미만 금액이 있습니다($dKrw)."; continue }
+    if ($dRate * 10000 -ne [decimal]::Truncate($dRate * 10000)) { $nOther++; Chk '에러' $r0.인보이스 "환율 $($dRate)이 소수 넷째 자리를 넘습니다(양식은 넷째 자리까지)."; continue }
     $fx2 = [decimal]::Truncate($dFx * 100) / 100
     if ($fx2 -ne $dFx) { Chk '알림' $r0.인보이스 ("외화 {0}가 소수 셋째 자리까지 있어 양식(둘째 자리까지)에 맞게 {1:N2}로 넣었습니다(셋째 자리 버림 — 아마란스도 이 값). 원화 {2:N0}원은 수출 파일 그대로." -f $dFx, $fx2, $dKrw) }
-    $calc = [decimal]::Truncate($dFx * $dRate); if ($calc -ne $dKrw) { Chk '알림' $r0.인보이스 ("원화 {0:N0}원이 외화×환율(원 미만 버림) {1:N0}원과 다릅니다 — 수출 파일 원화 그대로 넣었습니다." -f $dKrw, $calc) }
+    $calc = [decimal]::Truncate($dFx * $dRate)
+    if ($calc -ne $dKrw) {
+      if ($isReturn) { Chk '참고' $r0.인보이스 ("마이너스(반품) 줄 원화 {0:N0}원은 외화×환율({1:N0}원)이 아니라 수출 파일(기초자료) 금액 그대로 넣었습니다." -f $dKrw, $calc) }
+      else { Chk '알림' $r0.인보이스 ("원화 {0:N0}원이 외화×환율(원 미만 버림) {1:N0}원과 다릅니다 — 수출 파일 원화 그대로 넣었습니다." -f $dKrw, $calc) } }
     if ($blDay.Year -ne $Yr -or $blDay.Month -ne $Mo) { Chk '알림' $r0.인보이스 "BL일자 $($blDay.ToString('yyyy-MM-dd'))가 이번 달이 아닙니다." }
-    $cur3 = "$($cu.통화)".Trim().ToUpper(); if ($cur3 -notmatch '^[A-Z]{3}$') { Chk '에러' $r0.인보이스 "도구\해외전표_거래처.csv의 '$($r0.키)' 통화 칸이 3글자 환종(USD 등)이 아닙니다('$($cu.통화)')."; continue }
+    $cur3 = "$($cu.통화)".Trim().ToUpper(); if ($cur3 -notmatch '^[A-Z]{3}$') { $nOther++; Chk '에러' $r0.인보이스 "도구\해외전표_거래처.csv의 '$($r0.키)' 통화 칸이 3글자 환종(USD 등)이 아닙니다('$($cu.통화)')."; continue }
     $issuer = ("$($cu.거래처명)".Trim() -replace '-', '')
-    if ($r0.인보이스.Length -gt 40) { Chk '에러' $r0.인보이스 '서류명이 40자를 넘습니다(양식은 40자까지).'; continue }
-    if ($issuer.Length -gt 20) { Chk '에러' $r0.인보이스 "발급자 '$issuer'가 20자를 넘습니다(양식은 20자까지)."; continue }
-    $UP.Add([pscustomobject]@{ 행 = $r0.행; 구분 = $(if ($isDuty) { '관세' } else { '툴링비' }); 서류명 = $r0.인보이스; 발급자 = $issuer; 날짜 = $blDay.ToString('yyyyMMdd'); 통화 = $cur3; 환율 = $dRate; 외화 = $fx2; 원화 = $dKrw }) | Out-Null
+    if ($r0.인보이스.Length -gt 40) { $nOther++; Chk '에러' $r0.인보이스 '서류명이 40자를 넘습니다(양식은 40자까지).'; continue }
+    if ($issuer.Length -gt 20) { $nOther++; Chk '에러' $r0.인보이스 "발급자 '$issuer'가 20자를 넘습니다(양식은 20자까지)."; continue }
+    $note = ''; if ($isMinus) { $note = if ($r0.메모 -match '고품') { '고품 회수(반품)' } elseif ($r0.면장 -match 'M$') { '반품(수입신고)' } else { '마이너스' } }
+    $UP.Add([pscustomobject]@{ 행 = $r0.행; 구분 = $(if ($isReturn) { '마이너스' } elseif ($isDuty) { '관세' } else { '툴링비' }); 서류명 = $r0.인보이스; 발급자 = $issuer; 날짜 = $blDay.ToString('yyyyMMdd'); 통화 = $cur3; 환율 = $dRate; 외화 = $fx2; 원화 = $dKrw; 비고 = $note }) | Out-Null
   }
-  Say ("  수출 파일 줄 {0}개 중: 다음 달 이월 {1} · ATLAS(국내 세금계산서) {2} · 수출신고번호 있음(수출실적명세서로 감) {3} → 영세율첨부서류 {4}줄" -f $ROWS.Count, $nCarry, $nAtlas, $nDecl, $UP.Count)
+  Say ("  수출 파일 줄 {0}개 중: 다음 달 이월 {1} · ATLAS(국내 세금계산서) {2} · 수출신고번호 있음(수출실적명세서로 감) {3} · 그 밖에 뺀 줄 {4} → 영세율첨부서류 {5}줄" -f $ROWS.Count, $nCarry, $nAtlas, $nDecl, $nOther, $UP.Count)
   $sumFx = [decimal]0; $sumKrw = [decimal]0; foreach ($u in $UP) { $sumFx += $u.외화; $sumKrw += $u.원화 }
-  foreach ($u in $UP) { Say ("    {0,-26} {1,-15} {2} {3} 환율 {4,9} 외화 {5,12:N2} 원화 {6,13:N0}" -f $u.서류명, $u.발급자, $u.날짜, $u.통화, $u.환율, $u.외화, $u.원화) }
-  Say ("  합계: 툴링비 {0}줄 · 관세 {1}줄 / 외화 {2:N2} / 원화 {3:N0}원" -f @($UP | Where-Object { $_.구분 -eq '툴링비' }).Count, @($UP | Where-Object { $_.구분 -eq '관세' }).Count, $sumFx, $sumKrw) 'Cyan'
+  foreach ($u in $UP) { Say ("    {0,-26} {1,-15} {2} {3} 환율 {4,9} 외화 {5,12:N2} 원화 {6,13:N0} {7}" -f $u.서류명, $u.발급자, $u.날짜, $u.통화, $u.환율, $u.외화, $u.원화, $u.비고) }
+  Say ("  합계: 툴링비 {0}줄 · 관세 {1}줄 · 마이너스(고품 회수 등) {2}줄 / 외화 {3:N2} / 원화 {4:N0}원" -f @($UP | Where-Object { $_.구분 -eq '툴링비' }).Count, @($UP | Where-Object { $_.구분 -eq '관세' }).Count, @($UP | Where-Object { $_.구분 -eq '마이너스' }).Count, $sumFx, $sumKrw) 'Cyan'
 
   # ── ③ 아마란스 화면을 받은 파일(acf3020Grid…xlsx)과 비교 ──
   $gridF = @(Get-ChildItem -LiteralPath $OutDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'acf3020Grid*.xlsx' -and $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending)
@@ -213,6 +221,7 @@ try {
       $rn = 4
       foreach ($u in $UP) {
         $vals = @{ CO_CD = '1000'; STR_1 = $u.서류명; STR_2 = $u.발급자; STR_3 = $u.날짜; STR_4 = $u.날짜; STR_5 = $u.통화; MN_1 = $u.환율; MN_2 = $u.외화; MN_3 = $u.원화; MN_4 = $u.외화; MN_5 = $u.원화 }
+        if ($u.비고 -and $colOf.ContainsKey('STR_6')) { $vals['STR_6'] = $u.비고 }   # 비고(30자까지): 마이너스 줄만 '고품 회수(반품)' 등
         $want.Add($vals) | Out-Null
         [void]$rowsXml.Append("<row r=`"$rn`">")
         foreach ($k in @($vals.Keys | Sort-Object { $colOf[$_] })) {
