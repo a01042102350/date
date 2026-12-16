@@ -40,7 +40,7 @@ if ($st -eq 'Running' -or $inf.LastRunTime -le $before) {
 } elseif ($fail.Count) {
   Show-Result (($lines -join "`n") + $cmpTxt + "`n`n이 창 내용을 클로드에게 알려 주세요.") '지금 동기화 — 확인 필요' $true
 } elseif ($lines.Count) {
-  Show-Result ("맞췄습니다.`n`n" + ($lines -join "`n") + "`n`n(받음 = 다른 PC에서 가져온 것, 올림 = 이 PC에서 보낸 것)" + $cmpTxt) $(if ($cmpWarn) { '지금 동기화 — 확인 필요' } else { '지금 동기화 — 끝' }) $cmpWarn
+  Show-Result ("맞췄습니다.`n`n" + ($lines -join "`n") + "`n`n(받음 = 다른 PC에서 가져온 것, 올림 = 이 PC에서 보낸 것, 지운 파일은 다른 PC에서도 지워지고 그 PC의 동기화_휴지통 폴더에 남음)" + $cmpTxt) $(if ($cmpWarn) { '지금 동기화 — 확인 필요' } else { '지금 동기화 — 끝' }) $cmpWarn
 } else {
   Show-Result ("맞췄습니다. 새로 받거나 올릴 파일이 없습니다." + $cmpTxt) $(if ($cmpWarn) { '지금 동기화 — 확인 필요' } else { '지금 동기화 — 끝' }) $cmpWarn
 }
