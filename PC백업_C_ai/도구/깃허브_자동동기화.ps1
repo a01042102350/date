@@ -22,6 +22,102 @@ function Log($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm}  {1}" -f
 $logN0 = if (Test-Path -LiteralPath $log) { @([IO.File]::ReadAllLines($log, [Text.Encoding]::UTF8)).Count } else { 0 }   # 이번 실행에서 생긴 '실패' 줄만 상태 보고에 넣으려고 (맨 아래)
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # git이 내보내는 한글 파일 이름이 기록에서 깨지지 않게 (2026-12-11: 작업 스케줄러로 돈 13:48 줄이 깨졌었음)
 
+# ── 파일 지문·목록 도우미 (2026-12-16 위로 모음 — 비공개 저장소 '지운 파일 맞추기'·줄바꿈 맞춤·상태 보고에서 같이 씀)
+function Get-Md5Hex([string]$path) {   # 상태 보고 목록의 MD5와 같은 값 (파일이 열려 있어도 읽음)
+  $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try { $h = [Security.Cryptography.MD5]::Create(); ([BitConverter]::ToString($h.ComputeHash($fs)) -replace '-', '').ToLower() } finally { $fs.Dispose() }
+}
+function Get-GitBlobHash([string]$path) {   # git hash-object --no-filters 와 같은 값 (12/11 파일 3개로 확인)
+  $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try {
+    $sha = [Security.Cryptography.SHA1]::Create()
+    $hdr = [Text.Encoding]::ASCII.GetBytes("blob $($fs.Length)`0")
+    [void]$sha.TransformBlock($hdr, 0, $hdr.Length, $null, 0)
+    $buf = New-Object byte[] 1048576
+    while (($n = $fs.Read($buf, 0, $buf.Length)) -gt 0) { [void]$sha.TransformBlock($buf, 0, $n, $null, 0) }
+    [void]$sha.TransformFinalBlock($buf, 0, 0)
+    ([BitConverter]::ToString($sha.Hash) -replace '-', '').ToLower()
+  } finally { $fs.Dispose() }
+}
+function Get-SyncFiles([string]$root, [string[]]$xdFull, [string[]]$xdName, [string[]]$xf, [long]$max) {   # robocopy와 같은 제외 규칙으로 파일 모으기
+  $out = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+  $stack = New-Object System.Collections.Generic.Stack[string]; $stack.Push($root)
+  while ($stack.Count -gt 0) {
+    $di = New-Object System.IO.DirectoryInfo ($stack.Pop())
+    try { $subs = $di.GetDirectories(); $fs = $di.GetFiles() } catch { continue }
+    foreach ($sd in $subs) {
+      if ($sd.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+      if ($xdFull -contains $sd.FullName) { continue }
+      $skip = $false; foreach ($n in $xdName) { if ($sd.Name -like $n) { $skip = $true; break } }
+      if (-not $skip) { $stack.Push($sd.FullName) }
+    }
+    foreach ($fi in $fs) {
+      $skip = $false; foreach ($n in $xf) { if ($fi.Name -like $n) { $skip = $true; break } }
+      if (-not $skip -and ($max -le 0 -or $fi.Length -le $max)) { $out.Add($fi) }
+    }
+  }
+  return ,$out
+}
+
+# ── 비공개 저장소 '지운 파일 맞추기' 도우미 (2026-12-16) — 규칙 설명은 아래 비공개 저장소 부분 머리에
+function Get-PrvLastRows([string]$stFile, [string[]]$rps) {   # 지난번 이 PC 상태 보고(= 지난번 동기화 끝에 이 PC에 있던 파일) 중 비공개 부분: 키 '구분/경로' → 줄(구분·경로·크기·MD5·수정시각)
+  $r = @{}
+  if (Test-Path -LiteralPath $stFile) {
+    foreach ($ln in [IO.File]::ReadAllLines($stFile, [Text.Encoding]::UTF8)) {
+      $c = $ln.TrimStart([char]0xFEFF) -split "`t"
+      if ($c.Count -ge 5 -and $rps -contains $c[0] -and $c[3] -match '^[0-9a-f]{32}$') { $r["$($c[0])/$($c[1])"] = $c }
+    }
+  }
+  $r
+}
+function Get-PrvHeadSet([string]$git, [string]$prv) {   # 저장소(HEAD)에 있는 파일 경로 (대소문자 구분 없이 — 윈도우와 같게)
+  $hs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  $raw = (& $git -C $prv -c core.quotepath=false ls-tree -r -z --name-only HEAD 2>$null) -join "`n"
+  foreach ($x in $raw.Split([char]0)) { $x = $x.Trim("`n"); if ($x) { [void]$hs.Add($x) } }
+  ,$hs
+}
+function Find-PrvRemoteDeleted($git, $prv, $pm, $lastRows) {   # 다른 PC에서 지운 것: 지난번에도 지금도 이 PC에 있는데 저장소에선 지워짐(지운 기록) → 이 PC 파일이 지운 내용 그대로면 '지움', 그 뒤 고쳤으면 '고침'
+  $out = New-Object System.Collections.Generic.List[object]
+  if ($lastRows.Count -eq 0) { return ,$out }
+  $head = Get-PrvHeadSet $git $prv; if ($head.Count -eq 0) { return ,$out }   # 저장소 목록을 못 읽으면 아무것도 안 함
+  foreach ($k in @($lastRows.Keys)) {
+    if ($head.Contains($k)) { continue }
+    $c = $lastRows[$k]; $p = $pm[$c[0]]; if (-not $p -or -not $p.Pc) { continue }
+    $pcf = Join-Path $p.Pc ($c[1] -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $pcf -PathType Leaf)) { continue }
+    $dc = "$(& $git -C $prv --literal-pathspecs log -1 --diff-filter=D --format=%H -- $k 2>$null)".Trim()
+    if (-not $dc) { continue }   # 지운 기록 없음 = 아직 저장소에 못 올라간 파일 → ①이 올림
+    $b0 = "$(& $git -C $prv rev-parse -q --verify ($dc + '^:' + $k) 2>$null)".Trim()
+    $same = $false; try { $same = [bool]$b0 -and ((Get-Md5Hex $pcf) -eq $c[3]) -and ((Get-GitBlobHash $pcf) -eq $b0) } catch {}
+    $out.Add([pscustomobject]@{ K = $k; Rp = $c[0]; Rel = $c[1]; Pc = $pcf; Root = $p.Pc; St = $(if ($same) { '지움' } else { '고침' }) })
+  }
+  ,$out
+}
+function Find-PrvLocalDeleted($prv, $pm, $lastRows) {   # 이 PC에서 지운 것: 지난번엔 이 PC에 있었는데 지금 없음 → 저장소 것이 그때와 같으면 '지움', 그 뒤 다른 PC에서 고쳤으면 '고침'
+  $out = New-Object System.Collections.Generic.List[object]
+  foreach ($k in @($lastRows.Keys)) {
+    $c = $lastRows[$k]; $p = $pm[$c[0]]
+    if (-not $p -or -not $p.Pc -or -not (Test-Path -LiteralPath $p.Pc)) { continue }   # 구역 폴더째 안 보이면(드라이브·경로 문제) 아무것도 안 지움
+    $pcf = Join-Path $p.Pc ($c[1] -replace '/', '\')
+    if (Test-Path -LiteralPath $pcf) { continue }
+    $rpf = Join-Path (Join-Path $prv $c[0]) ($c[1] -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $rpf -PathType Leaf)) { continue }   # 저장소에도 이미 없음
+    $m = ''; try { $m = Get-Md5Hex $rpf } catch {}
+    $out.Add([pscustomobject]@{ K = $k; Rp = $c[0]; Repo = $rpf; St = $(if ($m -eq $c[3]) { '지움' } else { '고침' }) })
+  }
+  ,$out
+}
+function Split-PrvDelCap($items, $lastRows) {   # 구역마다 한 번에 max(10개, 그 구역 파일의 30%) 넘게 지워지면 그 구역은 안 지움(폴더가 통째로 안 보이는 사고 대비) → @(할 것, 막은 것)
+  $n = @{}; foreach ($c in $lastRows.Values) { $n[$c[0]] = 1 + [int]$n[$c[0]] }
+  $ok = New-Object System.Collections.Generic.List[object]; $blk = New-Object System.Collections.Generic.List[object]
+  foreach ($g in @(@($items) | Where-Object { $_ } | Group-Object Rp)) {
+    $lim = [Math]::Max(10, [Math]::Floor(0.3 * [int]$n[$g.Name]))
+    foreach ($x in $g.Group) { if ($g.Count -gt $lim) { $blk.Add($x) } else { $ok.Add($x) } }
+  }
+  ,@($ok, $blk)
+}
+function Join-Few($xs) { (@($xs) | Select-Object -First 5) -join ', ' }   # 기록에 앞의 5개만
+
 # 클로드 대답·설명을 한국어로 (2026-12-15 사용자 "노트북도 한글로"): 이 PC 사용자 설정에 "language" 가 없으면 "language": "korean" 한 줄만 넣음 (다른 설정은 그대로, 넣기 전 파일은 settings.json.한국어넣기전.bak)
 function Set-ClaudeKorean([string]$cs) {
   if (Test-Path -LiteralPath $cs) {
@@ -80,8 +176,15 @@ if ($useCompany -and (Test-Path "$repo2\.git")) {
 # ── 비공개 저장소 a01042102350/ai-private ↔ 노트북·데스크탑 (사용자 결정 2026-12-11: 공개 저장소에 못 올리는 자료도 노트북에서 쓰게)
 #   C:\ai\지출결의서 ↔ 지출결의서/ · C:\ai\법인카드 마감(이화성) ↔ 같은 이름/ · 클로드 메모리(로테이션 메모 rotation*.md 빼고) ↔ 클로드메모리/
 #   바탕화면(바로가기 .lnk·.url, desktop.ini 빼고) ↔ 바탕화면/ · 문서\업무도구 ↔ 문서_업무도구/ · 문서\개인자료 ↔ 문서_개인자료/
-#   순서: ① PC → 저장소 복사·기록(commit) ② GitHub에서 받기(rebase — 같은 파일을 두 PC에서 고쳤으면 이 PC 것이 이김, 다른 쪽 것은 GitHub 기록에 남음)
-#         ③ 저장소 → PC 복사 ④ GitHub에 올리기. 더 새 파일이 이김, 지운 파일은 안 지움, 50MB 넘는 파일은 안 올림(GitHub 한도 — 기록에 한 줄)
+#   순서: ⓪ 다른 PC에서 지운 파일을 이 PC에서도 치움 ① PC → 저장소 복사·기록(commit)
+#         ② GitHub에서 받기(rebase — 같은 파일을 두 PC에서 고쳤으면 이 PC 것이 이김, 다른 쪽 것은 GitHub 기록에 남음)
+#         ②-2 이 PC에서 지운 파일을 저장소에서도 지움 ③ 저장소 → PC 복사 ④ GitHub에 올리기
+#   더 새 파일이 이김, 50MB 넘는 파일은 안 올림(GitHub 한도 — 기록에 한 줄)
+#   지운 파일도 맞춤 (2026-12-16 사용자 "바탕화면에서 지웠는데 왜 계속 생겨?" — 전엔 '지운 파일은 안 지움'이라 ③이 저장소 사본으로 10분마다 되살렸음)
+#     이 PC에서 지움 = 지난번 동기화 끝에 이 PC에 있던 파일(맨 아래 상태 보고 목록)이 없어졌고 저장소 것이 그때와 같음 → 저장소에서도 지움(GitHub 기록엔 남음)
+#     다른 PC에서 지움 = 저장소에서 지워졌고(지운 기록) 이 PC 파일이 지운 내용 그대로임 → 아주 지우지 않고 %USERPROFILE%\동기화_휴지통\날짜\ 로 옮김
+#     한쪽은 지우고 다른 쪽은 고쳤으면 고친 것이 남음. 구역마다 한 번에 max(10개, 30%) 넘게 지워지면 안 지우고 '실패'로 기록(폴더가 통째로 안 보이는 사고 대비)
+#     지운 걸 되살리려면 휴지통·동기화_휴지통에서 꺼내 제자리에 두면 됨(새 파일처럼 다시 올라감)
 #   먼저 기록하고 받으니, 다른 PC 것이 이 PC에서 고친 파일을 기록 없이 덮어쓰는 일이 없음. 저장소 설정 core.autocrlf=false(+ .gitattributes '* -text') = 파일을 바이트 그대로
 #   이 부분이 실패해도 아래 공개 저장소 동기화는 계속함
 $prv = "C:\ai_github\ai-private"
@@ -103,8 +206,34 @@ if (Test-Path "$prv\.git") {
       $xd2 = @($xd | Where-Object { $_ }); if ($xd2.Count) { $a += @('/XD') + $xd2 }   # 빼는 폴더(이름, * 가능)
       robocopy @a | Out-Null
     }
+    $pm = @{}; foreach ($p in $pairs) { $pm[$p.Rp] = $p }
+    $lastRows = Get-PrvLastRows "$prv\동기화상태\$($env:COMPUTERNAME).tsv" @($pairs | ForEach-Object { $_.Rp })
+    # ⓪ 다른 PC에서 지운 파일 → 이 PC에서도 동기화_휴지통으로 (열려 있어 못 옮긴 것은 ①에서 다시 안 올림)
+    $keepXf = @()
+    try {
+      $rd = @(Find-PrvRemoteDeleted $git $prv $pm $lastRows)
+      $cap = Split-PrvDelCap @($rd | Where-Object { $_.St -eq '지움' }) $lastRows
+      if ($cap[1].Count) { Log ("실패: 다른 PC에서 지운 파일이 한 번에 너무 많아(구역마다 10개·30%까지) 이 PC에서는 안 치움 {0}개 → 클로드에게 확인 요청: {1}" -f $cap[1].Count, (Join-Few ($cap[1] | ForEach-Object { $_.K }))) }
+      $trash = Join-Path $env:USERPROFILE ("동기화_휴지통\{0:yyyy-MM-dd}" -f (Get-Date))
+      $moved = @(); $busy = @()
+      foreach ($g in $cap[0]) {
+        $dst = Join-Path (Join-Path $trash $g.Rp) ($g.Rel -replace '/', '\')
+        if (Test-Path -LiteralPath $dst) { $dst = Join-Path (Split-Path $dst) ("{0} ({1:HHmmss}){2}" -f [IO.Path]::GetFileNameWithoutExtension($dst), (Get-Date), [IO.Path]::GetExtension($dst)) }
+        try {
+          New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+          Move-Item -LiteralPath $g.Pc -Destination $dst -ErrorAction Stop
+          $moved += $g.K
+          $d = Split-Path $g.Pc; $top = $g.Root.TrimEnd('\')   # 비게 된 폴더도 정리(구역 맨 위 폴더는 남김)
+          while ($d.Length -gt $top.Length -and @(Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue).Count -eq 0) { Remove-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue; $d = Split-Path $d }
+        } catch { $keepXf += $g.Pc; $busy += $g.K }
+      }
+      if ($moved.Count) { Log ("다른 PC에서 지운 파일 {0}개를 이 PC에서도 치움(동기화_휴지통으로): {1}" -f $moved.Count, (Join-Few $moved)) }
+      if ($busy.Count) { Log ("알림: 다른 PC에서 지운 파일이 열려 있어 못 치움 — 다음 10분에 다시 {0}개: {1}" -f $busy.Count, (Join-Few $busy)) }
+      $rk = @($rd | Where-Object { $_.St -eq '고침' } | ForEach-Object { $_.K })
+      if ($rk.Count) { Log ("알림: 다른 PC에서 지웠지만 이 PC에서 고친 파일이라 남김(다시 올라감) {0}개: {1}" -f $rk.Count, (Join-Few $rk)) }
+    } catch { Log ("실패: 다른 PC에서 지운 파일 맞추기 중 오류 — {0}" -f $_.Exception.Message) }
     # ① PC → 저장소, 기록
-    foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { PrvCopy $p.Pc "$prv\$($p.Rp)" $p.Xf $p.Xd } }
+    foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { PrvCopy $p.Pc "$prv\$($p.Rp)" (@($p.Xf) + @($keepXf | Where-Object { $_.StartsWith($p.Pc.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) })) $p.Xd } }
     $big = @(foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath $p.Pc)) { Get-ChildItem -LiteralPath $p.Pc -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt $maxB -and $_.Extension -notin '.lnk', '.url' } | ForEach-Object { $_.FullName } } })
     $bigTxt = ($big | Sort-Object) -join ' | '; $bigSt = "$prv\.git\큰파일_목록.txt"   # 목록이 바뀔 때만 기록에 한 줄
     $bigOld = if (Test-Path -LiteralPath $bigSt) { [IO.File]::ReadAllText($bigSt).Trim() } else { '' }
@@ -114,13 +243,44 @@ if (Test-Path "$prv\.git") {
     if ($LASTEXITCODE -ne 0) { & $git -C $prv commit -q -m ("{0} 동기화 {1:yyyy-MM-dd HH:mm}" -f $env:COMPUTERNAME, (Get-Date)) 2>&1 | Out-Null }
     # ② GitHub에서 받기 (다른 PC가 올린 파일은 '받음'으로 기록 — 바탕화면 '지금 동기화' 창에 보임)
     $o0 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
-    & $git -C $prv -c credential.helper=manager pull -q --rebase -X theirs origin main 2>&1 | Out-Null
+    $pulled = $false
+    & $git -C $prv -c credential.helper=manager fetch -q origin 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-      & $git -C $prv rebase --abort 2>&1 | Out-Null
       Log "실패: 비공개 저장소에서 받아오기(pull) 안 됨 → 인터넷·GitHub 로그인 확인, 계속되면 클로드에게 확인 요청"
     } else {
+      & $git -C $prv rebase -q -X theirs origin/main 2>&1 | Out-Null   # = pull --rebase -X theirs
+      if ($LASTEXITCODE -eq 0) { $pulled = $true }
+      else {
+        # 다시 얹기(rebase)가 안 되면(한 PC는 지우고 다른 PC는 고친 파일 등) → 합치기(merge): 내용이 부딪히면 이 PC 것, 지움↔고침이면 고친 것(작업폴더에 남은 것)을 남김 (2026-12-16)
+        & $git -C $prv rebase --abort 2>&1 | Out-Null
+        & $git -C $prv -c core.editor=true merge -q --no-edit -X ours origin/main 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          $un = @(((& $git -C $prv -c core.quotepath=false diff --name-only --diff-filter=U -z 2>$null) -join "`n").Split([char]0) | ForEach-Object { $_.Trim("`n") } | Where-Object { $_ })
+          foreach ($u in $un) { & $git -C $prv --literal-pathspecs add -A -- $u 2>&1 | Out-Null }
+          & $git -C $prv -c core.editor=true commit -q --no-edit 2>&1 | Out-Null
+        }
+        & $git -C $prv merge-base --is-ancestor origin/main HEAD 2>$null
+        if ($LASTEXITCODE -eq 0) { $pulled = $true; Log "알림: 비공개 저장소 — 두 PC에서 같은 파일을 바꿔 합치기(merge)로 맞춤(지움↔고침이면 고친 것을 남김)" }
+        else { & $git -C $prv merge --abort 2>&1 | Out-Null; Log "실패: 비공개 저장소 — 받아온 것과 합치기 안 됨 → 클로드에게 확인 요청" }
+      }
+    }
+    if ($pulled) {
       $o1 = "$(& $git -C $prv rev-parse -q --verify origin/main 2>$null)".Trim()
       if ($o0 -and $o1 -and $o0 -ne $o1) { $rf = @(& $git -C $prv -c core.quotepath=false diff --name-only $o0 $o1 2>$null | Where-Object { $_ -notlike '동기화상태/*' }); if ($rf.Count) { Log ("비공개 저장소 받음 {0}개: {1}" -f $rf.Count, (($rf | Select-Object -First 5) -join ', ')) } }   # 다른 PC 상태 보고(맨 아래)는 기록에 안 남김
+      # ②-2 이 PC에서 지운 파일 → 저장소에서도 지움 (다른 PC는 다음 동기화 ⓪에서 동기화_휴지통으로)
+      try {
+        $ld = @(Find-PrvLocalDeleted $prv $pm $lastRows)
+        $cap = Split-PrvDelCap @($ld | Where-Object { $_.St -eq '지움' }) $lastRows
+        if ($cap[1].Count) { Log ("실패: 이 PC에서 지운 파일이 한 번에 너무 많아(구역마다 10개·30%까지) 저장소에서 안 지움 — 다시 받아짐 {0}개 → 클로드에게 확인 요청: {1}" -f $cap[1].Count, (Join-Few ($cap[1] | ForEach-Object { $_.K }))) }
+        if ($cap[0].Count) {
+          foreach ($d in $cap[0]) { Remove-Item -LiteralPath $d.Repo -Force }
+          & $git -C $prv add -A 2>&1 | Out-Null
+          & $git -C $prv commit -q -m ("{0} 지움 {1:yyyy-MM-dd HH:mm} ({2}개)" -f $env:COMPUTERNAME, (Get-Date), $cap[0].Count) 2>&1 | Out-Null
+          Log ("이 PC에서 지운 파일 {0}개를 GitHub에서도 지움(다른 PC는 다음 동기화 때 동기화_휴지통으로): {1}" -f $cap[0].Count, (Join-Few ($cap[0] | ForEach-Object { $_.K })))
+        }
+        $lk = @($ld | Where-Object { $_.St -eq '고침' } | ForEach-Object { $_.K })
+        if ($lk.Count) { Log ("알림: 이 PC에서 지웠지만 다른 PC에서 고친 파일이라 다시 받음 {0}개: {1}" -f $lk.Count, (Join-Few $lk)) }
+      } catch { Log ("실패: 이 PC에서 지운 파일 맞추기 중 오류 — {0}" -f $_.Exception.Message) }
       # ③ 저장소 → PC
       foreach ($p in $pairs) { if ($p.Pc -and (Test-Path -LiteralPath "$prv\$($p.Rp)")) { PrvCopy "$prv\$($p.Rp)" $p.Pc $p.Xf $p.Xd } }
       # ④ 안 올라간 기록이 있으면 올림
@@ -157,18 +317,7 @@ if ($p0 -and $p1 -and $p0 -ne $p1) { $rf = @(& $git -C $repo -c core.quotepath=f
 #   → v4 = 저장소 내용을 임시 파일로 꺼내(checkout-index --temp) 내용 해시를 확인하고, 줄바꿈(CR)만 다를 때만 작업폴더 파일과 바꿈
 #     (진짜 내용이 다른 파일 = 아직 안 올라간 이 PC 수정일 수 있으니 안 건드림 → 평소처럼 올라감)
 #   이 PC에서 고친 파일(PC 쪽이 작업폴더 사본과 크기·시각이 다름)도 건드리지 않음
-function Get-GitBlobHash([string]$path) {   # git hash-object --no-filters 와 같은 값 (12/11 파일 3개로 확인)
-  $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
-  try {
-    $sha = [Security.Cryptography.SHA1]::Create()
-    $hdr = [Text.Encoding]::ASCII.GetBytes("blob $($fs.Length)`0")
-    [void]$sha.TransformBlock($hdr, 0, $hdr.Length, $null, 0)
-    $buf = New-Object byte[] 1048576
-    while (($n = $fs.Read($buf, 0, $buf.Length)) -gt 0) { [void]$sha.TransformBlock($buf, 0, $n, $null, 0) }
-    [void]$sha.TransformFinalBlock($buf, 0, 0)
-    ([BitConverter]::ToString($sha.Hash) -replace '-', '').ToLower()
-  } finally { $fs.Dispose() }
-}
+#   (내용 해시 함수 Get-GitBlobHash 는 맨 위 도우미에 있음)
 $eolMark = "$repo\.git\줄바꿈_그대로_v4.txt"
 if ((Test-Path -LiteralPath "$repo\.gitattributes") -and -not (Test-Path -LiteralPath $eolMark)) {
   try {
@@ -246,25 +395,7 @@ if ($ahead -and $ahead -ne '0') {
 #   → 다른 PC 목록과 한 줄씩 비교: 도구\동기화_비교.ps1 (바탕화면 '지금 동기화' 창에도 나옴)
 #   목록이 바뀔 때만 올림(안 바뀌면 GitHub 기록 안 늘어남). MD5는 크기·수정시각이 그대로면 지난번 값을 다시 씀(.git\상태_MD5.tsv)
 #   수정시각은 PC마다 다를 수 있음(받은 PC는 받은 때) — 비교는 경로·크기·MD5로만. 이 부분이 실패해도 동기화 자체엔 영향 없음
-function Get-SyncFiles([string]$root, [string[]]$xdFull, [string[]]$xdName, [string[]]$xf, [long]$max) {   # robocopy와 같은 제외 규칙으로 파일 모으기
-  $out = New-Object System.Collections.Generic.List[System.IO.FileInfo]
-  $stack = New-Object System.Collections.Generic.Stack[string]; $stack.Push($root)
-  while ($stack.Count -gt 0) {
-    $di = New-Object System.IO.DirectoryInfo ($stack.Pop())
-    try { $subs = $di.GetDirectories(); $fs = $di.GetFiles() } catch { continue }
-    foreach ($sd in $subs) {
-      if ($sd.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-      if ($xdFull -contains $sd.FullName) { continue }
-      $skip = $false; foreach ($n in $xdName) { if ($sd.Name -like $n) { $skip = $true; break } }
-      if (-not $skip) { $stack.Push($sd.FullName) }
-    }
-    foreach ($fi in $fs) {
-      $skip = $false; foreach ($n in $xf) { if ($fi.Name -like $n) { $skip = $true; break } }
-      if (-not $skip -and ($max -le 0 -or $fi.Length -le $max)) { $out.Add($fi) }
-    }
-  }
-  return ,$out
-}
+#   이 목록은 다음 동기화 때 '지난번 이 PC에 있던 파일'로도 씀(비공개 저장소 지운 파일 맞추기, 2026-12-16). 파일 모으기 Get-SyncFiles 는 맨 위 도우미에 있음
 if ((Test-Path "$prv\.git") -and $pairs) {
   try {
     $stDir = "$prv\동기화상태"; New-Item -ItemType Directory -Force $stDir | Out-Null
