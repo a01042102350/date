@@ -60,58 +60,84 @@ function Get-SyncFiles([string]$root, [string[]]$xdFull, [string[]]$xdName, [str
 }
 
 # ── 비공개 저장소 '지운 파일 맞추기' 도우미 (2026-12-16) — 규칙 설명은 아래 비공개 저장소 부분 머리에
-function Get-PrvLastRows([string]$stFile, [string[]]$rps) {   # 지난번 이 PC 상태 보고(= 지난번 동기화 끝에 이 PC에 있던 파일) 중 비공개 부분: 키 '구분/경로' → 줄(구분·경로·크기·MD5·수정시각)
+#   '지난번 목록' = 지난번 동기화에서 ③(저장소 → PC 복사)이 끝났을 때 이 PC에 있던 파일 + 그때 저장소 내용 지문(git 해시) → .git\지난_동기화_목록.tsv (PC마다 따로, GitHub엔 안 올라감)
+#   그 목록이 아직 없으면(새 방식 첫 실행) 맨 끝 상태 보고(동기화상태\PC이름.tsv)로 대신함
+#   함수 결과는 하나씩 내보냄(목록을 통째로 넘기면 부르는 쪽 @()가 한 덩어리로 감싸 개수가 1이 되고 안전장치가 안 듦 — 12/16 09:48 '1개' 기록)
+function Get-PrvHeadMap([string]$git, [string]$prv) {   # 저장소(HEAD)에 있는 파일 경로 → 내용 지문 (대소문자 구분 없이 — 윈도우와 같게)
+  $hm = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+  $raw = (& $git -C $prv -c core.quotepath=false ls-tree -r -z HEAD 2>$null) -join "`n"
+  foreach ($x in $raw.Split([char]0)) {   # 한 줄 = '모드 blob 지문<탭>경로'
+    $x = $x.Trim("`n"); $t = $x.IndexOf("`t"); if ($t -lt 0) { continue }
+    $m = $x.Substring(0, $t) -split ' '; if ($m.Count -ge 3 -and $m[1] -eq 'blob') { $hm[$x.Substring($t + 1)] = $m[2] }
+  }
+  ,$hm
+}
+function Get-PrvLastRows([string]$snapFile, [string]$stFile, [string[]]$rps) {   # 키 '구분/경로' → Rp·Rel·Blob(그때 저장소 지문, 저장소에 없던 파일은 빈칸)·Md5(상태 보고로 대신할 때만)
   $r = @{}
-  if (Test-Path -LiteralPath $stFile) {
+  if (Test-Path -LiteralPath $snapFile) {
+    foreach ($ln in [IO.File]::ReadAllLines($snapFile, [Text.Encoding]::UTF8)) {
+      $c = $ln -split "`t"
+      if ($c.Count -eq 3 -and $c[1] -and $rps -contains $c[0]) { $r["$($c[0])/$($c[1])"] = [pscustomobject]@{ Rp = $c[0]; Rel = $c[1]; Blob = $c[2]; Md5 = '' } }
+    }
+  } elseif (Test-Path -LiteralPath $stFile) {
     foreach ($ln in [IO.File]::ReadAllLines($stFile, [Text.Encoding]::UTF8)) {
       $c = $ln.TrimStart([char]0xFEFF) -split "`t"
-      if ($c.Count -ge 5 -and $rps -contains $c[0] -and $c[3] -match '^[0-9a-f]{32}$') { $r["$($c[0])/$($c[1])"] = $c }
+      if ($c.Count -ge 5 -and $rps -contains $c[0] -and $c[3] -match '^[0-9a-f]{32}$') { $r["$($c[0])/$($c[1])"] = [pscustomobject]@{ Rp = $c[0]; Rel = $c[1]; Blob = ''; Md5 = $c[3] } }
     }
   }
   $r
 }
-function Get-PrvHeadSet([string]$git, [string]$prv) {   # 저장소(HEAD)에 있는 파일 경로 (대소문자 구분 없이 — 윈도우와 같게)
-  $hs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-  $raw = (& $git -C $prv -c core.quotepath=false ls-tree -r -z --name-only HEAD 2>$null) -join "`n"
-  foreach ($x in $raw.Split([char]0)) { $x = $x.Trim("`n"); if ($x) { [void]$hs.Add($x) } }
-  ,$hs
+function Save-PrvLastRows([string]$git, [string]$prv, $pairs, [string[]]$xf0, [long]$max, [string]$snapFile) {   # ③ 바로 뒤: 지금 이 PC에 있는 파일(동기화와 같은 제외 규칙) + 저장소 지문
+  $hm = Get-PrvHeadMap $git $prv
+  if ($hm.Count -eq 0) { throw '저장소 파일 목록을 못 읽음 — 지난번 목록 그대로 둠' }
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($p in $pairs) {
+    if (-not $p.Pc -or -not (Test-Path -LiteralPath $p.Pc)) { continue }
+    $rootLen = $p.Pc.TrimEnd('\').Length + 1
+    foreach ($fi in (Get-SyncFiles $p.Pc @() @($p.Xd | Where-Object { $_ }) (@($xf0) + @($p.Xf | Where-Object { $_ })) $max)) {
+      $rel = $fi.FullName.Substring($rootLen) -replace '\\', '/'; $k = "$($p.Rp)/$rel"
+      $b = ''; if ($hm.ContainsKey($k)) { $b = $hm[$k] }
+      [void]$sb.Append($p.Rp).Append("`t").Append($rel).Append("`t").Append($b).Append("`n")
+    }
+  }
+  [IO.File]::WriteAllText("$snapFile.새것", $sb.ToString(), (New-Object Text.UTF8Encoding $false))
+  Move-Item -LiteralPath "$snapFile.새것" -Destination $snapFile -Force
 }
-function Find-PrvRemoteDeleted($git, $prv, $pm, $lastRows) {   # 다른 PC에서 지운 것: 지난번에도 지금도 이 PC에 있는데 저장소에선 지워짐(지운 기록) → 이 PC 파일이 지운 내용 그대로면 '지움', 그 뒤 고쳤으면 '고침'
-  $out = New-Object System.Collections.Generic.List[object]
-  if ($lastRows.Count -eq 0) { return ,$out }
-  $head = Get-PrvHeadSet $git $prv; if ($head.Count -eq 0) { return ,$out }   # 저장소 목록을 못 읽으면 아무것도 안 함
+function Find-PrvRemoteDeleted($git, $prv, $pm, $lastRows) {   # 다른 PC에서 지운 것: 지난번에도 지금도 이 PC에 있는데 저장소에선 지워짐(지운 기록)
+  #   이 PC 파일 내용이 저장소 기록 어딘가에 있으면(= 이 PC에서 안 고친 사본 — 꺼져 있던 PC의 옛 판도) '지움', 기록에 없는 내용이면(이 PC에서 고친 것, 아직 안 올라감) '고침'
+  if ($lastRows.Count -eq 0) { return }
+  $head = Get-PrvHeadMap $git $prv; if ($head.Count -eq 0) { return }   # 저장소 목록을 못 읽으면 아무것도 안 함
   foreach ($k in @($lastRows.Keys)) {
-    if ($head.Contains($k)) { continue }
-    $c = $lastRows[$k]; $p = $pm[$c[0]]; if (-not $p -or -not $p.Pc) { continue }
-    $pcf = Join-Path $p.Pc ($c[1] -replace '/', '\')
+    if ($head.ContainsKey($k)) { continue }
+    $r = $lastRows[$k]; $p = $pm[$r.Rp]; if (-not $p -or -not $p.Pc) { continue }
+    $pcf = Join-Path $p.Pc ($r.Rel -replace '/', '\')
     if (-not (Test-Path -LiteralPath $pcf -PathType Leaf)) { continue }
     $dc = "$(& $git -C $prv --literal-pathspecs log -1 --diff-filter=D --format=%H -- $k 2>$null)".Trim()
     if (-not $dc) { continue }   # 지운 기록 없음 = 아직 저장소에 못 올라간 파일 → ①이 올림
-    $b0 = "$(& $git -C $prv rev-parse -q --verify ($dc + '^:' + $k) 2>$null)".Trim()
-    $same = $false; try { $same = [bool]$b0 -and ((Get-Md5Hex $pcf) -eq $c[3]) -and ((Get-GitBlobHash $pcf) -eq $b0) } catch {}
-    $out.Add([pscustomobject]@{ K = $k; Rp = $c[0]; Rel = $c[1]; Pc = $pcf; Root = $p.Pc; St = $(if ($same) { '지움' } else { '고침' }) })
+    $known = $false; try { $bh = Get-GitBlobHash $pcf; & $git -C $prv cat-file -e $bh 2>$null; $known = ($LASTEXITCODE -eq 0) } catch {}
+    [pscustomobject]@{ K = $k; Rp = $r.Rp; Rel = $r.Rel; Pc = $pcf; Root = $p.Pc; St = $(if ($known) { '지움' } else { '고침' }) }
   }
-  ,$out
 }
-function Find-PrvLocalDeleted($prv, $pm, $lastRows) {   # 이 PC에서 지운 것: 지난번엔 이 PC에 있었는데 지금 없음 → 저장소 것이 그때와 같으면 '지움', 그 뒤 다른 PC에서 고쳤으면 '고침'
-  $out = New-Object System.Collections.Generic.List[object]
+function Find-PrvLocalDeleted($git, $prv, $pm, $lastRows) {   # 이 PC에서 지운 것: 지난번엔 이 PC에 있었는데 지금 없음 → 저장소 것이 그때와 같으면 '지움', 그 뒤 다른 PC에서 고쳤으면 '고침'
+  if ($lastRows.Count -eq 0) { return }
+  $head = Get-PrvHeadMap $git $prv; if ($head.Count -eq 0) { return }
   foreach ($k in @($lastRows.Keys)) {
-    $c = $lastRows[$k]; $p = $pm[$c[0]]
+    if (-not $head.ContainsKey($k)) { continue }   # 저장소에도 이미 없음
+    $r = $lastRows[$k]; $p = $pm[$r.Rp]
     if (-not $p -or -not $p.Pc -or -not (Test-Path -LiteralPath $p.Pc)) { continue }   # 구역 폴더째 안 보이면(드라이브·경로 문제) 아무것도 안 지움
-    $pcf = Join-Path $p.Pc ($c[1] -replace '/', '\')
-    if (Test-Path -LiteralPath $pcf) { continue }
-    $rpf = Join-Path (Join-Path $prv $c[0]) ($c[1] -replace '/', '\')
-    if (-not (Test-Path -LiteralPath $rpf -PathType Leaf)) { continue }   # 저장소에도 이미 없음
-    $m = ''; try { $m = Get-Md5Hex $rpf } catch {}
-    $out.Add([pscustomobject]@{ K = $k; Rp = $c[0]; Repo = $rpf; St = $(if ($m -eq $c[3]) { '지움' } else { '고침' }) })
+    if (Test-Path -LiteralPath (Join-Path $p.Pc ($r.Rel -replace '/', '\'))) { continue }
+    $rpf = Join-Path $prv ($k -replace '/', '\')
+    if ($r.Blob) { $same = ($head[$k] -eq $r.Blob) }
+    elseif ($r.Md5) { $m = ''; try { $m = Get-Md5Hex $rpf } catch {}; $same = ($m -eq $r.Md5) }
+    else { continue }   # 지난번에 저장소에 없던 파일(큰 파일 등) → 지울 것 없음
+    [pscustomobject]@{ K = $k; Rp = $r.Rp; Repo = $rpf; St = $(if ($same) { '지움' } else { '고침' }) }
   }
-  ,$out
 }
-function Split-PrvDelCap($items, $lastRows) {   # 구역마다 한 번에 max(10개, 그 구역 파일의 30%) 넘게 지워지면 그 구역은 안 지움(폴더가 통째로 안 보이는 사고 대비) → @(할 것, 막은 것)
-  $n = @{}; foreach ($c in $lastRows.Values) { $n[$c[0]] = 1 + [int]$n[$c[0]] }
+function Split-PrvDelCap($items, $lastRows) {   # 구역마다 한 번에 max(10개, 그 구역 파일의 절반) 넘게 지워지면 그 구역은 안 지움(폴더가 통째로 안 보이는 사고 대비) → @(할 것, 막은 것)
+  $n = @{}; foreach ($c in $lastRows.Values) { $n[$c.Rp] = 1 + [int]$n[$c.Rp] }
   $ok = New-Object System.Collections.Generic.List[object]; $blk = New-Object System.Collections.Generic.List[object]
   foreach ($g in @(@($items) | Where-Object { $_ } | Group-Object Rp)) {
-    $lim = [Math]::Max(10, [Math]::Floor(0.3 * [int]$n[$g.Name]))
+    $lim = [Math]::Max(10, [Math]::Floor(0.5 * [int]$n[$g.Name]))
     foreach ($x in $g.Group) { if ($g.Count -gt $lim) { $blk.Add($x) } else { $ok.Add($x) } }
   }
   ,@($ok, $blk)
