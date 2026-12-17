@@ -125,6 +125,8 @@ th.c,td.c{text-align:center}
 table.fit{width:auto} table.fit th,table.fit td{padding:6px 14px}
 tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.tot td{font-weight:700;background:#f2f5f9}
 .neg{color:var(--red)}.wk-ch td{background:#fff8e1}.wk-un td{box-shadow:inset 3px 0 0 #e67e22}.wk-ok td{background:#eef8f0}td.cb{text-align:center}td.cb input{width:17px;height:17px;cursor:pointer}input.memo{width:180px;padding:4px 6px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit}
+table.wk{font-size:12.5px}table.wk th,table.wk td{padding:4px 6px;white-space:nowrap}table.wk td.why,table.wk td.wr{white-space:normal;min-width:240px;max-width:420px}table.wk td.nm{max-width:220px;overflow:hidden;text-overflow:ellipsis}table.wk td.nm .small{overflow:hidden;text-overflow:ellipsis}table.wk input.memo{width:130px}table.wk input.nu{width:90px}
+select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;max-width:120px;cursor:pointer}select.kd.on{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
 .t-price{background:var(--blue2);color:var(--blue)}.t-bad{background:var(--red2);color:var(--red)}.t-chk{background:var(--yel);color:#8a6d00}.t-ok{background:var(--grn2);color:var(--grn)}
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
@@ -349,16 +351,19 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
    <input id="wk_q" placeholder="찾기 (거래처·품번·품명·내용·메모)">
    <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><button class="btn" id="wk_done" style="font-weight:700;border-color:var(--grn);color:var(--grn)">변경 완료 내용 <span id="wk_dn" class="tag t-ok">0</span></button><button class="btn" id="wk_reset" title="이 PC 브라우저에만 기억된 것(전부 저장 안 한 것 포함)을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="wk_n"></span></div>
   <div id="wk_panel" class="box" style="display:none;border:2px solid var(--grn)"></div>
-  <div class="tw"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th>${MK.map(([, h]) => `<th>${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
+  <div class="tw"><table class="wk"><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th><th>구분 (눌러서 고르기)</th><th class="c">변경 완료</th><th>메모</th><th>작업자</th><th>내용</th><th>MES NO</th><th>일별마감 행</th><th>언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
   el.appendChild(box);
   const $ = id => box.querySelector('#' + id), tb = $('wk_b');
   try { $('wk_who').value = localStorage.getItem('novix_who') || ''; } catch (e) {}
   $('wk_who').addEventListener('change', () => { try { localStorage.setItem('novix_who', $('wk_who').value.trim()); } catch (e) {} });
   const tagOf = t => t === '단가 소급' ? 't-price' : t === '불량' ? 't-bad' : 't-chk';
+  // 네모 칸 6개 → '구분' 고르기 칸 하나 (2026-12-18 사용자: 네모 칸 체크하고 옆으로 가서 확인하기 힘들다 → 눌러서 목록에서 고르기). 저장 모양(m.p·b·n·s·t·l)은 그대로
+  const KD = MK.filter(([k]) => k !== 'd');
+  const kdSel = m => { const on = KD.filter(([k]) => m[k]), multi = on.length > 1; return `<select class="kd${on.length ? ' on' : ''}"><option value="">— 고르기 —</option>${multi ? `<option value="*" selected>${esc(on.map(([, h]) => h).join('·'))}</option>` : ''}${KD.map(([k, h]) => `<option value="${k}"${!multi && m[k] ? ' selected' : ''}>${h}</option>`).join('')}</select>`; };
   let view = [];
   function rowHtml(r, i) {
     const s = st(r), c = s.c, df = diffOf(r, c), uDiff = r.uM !== null && r.uD !== null && Math.abs(r.uM - r.uD) > 0.004;
-    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td>${MK.map(([k]) => `<td class="cb"><input type="checkbox" data-m="${k}" ${c.m[k] ? 'checked' : ''}></td>`).join('')}<td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="작업자" style="width:90px"></td><td class="why small">${esc(r.desc)}</td><td>${esc(r.mesNo)}</td><td>${esc(r.dayRows)}</td><td class="small muted">${esc(c.when || '')}</td></tr>`;
+    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${kdSel(c.m)}</td><td class="cb"><input type="checkbox" data-m="d" ${c.m.d ? 'checked' : ''}></td><td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="작업자" style="width:90px"></td><td class="why small">${esc(r.desc)}</td><td>${esc(r.mesNo)}</td><td>${esc(r.dayRows)}</td><td class="small muted">${esc(c.when || '')}</td></tr>`;
   }
   function draw() {
     const m = $('wk_m').value, cu = $('wk_c').value, tt = $('wk_t').value, sv = $('wk_s').value, q = $('wk_q').value.trim().toLowerCase();
@@ -397,7 +402,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   $('wk_done').onclick =() => { const P = $('wk_panel'); P.style.display = P.style.display === 'none' ? 'block' : 'none'; panel(); if (P.style.display !== 'none') P.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
   const stamp = () => { const now = new Date(), pad = n => String(n).padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`; };
   function edit(tr) {
-    const r = view[+tr.dataset.i], m = {}; tr.querySelectorAll('input[type=checkbox]').forEach(x => m[x.dataset.m] = x.checked ? 1 : 0);
+    const r = view[+tr.dataset.i], m = {}, kv = tr.querySelector('select.kd').value, pm = cur(r).m;   // '*' = 예전에 여러 개 체크해 둔 것 → 그대로 둠
+    KD.forEach(([k]) => { m[k] = kv === '*' ? (pm[k] ? 1 : 0) : (kv === k ? 1 : 0); }); m.d = tr.querySelector('input[data-m=d]').checked ? 1 : 0;
     const nuS = tr.querySelector('input.nu').value.replace(/[,\s원]/g, ''), nu = nuS === '' || isNaN(Number(nuS)) ? '' : Number(nuS);
     const prevWho = cur(r).who || '', top = $('wk_who').value.trim(); let who = tr.querySelector('input.who').value.trim(); if (!who || (who === prevWho && top)) who = top || who;   // 고친 사람 = 지금 작업자 (칸에 다른 이름을 직접 적으면 그 이름)
     const nv = {m, nu, memo: tr.querySelector('input.memo').value.trim(), who, when: stamp()}, prev = cur(r);
@@ -481,7 +487,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
    <select id="ms_s"><option value="">전부</option><option value="bad">틀린 것 (작업표에 있는 줄)</option><option value="chg">사람이 고친 줄</option><option value="done">변경 완료</option><option value="uns">저장 안 한 줄</option><option value="vd">월마감 판정 있는 줄</option></select>
    <input id="ms_q" placeholder="찾기 (고객사·품번·품명·Lot·NO·메모)">
    <button class="btn" id="ms_save" style="font-weight:700">전부 저장</button><button class="btn" id="ms_reset" title="이 PC 브라우저에만 기억된 MES 고친 것을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="ms_n"></span></div>
-  <div class="tw"><table><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>구분</th><th>고객사</th><th>품목구분</th><th>품번</th><th>품명</th><th>라인구분</th><th>가공구분</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>출고Lot</th><th>틀린 것 (작업표)</th>${FL.map(([h]) => `<th class="c">${h}</th>`).join('')}<th class="c">변경 완료</th><th>BL날짜</th>${SIX.map(h => `<th class="n">${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>월마감 판정</th><th>언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
+  <div class="tw"><table class="wk"><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>구분</th><th>고객사</th><th>품목구분</th><th>품번</th><th>품명</th><th>라인구분</th><th>가공구분</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>출고Lot</th><th>틀린 것 (작업표)</th><th>판단 (눌러서 고르기)</th><th class="c">변경 완료</th><th>BL날짜</th>${SIX.map(h => `<th class="n">${h}</th>`).join('')}<th>메모</th><th>작업자</th><th>월마감 판정</th><th>언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
   <div id="ms_more" style="margin:8px 0"></div>`;
   const $ = id => el.querySelector('#' + id), tb = $('ms_b');
   try { $('ms_who').value = localStorage.getItem('novix_who') || ''; } catch (e) {}
