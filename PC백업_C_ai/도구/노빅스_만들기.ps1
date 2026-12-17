@@ -456,6 +456,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
 // ---------- MES 탭: 1~N월 MES 출고 전부 — 수량·단가·네모 칸(불량·이월·반품·관세·툴링비·변경 완료)·메모를 고침, 작업표와 서로 맞춤 (2026-12-14 사용자) ----------
 (() => {
   const el = document.getElementById('mes');
+  const MS_T = ['단가 소급', '불량', '확인 필요', '다음 달로 넘김', '소급 계산 불일치', '반품 섞임'];   // 틀린 것 거르기 목록 = 작업표 '도구 판단'과 같은 이름 (2026-12-18)
   const FL = [['단가 소급', 32], ['불량', 1], ['이월', 2], ['같은 제품', 64], ['관세', 8], ['툴링비', 16]];   // 작업표 네모 칸과 똑같이 (단가 소급·불량·이월·같은 제품·관세·툴링비 + 변경 완료), 서로 같이 바뀜 (2026-12-14 사용자)
   const R = MESD.map(a => ({ym: +a[0], no: String(a[1]), date: a[2], g: a[3], cust: a[4], item: a[5], pn: a[6], line: a[7], proc: a[8], q0: a[9], u0: a[10], a0: a[11], lot: a[12], f0: a[13] || 0, verdict: a[14], mmemo: a[15], mwho: a[16] || '', kind: a[17] || '', bl: a[18] || '', six: a.slice(19, 25)}));
   R.forEach(r => { r.key = r.ym + '|' + r.no; });
@@ -492,6 +493,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   <div class="tool"><b>작업자명</b> <input id="ms_who" placeholder="작업자명 (예: 영업 홍길동)" style="min-width:170px;border:2px solid var(--blue)">
    <select id="ms_g"><option value="">국내·해외</option><option>국내</option><option>해외</option></select>
    <select id="ms_c"><option value="">모든 고객사</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+   <select id="ms_t" title="틀린 것 (작업표) 칸으로 거르기" style="border:2px solid var(--blue)"><option value="">틀린 것: 전부 보기</option><option value="*">틀린 것 있는 줄만</option>${MS_T.map(x => `<option value="${x}">${x}</option>`).join('')}<option value="-">틀린 것 없는 줄만</option></select>
    <select id="ms_s"><option value="">전부</option><option value="bad">틀린 것 (작업표에 있는 줄)</option><option value="chg">사람이 고친 줄</option><option value="done">변경 완료</option><option value="uns">저장 안 한 줄</option><option value="vd">월마감 판정 있는 줄</option></select>
    <input id="ms_q" placeholder="찾기 (고객사·품번·품명·Lot·NO·메모)">
    <button class="btn" id="ms_cols" title="국내·해외·품목구분·라인구분·가공구분·출고Lot·BL날짜·라인별 금액 6칸·월마감 판정·언제">칸 더 보기 ▸</button>
@@ -521,9 +523,11 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       + (() => { const sx = sixOf(r, a); return sx.map((v, k) => `<td class="n xc">${v === null || v === undefined ? '' : won(v)}${v !== r.six[k] && r.six[k] !== null ? `<div class="small muted">원래 ${won(r.six[k])}</div>` : ''}</td>`).join(''); })()
       + `<td class="small wr xc">${esc(r.verdict)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
   }
+  // 틀린 것 (작업표) 칸으로 거르기 (2026-12-18 사용자: 단가 소급을 고르면 단가 소급만) — * = 틀린 것 있는 줄, - = 없는 줄
+  const tTool = (r, tt) => { const L = links(r); return tt === '*' ? L.length > 0 : tt === '-' ? !L.length : L.some(w => w.tool === tt); };
   function filt() {
-    const g = $('ms_g').value, cu = $('ms_c').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase();
-    return R.filter(r => (!selM || String(r.ym) === selM) && (!g || r.g === g) && (!cu || r.cust === cu)
+    const g = $('ms_g').value, cu = $('ms_c').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase(), tt = $('ms_t').value;
+    return R.filter(r => (!selM || String(r.ym) === selM) && (!g || r.g === g) && (!cu || r.cust === cu) && (!tt || tTool(r, tt))
       && (!q || [r.cust, r.pn, r.item, r.lot, r.no, r.mmemo, cur(r).memo, cur(r).who].join(' ').toLowerCase().includes(q))
       && (() => { if (!sv) return true; const s = st(r); return sv === 'bad' ? s.linked : sv === 'chg' ? s.changed : sv === 'done' ? s.done : sv === 'uns' ? s.unsaved : !!r.verdict; })());
   }
@@ -538,6 +542,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   function count() {
     let lk = 0, ch = 0, dn = 0, un = 0; const byT = {};
     for (const r of R) { const s = st(r); if (s.linked) { lk++; links(r).forEach(w => { byT[w.tool] = (byT[w.tool] || 0) + 1; }); } if (s.changed) ch++; if (s.done) dn++; if (s.unsaved) un++; }
+    { const S = $('ms_t'), base = R.filter(r => !selM || String(r.ym) === selM), lab = {'': '틀린 것: 전부 보기', '*': '틀린 것 있는 줄만', '-': '틀린 것 없는 줄만'};   // 고르기 목록에 고른 달 줄 수
+      [...S.options].forEach(o => { const n = o.value === '' ? base.length : base.filter(r => tTool(r, o.value)).length; o.textContent = (lab[o.value] || o.value) + ' (' + n + ')'; }); }
     $('ms_n').textContent = `${view.length}줄 보임 · 틀린 것 ${lk} · 사람이 고친 줄 ${ch} · 변경 완료 ${dn} · 저장 안 한 줄 ${un}`;
     const nD = R.filter(r => r.g === '국내').length;
     $('ms_cards').innerHTML = `<div class="card"><div class="k">MES 출고 줄</div><div class="v">${R.length}줄</div><div class="s">국내 ${nD} · 해외 ${R.length - nD} (달별 결과 페이지의 MES 표)</div></div>`
@@ -584,7 +590,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     keep(); draw(true);
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
-  ['ms_g', 'ms_c', 'ms_s'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
+  ['ms_g', 'ms_c', 'ms_s', 'ms_t'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
   el.querySelectorAll('button.msm').forEach(b => b.onclick = () => { selM = b.dataset.m; draw(); });
   $('ms_more').addEventListener('click', e => { if (e.target.id === 'ms_morebtn') { lim += 600; draw(true); } });
   // 칸 더 보기 / 줄이기 (2026-12-18) — 고른 것은 그 PC에 기억
