@@ -974,10 +974,14 @@ try {
       "MES-영업 1대1 대조 결과 읽음: $($n11.Count)곳 ($n11Made 만듦)" } catch { "MES-영업 1대1 대조 결과를 못 읽음(짐작 문구로 씀): $($_.Exception.Message)" }
   }
   $n11Lab = [ordered]@{ chkP = 'MES 단가가 계산서(영업) 단가와 다름'; chkB = '불량대체를 MES가 금액으로 넣음·MES 출고 빠짐'; chkQ = '수량이 안 맞거나 한쪽에만 있음(확인 필요)'; mesonly = 'MES에만 있음'; dayonly = '일별마감에만 있음'; other = '그 밖의 차이' }
-  $n11Txt = { param($cust)
+  $n11Txt = { param($cust, $target)
     $b0 = $n11["$cust"]; if (-not $b0) { return $null }
     $ps = @(); $s0 = 0.0
     foreach ($k0 in $n11Lab.Keys) { $p0 = $b0.PSObject.Properties[$k0]; if ($p0 -and [math]::Abs([double]$p0.Value) -ge 1) { $ps += ("{0} {1:+#,##0;-#,##0}원" -f $n11Lab[$k0], [double]$p0.Value); $s0 += [double]$p0.Value } }
+    # 물건 없이 청구한 것(금형비·목형 등, 11월 두원 목형 77,805,000)이 일별마감 출하 줄로 들어가 차이에 섞인 경우 → 그것까지 더해 맞으면 같이 적음
+    $pe = $b0.PSObject.Properties['etc']
+    if ($null -ne $target -and $pe -and [math]::Abs([double]$pe.Value) -ge 1 -and [math]::Abs($s0 - $target) -ge 1 -and [math]::Abs($s0 + [double]$pe.Value - $target) -lt 1) {
+      $ps += ("물건 없이 청구(금형비·목형 등, MES 출고 없음 정상) {0:+#,##0;-#,##0}원" -f [double]$pe.Value); $s0 += [double]$pe.Value }
     $kc = & $kNorm $cust; $cf = @($n11Conf | ? { $k2 = & $kNorm $_.cust; $k2.Length -ge 2 -and $kc.StartsWith($k2) } | % { "영업 확인({0}): {1}" -f $_.date, $_.text })
     [pscustomobject]@{ Parts = $ps; Sum = $s0; Conf = $cf } }
   # 작년 출고 → 올해 매출 목록 (C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv, 그쪽 '국내·해외영업 MES매칭 통합' 파일의 MES 매칭에서 뽑음)
@@ -1075,7 +1079,7 @@ try {
           $note += $(if ($bdDA) { "MES 출고보다 일별마감 $mLab 출하 금액이 {0:N0}원 적음 = 일별마감 불량대체 금액 → 불량대체(정상)" -f $bdDA }
                      else { "MES 출고와 일별마감 $mLab 출하가 수량만 {0:N0}개 다르고 금액은 같음 → MES 금액이 빈 불량대체 줄 때문(정상)" -f $dq })
         } else {
-          $nx = & $n11Txt $g.Cust
+          $nx = & $n11Txt $g.Cust $da
           if ($nx -and $nx.Parts.Count -and [math]::Abs($nx.Sum - $da) -lt 1) {   # 품목별 대조로 차이가 다 설명됨 (2026-12-17)
             $note += "MES 출고보다 일별마감 $mLab 출하가 {0} (수량 {1:N0}개 / 금액 {2:N0}원) → 품목별로 맞대 본 이유(MES-영업 1대1 대조 {3}): {4}{5}" -f $(if ($minus) { '적음' } else { '많음' }), $dq, $da, $n11Made, ($nx.Parts -join ', '), $(if ($nx.Conf.Count) { ' / ' + ($nx.Conf -join ' / ') } else { '' })
           } else {
@@ -1153,7 +1157,7 @@ try {
         if ($khMiss) { $parts += "MES {0} 출고에 없는 회계 건 +{1:N0}" -f $mLab, $khMiss }
         if ($addA -or $khEtcA) { $parts += "기타매출(정한 금액·선급검사비) {0:+#,##0;-#,##0}" -f ($addA + $khEtcA) }
         if ([math]::Abs($other) -ge 1) {
-          $nx = & $n11Txt $g.Cust
+          $nx = & $n11Txt $g.Cust $other
           if ($nx -and $nx.Parts.Count -and [math]::Abs($nx.Sum - $other) -lt 1) { $parts += $nx.Parts }   # 품목별 대조 이유 (2026-12-17)
           else { $parts += "{0}(MES와 일별마감 차이로 판단) {1:+#,##0;-#,##0}" -f $(if ($other -lt 0) { '반품·불량' } else { '단가 소급' }), $other }
         }
