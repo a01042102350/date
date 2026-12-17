@@ -884,6 +884,8 @@ try {
   $dom = [ordered]@{}
   $newG = { param($name, $key) [pscustomobject]@{ Cust = $name; Key = $key; Rows = (New-Object System.Collections.ArrayList); Tax = (New-Object System.Collections.ArrayList); Day = (New-Object System.Collections.ArrayList) } }
   $findG = { param($key) $h0 = @($dom.Keys | ? { $dom[$_].Key -eq $key }); if (-not $h0.Count -and $key.Length -ge 2) { $h0 = @($dom.Keys | ? { $dom[$_].Key.Length -ge 2 -and ($dom[$_].Key.StartsWith($key) -or $key.StartsWith($dom[$_].Key)) }) }; if ($h0.Count -eq 1) { $h0[0] } else { $null } }
+  # 세금계산서 이름과 비슷한 거래처 전부 (똑같은 이름 + 그 이름으로 시작하거나 그 이름에 들어가는 이름) (2026-12-17)
+  $candT = { param($key) @($dom.Keys | ? { $k1 = $dom[$_].Key; $k1 -eq $key -or ($key.Length -ge 2 -and $k1.Length -ge 2 -and ($k1.StartsWith($key) -or $key.StartsWith($k1))) }) }
   for ($r = 2; $r -le $last; $r++) {
     if ("$($v[$r,$C['구분']])".Trim() -ne '국내' -or $pdf[$lots[$r]] -or $skOut[$lots[$r]]) { continue }
     $cu = "$($v[$r,$C['고객사']])".Trim(); if (-not $cu) { $cu = '(고객사 없음)' }
@@ -922,6 +924,9 @@ try {
   foreach ($t in $tax) {
     if ($t.Item -match '외주가공비|고철|AL\s*재|차량\s*매각|임차료') { $taxNon += $t; continue }
     $gk = & $findG $t.Key
+    # 이름이 똑같은 거래처가 하나 있어도 그 이름으로 시작하는 다른 거래처가 있으면 금액으로 나눔 (2026-12-17 사용자: 11월 세금계산서 '현대트랜시스(주)' 2장 =
+    #   상용 '현대트랜시스㈜' 4,282,731 + 중기 '현대트랜시스㈜중기' 372,321,800 — 이름만 보고 둘 다 상용에 붙여 빨간 칸 2개가 나왔음)
+    if ($gk -and @(& $candT $t.Key).Count -gt 1) { $gk = $null }
     if (-not $gk) { $taxPend += $t; continue }
     [void]$dom[$gk].Tax.Add($t)
   }
@@ -929,7 +934,7 @@ try {
   #   ① 모두 합친 금액이 한 곳의 이번 달 매출(일별마감, 없으면 MES 금액)과 같으면 그곳 ② 한 장씩 매출과 같은 곳 ③ 나머지는 매출이 가장 큰 곳
   $saleOf = { param($g0) $dy0 = @($g0.Day | ? { $_.Cat -in 'cur', 'prev', 'ret', 'retro', 'nodate' }); if ($dy0.Count) { [double](($dy0 | measure A -Sum).Sum) } else { [double](($g0.Rows | % { [double](Num $v[$_, $C['금액']]) } | measure -Sum).Sum) } }
   foreach ($pg in @($taxPend | group Key)) {
-    $cg = @(& $candG $pg.Name)
+    $cg = @(& $candT $pg.Name)
     if (-not $cg.Count) { $taxNon += $pg.Group; continue }   # 국내매출·국해외 어디에도 없는 거래처 = 제품 외 매출로 보고 비교 안 함
     # 나눠 가진 거래처들은 세금계산서와 비교할 때 합쳐서 봄 (2026-12-07: 1월 현대로템 방산 '세금계산서 없음' -168,805,714 / 철차 +168,805,715 = 한 장에 같이 들어감)
     if ($cg.Count -gt 1) { foreach ($k1 in $cg) { if (-not $dom[$k1].PSObject.Properties['Joint']) { $dom[$k1] | Add-Member NoteProperty Joint "$($pg.Group[0].Name)" } } }
@@ -937,7 +942,8 @@ try {
     $tot1 = [double](($pg.Group | measure Sup -Sum).Sum)
     $one = @($cg | ? { [math]::Abs($sl[$_] - $tot1) -lt 1 })
     if ($one.Count -eq 1) { foreach ($t in $pg.Group) { [void]$dom[$one[0]].Tax.Add($t) }; continue }
-    $big = @($cg | sort { $sl[$_] } -Descending)[0]
+    $exN = @($cg | ? { $dom[$_].Key -eq $pg.Name })   # 이름이 똑같은 거래처가 있으면 금액으로 못 정한 나머지는 그곳으로 (2026-12-17)
+    $big = if ($exN.Count -eq 1) { $exN[0] } else { @($cg | sort { $sl[$_] } -Descending)[0] }
     foreach ($t in $pg.Group) { $m1 = @($cg | ? { [math]::Abs($sl[$_] - $t.Sup) -lt 1 }); [void]$dom[$(if ($m1.Count -eq 1) { $m1[0] } else { $big })].Tax.Add($t) }
   }
 
@@ -959,6 +965,21 @@ try {
   if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match 'MES 출고 없음' -and "$($o0.거래처)".Trim()) { $okList[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim() } } }; "사용자 확인 목록: $($okList.Count)곳 ($okF)" }
   # 사용자가 확인한 세금계산서 차이 (확인완료.csv 항목 '세금계산서 차이 -2,166,183'처럼 금액까지) → 차이가 그 금액 그대로면 빨간색 대신 연한 노랑 '확인함' (2026-11-26, 6월 엘에스엠트론 = 단가 소급, 일별마감이 맞음)
   $okTax = @{}; if (Test-Path $okF) { foreach ($o0 in @(Import-Csv $okF -Encoding UTF8)) { if ("$($o0.항목)" -match '세금계산서' -and "$($o0.거래처)".Trim()) { $am0 = $null; if ("$($o0.항목)" -match '(-?[\d,]+)\s*원?\s*$') { $am0 = [double]($matches[1] -replace ',', '') }; $okTax[(& $kNorm $o0.거래처)] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim(); Amt = $am0 } } } }
+  # 노빅스 MES-영업 1대1 대조 결과 (월 폴더 MES_영업_대조.json, 도구\MES_영업자료_1대1.ps1이 만듦) → MES와 일별마감 출하 차이를 '반품·불량/단가 소급'으로 짐작하지 않고
+  #   품목별로 맞대 본 실제 이유(MES 단가 다름·불량대체를 MES가 금액으로·확인 필요)를 거래처마다 적음. 영업 확인(confirm)도 같이 (2026-12-17 사용자)
+  $n11 = @{}; $n11Made = ''; $n11Conf = @(); $n11F = "$base\MES_영업_대조.json"
+  if (Test-Path -LiteralPath $n11F) {
+    try { $n11J = Get-Content -LiteralPath $n11F -Raw -Encoding UTF8 | ConvertFrom-Json; $n11Made = "$($n11J.made)"
+      foreach ($c0 in @($n11J.custs)) { if ($c0.name) { $n11["$($c0.name)"] = $c0.b } }; $n11Conf = @($n11J.confirm | ? { $_ })
+      "MES-영업 1대1 대조 결과 읽음: $($n11.Count)곳 ($n11Made 만듦)" } catch { "MES-영업 1대1 대조 결과를 못 읽음(짐작 문구로 씀): $($_.Exception.Message)" }
+  }
+  $n11Lab = [ordered]@{ chkP = 'MES 단가가 계산서(영업) 단가와 다름'; chkB = '불량대체를 MES가 금액으로 넣음·MES 출고 빠짐'; chkQ = '수량이 안 맞거나 한쪽에만 있음(확인 필요)'; mesonly = 'MES에만 있음'; dayonly = '일별마감에만 있음'; other = '그 밖의 차이' }
+  $n11Txt = { param($cust)
+    $b0 = $n11["$cust"]; if (-not $b0) { return $null }
+    $ps = @(); $s0 = 0.0
+    foreach ($k0 in $n11Lab.Keys) { $p0 = $b0.PSObject.Properties[$k0]; if ($p0 -and [math]::Abs([double]$p0.Value) -ge 1) { $ps += ("{0} {1:+#,##0;-#,##0}원" -f $n11Lab[$k0], [double]$p0.Value); $s0 += [double]$p0.Value } }
+    $kc = & $kNorm $cust; $cf = @($n11Conf | ? { $k2 = & $kNorm $_.cust; $k2.Length -ge 2 -and $kc.StartsWith($k2) } | % { "영업 확인({0}): {1}" -f $_.date, $_.text })
+    [pscustomobject]@{ Parts = $ps; Sum = $s0; Conf = $cf } }
   # 작년 출고 → 올해 매출 목록 (C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv, 그쪽 '국내·해외영업 MES매칭 통합' 파일의 MES 매칭에서 뽑음)
   #   이번 달 매출에 들어간 작년 출고분을 출고일과 함께 '정상'으로 적음. 원본(일별마감·회계·MES)은 고치지 않음 (사용자 2026-11-30)
   $pyList = @(); $pyF = 'C:\ai\매월 매출마감 자료만들기\목록_참고\작년출고_올해매출.csv'
@@ -1054,7 +1075,13 @@ try {
           $note += $(if ($bdDA) { "MES 출고보다 일별마감 $mLab 출하 금액이 {0:N0}원 적음 = 일별마감 불량대체 금액 → 불량대체(정상)" -f $bdDA }
                      else { "MES 출고와 일별마감 $mLab 출하가 수량만 {0:N0}개 다르고 금액은 같음 → MES 금액이 빈 불량대체 줄 때문(정상)" -f $dq })
         } else {
-          $note += "MES 출고보다 일별마감 $mLab 출하가 {0} (수량 {1:N0}개 / 금액 {2:N0}원) → {3}(으)로 봄 (MES와 일별마감 차이로 판단{4})" -f $(if ($minus) { '적음' } else { '많음' }), $dq, $da, $estLab, $(if ($bdM.Count -or $bdD.Count) { ', 불량대체 포함' } else { '' })
+          $nx = & $n11Txt $g.Cust
+          if ($nx -and $nx.Parts.Count -and [math]::Abs($nx.Sum - $da) -lt 1) {   # 품목별 대조로 차이가 다 설명됨 (2026-12-17)
+            $note += "MES 출고보다 일별마감 $mLab 출하가 {0} (수량 {1:N0}개 / 금액 {2:N0}원) → 품목별로 맞대 본 이유(MES-영업 1대1 대조 {3}): {4}{5}" -f $(if ($minus) { '적음' } else { '많음' }), $dq, $da, $n11Made, ($nx.Parts -join ', '), $(if ($nx.Conf.Count) { ' / ' + ($nx.Conf -join ' / ') } else { '' })
+          } else {
+            $note += "MES 출고보다 일별마감 $mLab 출하가 {0} (수량 {1:N0}개 / 금액 {2:N0}원) → {3}(으)로 봄 (MES와 일별마감 차이로 판단{4})" -f $(if ($minus) { '적음' } else { '많음' }), $dq, $da, $estLab, $(if ($bdM.Count -or $bdD.Count) { ', 불량대체 포함' } else { '' })
+            if ($nx -and $nx.Parts.Count) { $note += "품목별 대조(MES-영업 1대1 {0}) 이유: {1} = {2:N0}원, 차이 {3:N0}원과 {4:N0}원 다름 → 대조 결과가 오래됐으면 노빅스_전체를 다시 돌려 주세요" -f $n11Made, ($nx.Parts -join ', '), $nx.Sum, $da, ($da - $nx.Sum) }
+          }
         }
       }
     } elseif ($rowsG.Count -and $daily.Count -and -not $isKH) {
@@ -1125,7 +1152,11 @@ try {
         if ($bdDA) { $parts += "불량대체(정상) -{0:N0}" -f $bdDA }
         if ($khMiss) { $parts += "MES {0} 출고에 없는 회계 건 +{1:N0}" -f $mLab, $khMiss }
         if ($addA -or $khEtcA) { $parts += "기타매출(정한 금액·선급검사비) {0:+#,##0;-#,##0}" -f ($addA + $khEtcA) }
-        if ([math]::Abs($other) -ge 1) { $parts += "{0}(MES와 일별마감 차이로 판단) {1:+#,##0;-#,##0}" -f $(if ($other -lt 0) { '반품·불량' } else { '단가 소급' }), $other }
+        if ([math]::Abs($other) -ge 1) {
+          $nx = & $n11Txt $g.Cust
+          if ($nx -and $nx.Parts.Count -and [math]::Abs($nx.Sum - $other) -lt 1) { $parts += $nx.Parts }   # 품목별 대조 이유 (2026-12-17)
+          else { $parts += "{0}(MES와 일별마감 차이로 판단) {1:+#,##0;-#,##0}" -f $(if ($other -lt 0) { '반품·불량' } else { '단가 소급' }), $other }
+        }
         $domShip += ,@('출하기준 금액변동', '국내', $(if ($tx.Count) { "세금계산서 $($tx.Count)매" } else { '일별마감' }), $g.Cust, 'KRW', ((@($rowsG | sort)) -join ', '), $qty, $baseA, $fix, $chg, $null, $null, $null, $null, $(if ($baseA) { '{0:+0.00;-0.00}%' -f ($chg / $baseA * 100) } else { '' }),
           $(if ($tx.Count) { $taxLbl } else { "일별마감 $mLab 시트" }), ("MES 출하 기준(이월분 제외) → 확정 매출 차이: " + ($parts -join ' / ')))
       }
