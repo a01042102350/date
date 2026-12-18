@@ -29563,7 +29563,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-18 08:59';
+const MADE = '2026-12-18 09:09';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
@@ -29650,7 +29650,8 @@ const retroBad = retroRows.filter(r => /^★/.test(r.judge));
 const mixRows = retRows.filter(r => r.mix);
 
 // ---------- 메뉴 ----------
-const TABS = [['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['home', 'MES와 매출 대조 (국내)'], ['ovs', 'MES와 매출 대조 (해외)'], ['mes', 'MES', MESD.length],['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검'], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
+// 탭 순서 (2026-12-18 사용자: 매출액과 MES 자리 바꿈) = MES · 국내 · 해외 · 매출액
+const TABS = [['mes', 'MES', MESD.length], ['home', 'MES와 매출 대조 (국내)'], ['ovs', 'MES와 매출 대조 (해외)'], ['amr', '매출액 (아마란스)', AMR ? AMR.months.filter(x => x.status === '맞음').length + '/' + AMR.months.length : undefined], ['price', '단가 소급', priceRows.length], ['bad', '불량', badRows.length], ['chk', '확인 필요', chkRows.length + retroBad.length + mixRows.length + nextRows.length], ['retro', '영업 소급 줄 점검'], ['bridge', '달별 계단'], ['close', '매출 마감 결과'], ['help', '쓰는 법 · 말 풀이']];
 const nav = document.getElementById('nav');
 // 탭이 길어서: 매출액·MES와 매출 대조만 늘 보이고, 나머지는 '기타' 버튼을 누르면 아래 줄에 나옴 (2026-12-14 사용자)
 const MAIN = ['amr', 'home', 'ovs', 'mes'], tabBtn = t => `<button data-t="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="n">${t[2]}</span>` : ''}</button>`;
@@ -30104,11 +30105,14 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   if (!OV.length) { el.innerHTML = '<h2>MES와 매출 대조 (해외)</h2><p class="lead">달별 결과 페이지(ekfmsrj.html)에서 해외매출 표를 못 읽었습니다.</p>'; return; }
   const JP = c => /SHINKO|SINKO|JS\s*TECH|신코|코마츠/i.test(c || '');   // 1~8월 회계는 'SINKO IND LTD'
   const ATL = c => /ATLAS|아트라스|아틀라스/i.test(c || '');
+  // 관세·툴링은 MES에 안 넣음 → 물건 없는 청구, 정상 (2026-12-18 사용자). 회계에 관세·툴링(기타매출)으로 적혔거나 인보이스에 '툴링·관세' 글자가 있는 것만.
+  //   이름 끝 'TA'만으로는 툴링이 아님 — 4~7월 DSM26xx-ALnTA 대부분은 앨리슨 HOUSING CENTER 실제 출고(MES 완제품, Lot = 인보이스 번호)
+  const TOOL = r => /기타/.test(r.kind || '') || /툴링|관세|tooling|tariff/i.test(r.inv || '');
   const ST = [['prev', '① 지난달 출고분', '지난달 MES에 출고로 적힌 물건을 이번 달 선적·매출로 잡음 → 더함'],
     ['carry', '② 다음 달로 이월', '이번 달 MES 출고인데 선적(BL)이 다음 달이거나 회계 면장 번호가 회색 → 다음 달 매출이라 뺌 (이월매출 표)'],
     ['jp', '③ 신코·코마츠', '영업 자료가 국내영업 일별마감이라 국내 탭에서 1대1 비교 — 여기서는 회계 금액만 더함'],
     ['atl', '③-2 아트라스콥코 (국·해외)', 'MES는 해외 출고지만 세금계산서로 거래 → 매출 마감에서 국내매출로 들어감 → 해외에서는 뺌'],
-    ['etc', '④ 관세·툴링·기타 (물건 없음)', '물건이 나가지 않는 청구라 MES 출고가 없음 → 더함'],
+    ['etc', '④ 관세·툴링·기타 (물건 없음)', '관세·툴링은 MES에 넣지 않음(정상) → 더함'],
     ['ret', '⑤ 반품·불량환입', '고품 회수 등 마이너스 매출 (MES에는 반품이 없음)'],
     ['rate', '⑥ 환율 차이', 'MES는 내부 고정 환율(1달러 약 1,350원)로 금액을 적고, 회계는 선적일 환율 → 차이 (정상)'],
     ['price', '⑦ 단가 차이 — 확인할 것', 'MES 단가 ≠ 인보이스 단가 (외화로 비교, 1개당 1원 넘게 다름) → MES 단가 확인', 1],
@@ -30120,7 +30124,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   const res = OV.map(m => {
     const mesT = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외').reduce((s, a) => s + (Number(a[11]) || 0), 0);
     const R = {}, cnt = {};   // 내부 환율 = 통화마다 'MES 금액 ÷ 외화'가 가장 많이 나온 값 (달러 1,350 · 엔 8.5)
-    m.sum.forEach(r => { if (r.cur && r.cur !== 'KRW' && r.fx && r.ma && !JP(r.cust)) { const v = r.cur === 'JPY' ? Math.round(r.ma / r.fx * 10) / 10 : Math.round(r.ma / r.fx); (cnt[r.cur] = cnt[r.cur] || {})[v] = (cnt[r.cur][v] || 0) + 1; } });
+    m.sum.forEach(r => { if (r.cur && r.cur !== 'KRW' && r.fx && r.ma && !JP(r.cust) && !TOOL(r)) { const v = r.cur === 'JPY' ? Math.round(r.ma / r.fx * 10) / 10 : Math.round(r.ma / r.fx); (cnt[r.cur] = cnt[r.cur] || {})[v] = (cnt[r.cur][v] || 0) + 1; } });
     for (const c in cnt) R[c] = +Object.entries(cnt[c]).sort((x, y) => y[1] - x[1])[0][0];
     const carryA = m.carry.reduce((s, c) => s + (c.a || 0), 0);
     const atlA = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && ATL(a[4])).reduce((s, a) => s + (Number(a[11]) || 0), 0) - m.sum.filter(r => ATL(r.cust)).reduce((s, r) => s + (r.ma || 0), 0);   // 해외매출 표에 없는 아트라스 MES 출고
@@ -30129,7 +30133,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       for (const r of m.sum) {
         const k = r.krw || 0, ma = r.ma || 0, o = {ym: m.ym, inv: r.inv, bl: r.bl, cust: r.cust, cur: r.cur, fx: r.fx, rate: r.rate, krw: r.krw, mq: r.mq, ma: r.ma, mr: null, pd: null, rd: null, err: r.err, judge: ''};
         if (JP(r.cust)) { b.jp += k; o.judge = '신코·코마츠 (국내 탭)'; }
-        else if (/기타/.test(r.kind || '')) { if (/반품|불량/.test(r.kind)) { b.ret += k; o.judge = '반품·불량환입'; } else { b.etc += k; o.judge = '관세·툴링 등'; } }
+        else if (/반품|불량/.test(r.kind || '')) { b.ret += k; o.judge = '반품·불량환입'; }
+        else if (TOOL(r)) { b.etc += k; o.judge = '관세·툴링 등'; if (ma) o.err = ['결과 페이지가 MES 금액 ' + won(ma) + '원을 붙였지만 관세·툴링은 MES에 안 넣음 → 세지 않음', o.err].filter(Boolean).join(' / '); }
         // 8월 DSM2607-SM04 = 결과 페이지가 '전월 출고분으로 봄' → 지난달 출고분 (2026-12-18)
         else if (!ma) { if (/전월/.test(r.gubun || '') || /전월 출고분/.test(r.err || '')) { b.prev += k; o.judge = '지난달 출고분'; } else { b.nomes += k; o.judge = 'MES 출고 없음'; } }
         else if (drop.has(r)) { b.pair += k; o.judge = '짝 섞임'; }
@@ -30149,7 +30154,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     let rr = run(new Set());
     if (rr.b.unk >= 1) {
       let over = rr.b.unk; const g = {}, drop = new Set();
-      m.sum.forEach(r => { if (r.ma && !JP(r.cust) && !/기타/.test(r.kind || '')) (g[r.ma] = g[r.ma] || []).push(r); });
+      m.sum.forEach(r => { if (r.ma && !JP(r.cust) && !TOOL(r)) (g[r.ma] = g[r.ma] || []).push(r); });
       const off = r => (R[r.cur] && r.fx) ? Math.abs(r.ma / r.fx / R[r.cur] - 1) : 9;
       Object.values(g).filter(L => L.length > 1).flatMap(L => L.sort((x, y) => off(x) - off(y)).slice(1)).sort((x, y) => y.ma - x.ma).forEach(r => { if (r.ma <= over + 1) { drop.add(r); over -= r.ma; } });
       if (drop.size) rr = run(drop);
@@ -30281,5 +30286,5 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
   document.addEventListener('dblclick', e => { const h = e.target.closest('th .rz'); if (!h) return; const th = h.parentElement, tk = th.closest('table').dataset.tk; if (W[tk]) { delete W[tk][hk(th)]; try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) {} css(); } });
   document.addEventListener('click', e => { if (e.target.closest('th .rz')) { e.preventDefault(); e.stopPropagation(); } }, true);
 })();
-show((location.hash || '#amr').slice(1) || 'amr');   // 첫 화면 = 매출액 (아마란스) (2026-12-14 사용자)
+show((location.hash || '#mes').slice(1) || 'mes');   // 첫 화면 = 맨 앞 탭 MES (2026-12-18 사용자: 매출액과 자리 바꿈, 전엔 매출액)
 </script></body></html>
