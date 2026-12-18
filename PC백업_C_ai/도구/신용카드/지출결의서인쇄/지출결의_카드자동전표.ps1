@@ -371,14 +371,14 @@ if (Test-Path -LiteralPath $todayUpPath) {
   }
   $newDocs = @($VOU | ForEach-Object { "$($_.문서)" } | Sort-Object -Unique)
   $keepToday = (-not $oldDocs.Count) -or (@($oldDocs | Where-Object { $newDocs -notcontains $_ }).Count -gt 0)
-  if ($keepToday) { $overlapDocs = @($oldDocs | Where-Object { $newDocs -contains $_ }); Write-Host "  오늘 앞서 만든 전표 파일은 다른 지출결의서 묶음이라 따로 남기고(이름 뒤에 시각) 그 번호는 건너뜀" }
+  if ($keepToday) { $overlapDocs = @($oldDocs | Where-Object { $newDocs -contains $_ }); Write-Host "  오늘 앞서 만든 전표 파일은 다른 지출결의서 묶음이라 따로 남기고('_1차'처럼) 그 번호는 건너뜀" }
 }
 $prevDirs = @(@($OutDir, (Join-Path (Split-Path $OutDir) '지난결과')) | Where-Object { Test-Path -LiteralPath $_ })
 $prevFiles = @(Get-ChildItem -LiteralPath $prevDirs -Recurse -Filter '*카드자동전표_*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '검토|분개확인' -and $_.FullName -notmatch '\\백업\\' -and ($keepToday -or $_.Name -ne $todayUp) })
 # 법인카드 마감의 '빠진거 자동전표'(카드사 청구서\YYYYMM\…자동전표…)도 같은 3000번대를 씀 → 그 번호도 건너뜀 (2026-12-18)
 $cardCloseDir = 'C:\ai\법인카드 마감(이화성)\카드사 청구서'
 if (Test-Path -LiteralPath $cardCloseDir) { $prevFiles += @(Get-ChildItem -LiteralPath $cardCloseDir -Recurse -Filter '*자동전표*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '검토' -and $_.FullName -notmatch '\\백업\\' }) }
-if ($overlapDocs.Count) { [void]$CHK.Add([pscustomobject]@{ 문서 = ($overlapDocs -join ', '); 내용 = '오늘 앞서 만든 전표 파일에도 있음'; 확인 = "이 지출결의서는 오늘 앞서 만든 전표 파일(이름 뒤에 시각을 붙여 남김)에도 들어 있습니다 — 앞 파일을 이미 올렸다면 이번 파일에서 이 지출결의서 전표는 지우세요(두 번 들어감)" }) }
+if ($overlapDocs.Count) { [void]$CHK.Add([pscustomobject]@{ 문서 = ($overlapDocs -join ', '); 내용 = '오늘 앞서 만든 전표 파일에도 있음'; 확인 = "이 지출결의서는 오늘 앞서 만든 전표 파일(이름 뒤에 '1차'·'2차'를 붙여 남김)에도 들어 있습니다 — 앞 파일을 이미 올렸다면 이번 파일에서 이 지출결의서 전표는 지우세요(두 번 들어감)" }) }
 foreach ($pf in $prevFiles) {
   try { $px = Read-Xlsx $pf.FullName 1 } catch { Write-Host "  (예전 전표 파일을 못 읽음: $($pf.Name))" -ForegroundColor Yellow; continue }
   $r2 = $px.Rows | Where-Object { $_.R -eq 2 } | Select-Object -First 1; if (-not $r2) { continue }
@@ -460,10 +460,12 @@ try {
   if (Test-Path -LiteralPath $upload) {
     $oldT = (Get-Item -LiteralPath $upload).LastWriteTime.ToString('HHmmss'); $baseNm = [IO.Path]::GetFileNameWithoutExtension($upload)
     if ($keepToday) {
-      # 다른 지출결의서 묶음 → 결과 폴더에 시각을 붙여 남김(다음에도 그 번호는 건너뜀)
-      Move-Item -LiteralPath $upload (Join-Path $OutDir "$($baseNm)_$oldT.xlsx") -Force
-      if (Test-Path -LiteralPath $review) { Move-Item -LiteralPath $review (Join-Path $OutDir "$($baseNm)_$($oldT)_검토.xlsx") -Force }
-      Write-Host "  앞 전표 파일은 $($baseNm)_$oldT.xlsx 로 남김"
+      # 다른 지출결의서 묶음 → 결과 폴더에 '_1차'·'_2차'… 를 붙여 남김(다음에도 그 번호는 건너뜀). 이름 끝이 날짜뿐인 파일 = 방금 만든 것(올릴 것)
+      #  (12/18 사용자: '_142013' 같은 시각 이름은 무엇을 올려야 할지 헷갈림 → 법인카드 자동전표처럼 'N차')
+      $nCha = 1; while (@(Get-ChildItem -LiteralPath $OutDir -File -Filter "$($baseNm)_$($nCha)차*.xlsx" -ErrorAction SilentlyContinue).Count) { $nCha++ }
+      Move-Item -LiteralPath $upload (Join-Path $OutDir "$($baseNm)_$($nCha)차.xlsx") -Force
+      if (Test-Path -LiteralPath $review) { Move-Item -LiteralPath $review (Join-Path $OutDir "$($baseNm)_$($nCha)차_검토.xlsx") -Force }
+      Write-Host "  앞 전표 파일은 $($baseNm)_$($nCha)차.xlsx 로 남김 (이번 것은 이름 끝이 날짜인 파일)"
     } else {
       # 같은 지출결의서를 다시 만든 것 → 앞 파일은 백업으로
       $bkD = Join-Path $OutDir '백업'; New-Item -ItemType Directory -Force $bkD | Out-Null
