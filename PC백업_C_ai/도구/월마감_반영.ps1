@@ -590,12 +590,21 @@ try {
   $invKey = { param($x) (("$x" -replace '\s*\(.*$', '') -replace '\s', '').ToUpper() }
   for ($j = 0; $j -lt $gh.Count; $j++) { $gs.Cells(1, $j + 1).Value2 = [string]$gh[$j] }
   $mesMj = @{}; for ($r = 2; $r -le $last; $r++) { $m0 = "$($ws.Cells($r,$C['수출면장 번호']).Value2)".Trim(); if ($m0) { $mesMj[$m0]++ } }
+  # 면장 한 장에 회계 인보이스가 여럿(5월 DSM2605-AL01·AL1TA 같은 면장)이면 면장으로만 모을 때 두 줄 모두 면장 전체 MES 금액이 붙음
+  #   → 그런 면장은 MES '인보이스 번호' 칸까지 맞춰 모음 (2026-12-18, 노빅스 해외 대조에서 찾음: 4~7·9월 '짝 섞임')
+  $invL = & $ColL $cInv
+  $mjAcc = @{}; foreach ($t0 in @($accList | ? { -not $_.Gray })) { $m1 = "$($t0.Mj)".Trim(); if ($m1) { if (-not $mjAcc[$m1]) { $mjAcc[$m1] = @{} }; $mjAcc[$m1][(& $invKey $t0.Inv)] = 1 } }
+  $mesMjInv = @{}; for ($r = 2; $r -le $last; $r++) { $m0 = "$($ws.Cells($r,$C['수출면장 번호']).Value2)".Trim(); if (-not $m0) { continue }; $i0 = & $invKey $ws.Cells($r,$cInv).Value2; if (-not $mesMjInv[$m0]) { $mesMjInv[$m0] = @{} }; if ($i0) { $mesMjInv[$m0][$i0] = 1 + $mesMjInv[$m0][$i0] } }
+  $splitMj = @{}; foreach ($m1 in @($mjAcc.Keys)) { if ($mjAcc[$m1].Count -gt 1 -and $mesMjInv[$m1] -and @($mesMjInv[$m1].Keys | ? { $mjAcc[$m1].ContainsKey($_) }).Count) { $splitMj[$m1] = $true } }
+  if ($splitMj.Count) { "해외매출: 면장 한 장에 인보이스가 여럿인 곳 $($splitMj.Count)개 → MES는 인보이스 번호까지 맞춰 모음 ($((@($splitMj.Keys | sort)) -join ', '))" }
   $row = 2; $nPdf = 0; $nMes = 0; $nRef = 0; $nRed = 0; $gsNotes = @()
   $okInv = @{}; $okF0 = "$base\확인완료.csv"
   if (Test-Path $okF0) { foreach ($o0 in @(Import-Csv $okF0 -Encoding UTF8)) { if ("$($o0.항목)" -match '^해외' -and "$($o0.거래처)".Trim()) { $okInv["$($o0.거래처)".Trim()] = [pscustomobject]@{ Why = "$($o0.사유)".Trim(); D = "$($o0.확인일)".Trim(); It = "$($o0.항목)".Trim() } } } }
   foreach ($t in @($accList | ? { -not $_.Gray })) {
     $note = @()
     $ik = & $invKey $t.Inv
+    $hasMes = if ($splitMj[$t.Mj]) { [bool]$mesMjInv[$t.Mj][$ik] } else { [bool]$mesMj[$t.Mj] }   # 면장에 인보이스가 여럿이면 그 인보이스 MES 줄이 있어야 짝 (2026-12-18)
+    $crit = if ($splitMj[$t.Mj]) { ",$mesName!${invL}:${invL},`$B$row" } else { '' }
     $ek = if ($etcFix.ContainsKey($ik)) { $etcFix[$ik].Kind } elseif ($t.Inv -match '툴링') { '기타' } elseif ("$($t.Inv)".ToUpper() -match 'PPAP|SAMPLE|SMPL|샘플|개발') { 'PPAP·샘플·개발품' } else { $null }   # 툴링비 글자인데 면장 있음 → 기타 (사용자 2026-11-30)
     if ($ek -and $etcFix.ContainsKey($ik) -and $etcFix[$ik].Why) { $note += "기타매출로 정함: $($etcFix[$ik].Why)" }
     $gs.Cells($row, 1).NumberFormat = "@"; $gs.Cells($row, 1).Value2 = [string]$t.Mj
@@ -605,8 +614,8 @@ try {
     $gs.Cells($row, 5).Value2 = [string]$(if ($t.Green) { '전월 출하·당월 선적' } else { '당월 출하·당월 선적' })
     $gs.Cells($row, 6).Value2 = [string]$(if (-not $t.Rate) { 'KRW' } elseif ($t.Rate -lt 50) { 'JPY' } elseif ($t.Cust -match 'BERGEN') { 'KRW(1,350 고정)' } else { 'USD' })
     if ($t.Rate) { $gs.Cells($row, 7).Value2 = [double]$t.Rate }; if ($t.Fc) { $gs.Cells($row, 8).Value2 = [double]$t.Fc }; if ($t.Krw) { $gs.Cells($row, 9).Value2 = [double]$t.Krw }
-    $gs.Cells($row, 10).Formula = "=COUNTIFS($mesName!${mjL}:${mjL},`$A$row)"
-    $q = 11; foreach ($sc0 in @($C['출고수량'], $C['금액'])) { $sc = & $ColL $sc0; $gs.Cells($row, $q).Formula = "=SUMIFS($mesName!${sc}:${sc},$mesName!${mjL}:${mjL},`$A$row)"; $q++ }
+    $gs.Cells($row, 10).Formula = "=COUNTIFS($mesName!${mjL}:${mjL},`$A$row$crit)"
+    $q = 11; foreach ($sc0 in @($C['출고수량'], $C['금액'])) { $sc = & $ColL $sc0; $gs.Cells($row, $q).Formula = "=SUMIFS($mesName!${sc}:${sc},$mesName!${mjL}:${mjL},`$A$row$crit)"; $q++ }
     # 회계 기준 비교 대상 (PDF 또는 9월라인)
     $p = $pdf[$t.Inv]; $l = $line[$t.Inv]
     # 툴링비: 회계는 'DSM2610-24(툴링비)', 라인 파일은 'DSM2610-24' → 뒤 '(툴링비)' 빼고 찾음. 툴링비는 MES 출고가 없는 것이 정상 (2026-11-12, 10월)
@@ -620,10 +629,10 @@ try {
     $prevInv = $false; if ($t.Inv -match '^(?:DSM\s*)?(\d{2})(\d{2})' -and [int]$matches[2] -ge 1 -and [int]$matches[2] -le 12) { $prevInv = ([int]$matches[1] * 100 + [int]$matches[2]) -lt ([int]$yy2 * 100 + $mm) }
     $noMes = if ($isTool) { $(if ($t.Inv -match '툴링') { "툴링비라 MES 출고 없음(정상)" } else { "라인 파일 '툴링비+PPAP' 건(툴링비·PPAP 샘플)이라 MES 출고 없음(정상)" }) } elseif ($isTA) { "관세 청구(TA)라 MES 출고 없음(정상)" } elseif ($t.Green) { "MES $mLab 출고에 없음(전월 출고분)" } elseif ($prevInv) { "MES $mLab 출고에 없음 → 인보이스 번호가 전월 이전 번호라 전월 출고분으로 봄(회계 녹색 표시만 없음, 참고)" } else { "MES $mLab 출고에 없음 → 회계는 이번 달 출하(녹색 아님)라 MES 출고 입력이 빠졌는지 확인해 주세요" }   # 2026-11-12
     # 면장은 있는데 라인 파일 '툴링비+PPAP' 건이고 MES 출고와 짝이 없음 → 기타매출 '기타' (사용자 2026-11-30: 3월 AL1TA·6월 AL5TA·T01 같은 샘플)
-    if (-not $ek -and $isTool -and -not $mesMj[$t.Mj]) { $ek = '기타' }
+    if (-not $ek -and $isTool -and -not $hasMes) { $ek = '기타' }
     if ($ek) { $noMes = "기타매출($ek)이라 MES 출고와 짝짓지 않음(정상)" }
     # 회계 원화 0원(무상 견품 등, 4월 DSM2604-AL3TA '무상견품') → 매출이 없으니 MES 짝이 없어도 정상 (2026-11-30)
-    $free0 = (-not $ek) -and (-not $mesMj[$t.Mj]) -and ($t.Krw -eq $null -or [double]$t.Krw -eq 0)
+    $free0 = (-not $ek) -and (-not $hasMes) -and ($t.Krw -eq $null -or [double]$t.Krw -eq 0)
     if ($free0) { $noMes = "회계 원화 0원(무상 견품 등, 매출 없음)이라 MES 출고와 짝이 없어도 정상(참고)" }
     # 회계_고침.csv로 고친 줄 (2026-12-14): 고친 내용을 적고, '매출 아님'(0원)이면 라인 파일과 원화 비교를 안 함
     $fixed0 = [bool]$t.PSObject.Properties['FixNote']; $skipCmp = $fixed0 -and -not [double](Num $t.Krw)
@@ -644,11 +653,11 @@ try {
       if ($p.Scrap[0]) { $gs.Cells($row, 19).Value2 = [double]$p.Scrap[0] }; if ($p.Scrap[1]) { $gs.Cells($row, 20).Value2 = [double]$p.Scrap[1] }
       $gs.Range($gs.Cells($row,13), $gs.Cells($row,20)).Interior.Color = 15921906
       $gs.Cells($row, 21).Value2 = [string]"$($p.File) 매출내역서(스크랩 별도 칸, 가공은 가공3)"; $nPdf++
-      if (-not $mesMj[$t.Mj]) { $note += $noMes }
+      if (-not $hasMes) { $note += $noMes }
     } else {
       $cmp = if ($p) { [pscustomobject]@{ N = '회계 파일(신코·코마츠)'; Bl = $p.BlN; Rate = $p.Rate; Fc = $p.Fc; Krw = $p.Krw; Mj = $p.Mj } } elseif ($l) { [pscustomobject]@{ N = $lineName; Bl = $l.Bl; Rate = $l.Rate; Fc = $l.Usd; Krw = $l.Krw; Mj = $null } } else { $null }
-      if ($mesMj[$t.Mj]) {
-        $k0 = 13; foreach ($k in $cats) { $sc = & $ColL $C[$k]; $gs.Cells($row, $k0).Formula = "=SUMIFS($mesName!${sc}:${sc},$mesName!${mjL}:${mjL},`$A$row)"; $k0++ }
+      if ($hasMes) {
+        $k0 = 13; foreach ($k in $cats) { $sc = & $ColL $C[$k]; $gs.Cells($row, $k0).Formula = "=SUMIFS($mesName!${sc}:${sc},$mesName!${mjL}:${mjL},`$A$row$crit)"; $k0++ }
         $gs.Cells($row, 21).Value2 = "MES"; $nMes++
       } elseif ($l -and -not $skipCmp) {
         $k0 = 13; foreach ($k in $cats) { if ($l.Split[$k]) { $gs.Cells($row, $k0).Value2 = [double]$l.Split[$k] }; $k0++ }
