@@ -750,34 +750,49 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     ['ret', '⑤ 반품·불량환입', '고품 회수 등 마이너스 매출 (MES에는 반품이 없음)'],
     ['rate', '⑥ 환율 차이', 'MES는 내부 고정 환율(1달러 약 1,350원)로 금액을 적고, 회계는 선적일 환율 → 차이 (정상)'],
     ['price', '⑦ 단가 차이 — 확인할 것', 'MES 단가 ≠ 인보이스 단가 (외화로 비교, 1개당 1원 넘게 다름) → MES 단가 확인', 1],
+    ['pair', '⑦-2 MES 짝 섞임 — 확인할 것', '달별 결과 페이지에서 비슷한 인보이스 번호(예: AL01·AL1TA)에 MES 금액이 섞여 붙음 (MES ÷ 외화가 내부 환율에서 20% 넘게 벗어남, 또는 같은 MES 금액이 두 인보이스에) — MES 잘못이 아니라 월마감 짝짓기 확인', 1],
     ['rnd', '⑧ 끝수 차이', '1개당 1원 안쪽 — 단가 끝자리(소수점) 차이 (정상)'],
     ['nomes', '⑨ MES 출고 없음 — 확인할 것', '회계에 이번 달 제품 매출이 있는데 MES 출고와 짝이 없고 지난달 출고분도 아님 → MES 입력 확인', 1],
     ['unk', '⑩ 어디에도 안 맞은 MES 출고 — 확인할 것', 'MES 해외 출고 중 이번 달 회계에도, 이월매출 표에도 없는 금액 → 확인', 1]];
   const allRows = [];
   const res = OV.map(m => {
     const mesT = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외').reduce((s, a) => s + (Number(a[11]) || 0), 0);
-    const b = {}; ST.forEach(([k]) => { b[k] = 0; });
     const R = {}, cnt = {};   // 내부 환율 = 통화마다 'MES 금액 ÷ 외화'가 가장 많이 나온 값 (달러 1,350 · 엔 8.5)
     m.sum.forEach(r => { if (r.cur && r.cur !== 'KRW' && r.fx && r.ma && !JP(r.cust)) { const v = r.cur === 'JPY' ? Math.round(r.ma / r.fx * 10) / 10 : Math.round(r.ma / r.fx); (cnt[r.cur] = cnt[r.cur] || {})[v] = (cnt[r.cur][v] || 0) + 1; } });
     for (const c in cnt) R[c] = +Object.entries(cnt[c]).sort((x, y) => y[1] - x[1])[0][0];
-    let mSum = 0;
-    for (const r of m.sum) {
-      const k = r.krw || 0, ma = r.ma || 0, o = {ym: m.ym, inv: r.inv, bl: r.bl, cust: r.cust, cur: r.cur, fx: r.fx, rate: r.rate, krw: r.krw, mq: r.mq, ma: r.ma, mr: null, pd: null, rd: null, err: r.err, judge: ''};
-      if (JP(r.cust)) { b.jp += k; o.judge = '신코·코마츠 (국내 탭)'; }
-      else if (/기타/.test(r.kind || '')) { if (/반품|불량/.test(r.kind)) { b.ret += k; o.judge = '반품·불량환입'; } else { b.etc += k; o.judge = '관세·툴링 등'; } }
-      else if (!ma) { if (/전월/.test(r.gubun || '')) { b.prev += k; o.judge = '지난달 출고분'; } else { b.nomes += k; o.judge = 'MES 출고 없음'; } }
-      else {
-        mSum += ma; const Rc = R[r.cur];
-        if (r.cur !== 'KRW' && Rc && r.fx) { const base = Math.round(r.fx * Rc); o.pd = base - ma; o.rd = k - base; o.mr = ma / r.fx; b.rate += o.rd; } else o.pd = k - ma;
-        const small = r.mq && Math.abs(o.pd) / Math.abs(r.mq) < 1;
-        if (Math.abs(o.pd) >= 1) b[small ? 'rnd' : 'price'] += o.pd;
-        o.judge = Math.abs(o.pd) < 1 ? '일치' : (small ? '끝수 차이' : '단가 다름');
-      }
-      allRows.push(o);
-    }
     const carryA = m.carry.reduce((s, c) => s + (c.a || 0), 0);
     const atlA = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && ATL(a[4])).reduce((s, a) => s + (Number(a[11]) || 0), 0) - m.sum.filter(r => ATL(r.cust)).reduce((s, r) => s + (r.ma || 0), 0);   // 해외매출 표에 없는 아트라스 MES 출고
-    b.atl = -atlA; b.carry = -carryA; b.unk = -(mesT - mSum - carryA - atlA);
+    const run = drop => {   // drop = 짝이 섞여 MES 금액이 두 번 붙은 인보이스 (그 MES 금액은 세지 않음)
+      const b = {}, rows = []; ST.forEach(([k]) => { b[k] = 0; }); let mSum = 0;
+      for (const r of m.sum) {
+        const k = r.krw || 0, ma = r.ma || 0, o = {ym: m.ym, inv: r.inv, bl: r.bl, cust: r.cust, cur: r.cur, fx: r.fx, rate: r.rate, krw: r.krw, mq: r.mq, ma: r.ma, mr: null, pd: null, rd: null, err: r.err, judge: ''};
+        if (JP(r.cust)) { b.jp += k; o.judge = '신코·코마츠 (국내 탭)'; }
+        else if (/기타/.test(r.kind || '')) { if (/반품|불량/.test(r.kind)) { b.ret += k; o.judge = '반품·불량환입'; } else { b.etc += k; o.judge = '관세·툴링 등'; } }
+        // 8월 DSM2607-SM04 = 결과 페이지가 '전월 출고분으로 봄' → 지난달 출고분 (2026-12-18)
+        else if (!ma) { if (/전월/.test(r.gubun || '') || /전월 출고분/.test(r.err || '')) { b.prev += k; o.judge = '지난달 출고분'; } else { b.nomes += k; o.judge = 'MES 출고 없음'; } }
+        else if (drop.has(r)) { b.pair += k; o.judge = '짝 섞임'; }
+        else {
+          mSum += ma; const Rc = R[r.cur];
+          if (r.cur !== 'KRW' && Rc && r.fx) { const base = Math.round(r.fx * Rc); o.pd = base - ma; o.rd = k - base; o.mr = ma / r.fx; b.rate += o.rd; } else o.pd = k - ma;
+          const small = r.mq && Math.abs(o.pd) / Math.abs(r.mq) < 1, mix = o.mr !== null && R[r.cur] && Math.abs(o.mr / R[r.cur] - 1) > 0.2;
+          if (Math.abs(o.pd) >= 1) b[small ? 'rnd' : (mix ? 'pair' : 'price')] += o.pd;
+          o.judge = Math.abs(o.pd) < 1 ? '일치' : (small ? '끝수 차이' : (mix ? '짝 섞임' : '단가 다름'));
+        }
+        rows.push(o);
+      }
+      b.atl = -atlA; b.carry = -carryA; b.unk = -(mesT - mSum - carryA - atlA);
+      return {b, rows};
+    };
+    // 1차로 세고, MES 금액이 실제 출고보다 넘치게 세어졌으면(같은 MES 금액이 두 인보이스에 붙음, 5월 AL01·AL1TA) 넘친 만큼만 겹친 쪽을 빼고 다시 셈 (2026-12-18)
+    let rr = run(new Set());
+    if (rr.b.unk >= 1) {
+      let over = rr.b.unk; const g = {}, drop = new Set();
+      m.sum.forEach(r => { if (r.ma && !JP(r.cust) && !/기타/.test(r.kind || '')) (g[r.ma] = g[r.ma] || []).push(r); });
+      const off = r => (R[r.cur] && r.fx) ? Math.abs(r.ma / r.fx / R[r.cur] - 1) : 9;
+      Object.values(g).filter(L => L.length > 1).flatMap(L => L.sort((x, y) => off(x) - off(y)).slice(1)).sort((x, y) => y.ma - x.ma).forEach(r => { if (r.ma <= over + 1) { drop.add(r); over -= r.ma; } });
+      if (drop.size) rr = run(drop);
+    }
+    const b = rr.b; allRows.push(...rr.rows);
     m.carry.forEach(c => allRows.push({ym: m.ym, inv: c.inv, bl: c.bl, cust: c.cust, cur: '', fx: c.fx, rate: c.rate, krw: c.krw, mq: c.q, ma: c.a, mr: null, pd: null, rd: null, err: c.why, judge: '다음 달 이월'}));
     const end = m.sum.reduce((s, r) => s + (r.krw || 0), 0), calc = mesT + ST.reduce((s, [k]) => s + b[k], 0);
     const sumOv = (S.find(x => +x.ym === +m.ym) || {}); const kS = Object.keys(sumOv).find(x => x.startsWith('해외매출 원화')); const moa = kS ? Number(String(sumOv[kS]).replace(/[^\d\-]/g, '')) : null;
