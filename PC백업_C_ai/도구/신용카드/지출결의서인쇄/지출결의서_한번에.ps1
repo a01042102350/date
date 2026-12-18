@@ -7,6 +7,7 @@
   [switch]$PrintOnly,      # 인쇄만 하기
   [switch]$VoucherOnly,    # 전표만 만들기
   [switch]$Preview,        # 인쇄 대신 미리보기 그림만
+  [string[]]$Urls = @(),   # 지출결의서 주소를 주면 미결함 대신 그 문서만 처리 (2026-12-18: 해외 건 하나만 뽑고 전표)
   [int]$Port = 9333
 )
 # 미결함에 있는 지출결의서를 읽어 와서, 고른 것들을
@@ -68,6 +69,41 @@ if (-not (Test-GwLogin)) {
 }
 Say '로그인 확인됨.' 'Green'
 
+if ($Urls.Count) {
+# ── 주신 주소의 지출결의서만 (미결함은 안 봄, 2026-12-18) — 지출결의서_링크로_인쇄.ps1과 같은 방법으로 문서번호·첨부 수를 읽음 ──
+$infoJs = @'
+(() => {
+  const t = document.body.innerText || '';
+  const no = (t.match(/[^\s]*\(주\)-\d{4}-\d+/) || t.match(/\d{4}-\d{4,}/) || [''])[0];
+  let cnt = 0;
+  [...document.querySelectorAll('div.UpDownLoader')].forEach(b => { const m = (b.innerText || '').match(/첨부파일\s*(\d+)\s*개/); if (m) cnt = Math.max(cnt, parseInt(m[1])); });
+  let title = '';
+  const ti = [...document.querySelectorAll('input,textarea')].map(e => (e.value || '').trim()).filter(v => v.length > 2 && v.length < 60);
+  if (ti.length) title = ti[0];
+  return JSON.stringify({ no: no, cnt: cnt, title: title });
+})()
+'@
+Say "주신 주소 $($Urls.Count)개의 지출결의서를 여는 중..."
+$docs = @()
+foreach ($u in $Urls) {
+  $docId = ''; $formId = '175'
+  if ($u -match '[?&]docI[Dd]=(\d+)') { $docId = $Matches[1] }
+  if ($u -match '[?&]formId=(\d+)') { $formId = $Matches[1] }
+  if (-not $docId -or $formId -ne '175') { Say "   지출결의서 주소가 아니라 건너뜀: $u" 'Yellow'; continue }
+  $du = "https://gw.ds-al.com/#/popup?MicroModuleCode=eap&docAuth=0&docID=$docId&formId=$formId&pageCode=UBA1100&callComp=UBAP002&popupUUID=$([guid]::NewGuid())"
+  $null = Cdp 'Page.navigate' @{ url = 'about:blank' }; Start-Sleep -Milliseconds 300
+  $null = Cdp 'Page.navigate' @{ url = $du }
+  if (-not (WaitJs "document.body && (document.body.innerText||'').includes('지출내역')" 40)) { Say "   문서를 못 읽어 건너뜀 (docID $docId)" 'Yellow'; continue }
+  Start-Sleep 1
+  $o = (Js $infoJs) | ConvertFrom-Json
+  $docs += [pscustomobject]@{ DOC_ID = [int]$docId; FORM_ID = [int]$formId; DOC_NO = $(if ($o.no) { $o.no } else { "문서$docId" }); DOC_TITLE = $(if ($o.title) { $o.title } else { '지출결의서' }); FORM_NM = '지출결의서'; FILE_CNT = [int]$o.cnt; USER_NM = ''; ARRIVED_DT = '' }
+}
+Disconnect-Tab
+Close-Tab $tab.id
+if (-not $docs.Count) { Die '주신 주소에서 지출결의서를 읽지 못했습니다.' }
+Say "주신 지출결의서 $($docs.Count)건" 'Green'
+$docs | ForEach-Object { "   $($_.DOC_NO)  |  $($_.DOC_TITLE)  |  첨부 $($_.FILE_CNT)개" }
+} else {
 # ── 미결함 열고 목록 읽기 ──
 Say '미결함(결재할 문서함)을 여는 중...'
 $null = Cdp 'Page.navigate' @{ url = 'about:blank' }; Start-Sleep -Milliseconds 300
@@ -96,6 +132,7 @@ $docs = @($all | Where-Object { $_.FORM_NM -eq '지출결의서' })
 Say "미결함 문서 $($all.Count)건 중 지출결의서 $($docs.Count)건" 'Green'
 $docs | ForEach-Object { "   $($_.DOC_NO)  |  $($_.DOC_TITLE)  |  첨부 $($_.FILE_CNT)개" }
 if (-not $docs.Count) { Die "미결함에 지출결의서가 없습니다.`n(미결함 문서 $($all.Count)건은 다른 양식입니다)" }
+}
 
 # ── 무엇을 할지 정하기 (창을 띄우지 않는다) ──
 $sel = $docs
