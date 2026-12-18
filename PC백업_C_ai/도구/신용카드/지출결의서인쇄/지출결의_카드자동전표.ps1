@@ -357,8 +357,29 @@ if ($OVIN.Count -or $OVMISS.Count) {
 #  (2026-11-27: '해외출장_카드자동전표_*.xlsx' 같은 다른 카드 전표 파일도 봄)
 #  11/13에 올려 발행한 11/06·11/09·11/11 3000번대와 겹쳐 "이미 발행되어 추가입력할 수 없습니다"로 업로드가 실패했었음.
 $usedNo = @{}; $todayUp = "지출결의_카드자동전표_$(Get-Date -Format 'yyyyMMdd').xlsx"
+# 2026-12-18: 오늘 이미 만든 전표 파일이 있을 때 — 같은 지출결의서를 다시 만드는 것이면 바꿔 끼우고(그 번호 다시 씀, 앞 파일은 백업),
+#  다른 지출결의서 묶음이면 앞 파일은 결과 폴더에 이름 뒤 시각을 붙여 남기고 그 번호도 건너뜀.
+#  (12/18 사고: 14:20에 만든 해외출장 13573 전표를 올린 뒤 15:28에 다른 결의서로 다시 돌리자 같은 이름 파일을 덮어쓰고
+#   12/10·12/11·12/12 번호 3000을 또 써서 아마란스가 '이미 쓴 번호'로 거부)
+$todayUpPath = Join-Path $OutDir $todayUp; $todayRvPath = Join-Path $OutDir ($todayUp -replace '\.xlsx$', '_검토.xlsx')
+$keepToday = $false; $overlapDocs = @()
+if (Test-Path -LiteralPath $todayUpPath) {
+  $oldDocs = @()
+  if (Test-Path -LiteralPath $todayRvPath) {
+    try { $rv0 = Read-Xlsx $todayRvPath 1; $h0 = ($rv0.Rows | Where-Object { $_.R -eq 1 }).Cells; $cDoc = $null; foreach ($k0 in $h0.Keys) { if ("$($h0[$k0])".Trim() -eq '문서') { $cDoc = $k0 } }
+      if ($cDoc) { $oldDocs = @($rv0.Rows | Where-Object { $_.R -gt 1 } | ForEach-Object { "$($_.Cells[$cDoc])".Trim() } | Where-Object { $_ } | Sort-Object -Unique) } } catch {}
+  }
+  $newDocs = @($VOU | ForEach-Object { "$($_.문서)" } | Sort-Object -Unique)
+  $keepToday = (-not $oldDocs.Count) -or (@($oldDocs | Where-Object { $newDocs -notcontains $_ }).Count -gt 0)
+  if ($keepToday) { $overlapDocs = @($oldDocs | Where-Object { $newDocs -contains $_ }); Write-Host "  오늘 앞서 만든 전표 파일은 다른 지출결의서 묶음이라 따로 남기고(이름 뒤에 시각) 그 번호는 건너뜀" }
+}
 $prevDirs = @(@($OutDir, (Join-Path (Split-Path $OutDir) '지난결과')) | Where-Object { Test-Path -LiteralPath $_ })
-foreach ($pf in @(Get-ChildItem -LiteralPath $prevDirs -Recurse -Filter '*카드자동전표_*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '검토|분개확인' -and $_.FullName -notmatch '\\백업\\' -and $_.Name -ne $todayUp })) {
+$prevFiles = @(Get-ChildItem -LiteralPath $prevDirs -Recurse -Filter '*카드자동전표_*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '검토|분개확인' -and $_.FullName -notmatch '\\백업\\' -and ($keepToday -or $_.Name -ne $todayUp) })
+# 법인카드 마감의 '빠진거 자동전표'(카드사 청구서\YYYYMM\…자동전표…)도 같은 3000번대를 씀 → 그 번호도 건너뜀 (2026-12-18)
+$cardCloseDir = 'C:\ai\법인카드 마감(이화성)\카드사 청구서'
+if (Test-Path -LiteralPath $cardCloseDir) { $prevFiles += @(Get-ChildItem -LiteralPath $cardCloseDir -Recurse -Filter '*자동전표*.xlsx' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '검토' -and $_.FullName -notmatch '\\백업\\' }) }
+if ($overlapDocs.Count) { [void]$CHK.Add([pscustomobject]@{ 문서 = ($overlapDocs -join ', '); 내용 = '오늘 앞서 만든 전표 파일에도 있음'; 확인 = "이 지출결의서는 오늘 앞서 만든 전표 파일(이름 뒤에 시각을 붙여 남김)에도 들어 있습니다 — 앞 파일을 이미 올렸다면 이번 파일에서 이 지출결의서 전표는 지우세요(두 번 들어감)" }) }
+foreach ($pf in $prevFiles) {
   try { $px = Read-Xlsx $pf.FullName 1 } catch { Write-Host "  (예전 전표 파일을 못 읽음: $($pf.Name))" -ForegroundColor Yellow; continue }
   $r2 = $px.Rows | Where-Object { $_.R -eq 2 } | Select-Object -First 1; if (-not $r2) { continue }
   $cDt = $null; $cSq = $null; foreach ($k9 in $r2.Cells.Keys) { $v9 = "$($r2.Cells[$k9])".Trim(); if ($v9 -eq 'MENU_DT') { $cDt = $k9 } elseif ($v9 -eq 'MENU_SQ') { $cSq = $k9 } }
@@ -436,7 +457,20 @@ try {
   $wb.Save(); $wb.Close($false)
   $wbC = $xl.Workbooks.Open($tmpUp, 0, $true); $lastC = $wbC.Worksheets.Item(1).Cells($wbC.Worksheets.Item(1).Rows.Count, 1).End(-4162).Row; $wbC.Close($false)
   if ($lastC -ne 3 + $n) { throw "업로드 파일 저장 확인 실패(마지막 줄 $lastC, 예상 $(3 + $n))" }
-  if (Test-Path -LiteralPath $upload) { Remove-Item -LiteralPath $upload -Force }
+  if (Test-Path -LiteralPath $upload) {
+    $oldT = (Get-Item -LiteralPath $upload).LastWriteTime.ToString('HHmmss'); $baseNm = [IO.Path]::GetFileNameWithoutExtension($upload)
+    if ($keepToday) {
+      # 다른 지출결의서 묶음 → 결과 폴더에 시각을 붙여 남김(다음에도 그 번호는 건너뜀)
+      Move-Item -LiteralPath $upload (Join-Path $OutDir "$($baseNm)_$oldT.xlsx") -Force
+      if (Test-Path -LiteralPath $review) { Move-Item -LiteralPath $review (Join-Path $OutDir "$($baseNm)_$($oldT)_검토.xlsx") -Force }
+      Write-Host "  앞 전표 파일은 $($baseNm)_$oldT.xlsx 로 남김"
+    } else {
+      # 같은 지출결의서를 다시 만든 것 → 앞 파일은 백업으로
+      $bkD = Join-Path $OutDir '백업'; New-Item -ItemType Directory -Force $bkD | Out-Null
+      Move-Item -LiteralPath $upload (Join-Path $bkD "$($baseNm)_$($oldT)_다시만들기전.xlsx") -Force
+      if (Test-Path -LiteralPath $review) { Move-Item -LiteralPath $review (Join-Path $bkD "$($baseNm)_$($oldT)_다시만들기전_검토.xlsx") -Force }
+    }
+  }
   Move-Item -LiteralPath $tmpUp $upload -Force
 
   # 새 거래처 업로드 엑셀 (아마란스 거래처엑셀업로드 양식: 1줄 이름 / 2줄 칸코드 / 3줄 설명 / 4줄부터 자료)
