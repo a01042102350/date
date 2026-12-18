@@ -29563,7 +29563,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-18 15:28';
+const MADE = '2026-12-18 15:42';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
@@ -30116,11 +30116,27 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     ['ret', '⑤ 반품·불량환입', '고품 회수 등 마이너스 매출 (MES에는 반품이 없음)'],
     ['rate', '⑥ 환율 차이', 'MES는 내부 고정 환율(1달러 약 1,350원)로 금액을 적고, 회계는 선적일 환율 → 차이 (정상)'],
     ['price', '⑦ 단가 차이 — 확인할 것', 'MES 단가 ≠ 인보이스 단가 (외화로 비교, 1개당 1원 넘게 다름) → MES 단가 확인', 1],
-    ['pair', '⑦-2 MES 짝 섞임 — 확인할 것', '달별 결과 페이지에서 비슷한 인보이스 번호(예: AL01·AL1TA)에 MES 금액이 섞여 붙음 (MES ÷ 외화가 내부 환율에서 20% 넘게 벗어남, 또는 같은 MES 금액이 두 인보이스에) — MES 잘못이 아니라 월마감 짝짓기 확인', 1],
+    ['pair', '⑦-2 MES 짝 섞임 — 확인할 것', 'MES 금액 ÷ 외화가 내부 환율에서 20% 넘게 벗어남 → MES 출고Lot에 다른 인보이스 물건이 섞였거나 번호를 잘못 적음. 어느 MES 줄인지는 아래 인보이스 표 \'내용\' 칸에 적음', 1],
+    ['lateo', '⑦-3 다음 달 MES에 늦게 입력 — 확인할 것', '이번 달 인보이스 물건인데 MES에는 다음 달 출고로 적힘(출고Lot에 이 인보이스 번호) → 이번 달 매출이 맞음, 더함', 1],
     ['rnd', '⑧ 끝수 차이', '1개당 1원 안쪽 — 단가 끝자리(소수점) 차이 (정상)'],
     ['nomes', '⑨ MES 출고 없음 — 확인할 것', '회계에 이번 달 제품 매출이 있는데 MES 출고와 짝이 없고 지난달 출고분도 아님 → MES 입력 확인', 1],
+    ['latei', '⑩-0 지난달 인보이스 늦은 입력 — 확인할 것', '지난달 인보이스 물건을 MES에 이번 달 출고로 늦게 적음(출고Lot에 지난달 인보이스 번호, 지난달 매출에 이미 들어감) → 뺌', 1],
     ['unk', '⑩ 어디에도 안 맞은 MES 출고 — 확인할 것', 'MES 해외 출고 중 이번 달 회계에도, 이월매출 표에도 없는 금액 → 확인', 1]];
   const allRows = [];
+  // 인보이스 번호 열쇠: 'DSM2606-AL03, 6월 25일 출하분' → '2606-AL3' (앞 0·뒤 글 무시), 글자 없이 적은 Lot('DSM2606-03TA')은 숫자만으로 맞춤 (2026-12-18)
+  const IKm = s => String(s || '').toUpperCase().match(/DSM\s*(\d{4})-([A-Z]*)0*(\d+)([A-Z]*)/);
+  const IK = s => { const x = IKm(s); return x ? x[1] + '-' + x[2] + x[3] + x[4] : ''; };
+  const sameInv = (lot, inv) => { const a = IKm(lot), b = IKm(inv); if (!a || !b) return false; return a[1] === b[1] && a[3] === b[3] && a[4] === b[4] && (a[2] === b[2] || !a[2]); };
+  const ymAdd = (ym, d) => { let y = Math.floor(ym / 100), mo = ym % 100 + d; if (mo < 1) { y--; mo = 12; } if (mo > 12) { y++; mo = 1; } return y * 100 + mo; };
+  const isCar = a => /이월/.test(String(a[18] || ''));
+  const amt = L => L.reduce((s, a) => s + (Number(a[11]) || 0), 0), qty = L => L.reduce((s, a) => s + (Number(a[9]) || 0), 0);
+  const near = (x, y) => Math.abs(x - y) <= Math.max(1000, Math.abs(y) * 0.001);
+  const nos = L => L.map(a => a[1]).join('·'), lots = L => [...new Set(L.map(a => String(a[12]).replace(/^'/, '').split(',')[0].trim()))].join('·');
+  const cw = c => String(c || '').toLowerCase().replace(/[^a-z가-힣]/g, '').slice(0, 5);
+  const sub = (L, t) => {   // 금액 합이 t에 맞는 줄 묶음 (가장 가까운 것, 22줄까지)
+    L = L.slice().sort((x, y) => y[11] - x[11]).slice(0, 22); const suf = []; for (let i = L.length - 1, s = 0; i >= 0; i--) { s += Number(L[i][11]) || 0; suf[i] = s; }
+    let best = null; const go = (i, s, p) => { if (p.length && near(s, t) && (!best || Math.abs(s - t) < best.d)) best = {d: Math.abs(s - t), p: p.slice()}; if (i >= L.length || s > t + 1000 || s + suf[i] < t - 1000) return; p.push(L[i]); go(i + 1, s + (Number(L[i][11]) || 0), p); p.pop(); go(i + 1, s, p); };
+    go(0, 0, []); return best ? best.p : null; };
   const res = OV.map(m => {
     const mesT = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외').reduce((s, a) => s + (Number(a[11]) || 0), 0);
     const R = {}, cnt = {};   // 내부 환율 = 통화마다 'MES 금액 ÷ 외화'가 가장 많이 나온 값 (달러 1,350 · 엔 8.5)
@@ -30139,15 +30155,46 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
         else if (!ma) { if (/전월/.test(r.gubun || '') || /전월 출고분/.test(r.err || '')) { b.prev += k; o.judge = '지난달 출고분'; } else { b.nomes += k; o.judge = 'MES 출고 없음'; } }
         else if (drop.has(r)) { b.pair += k; o.judge = '짝 섞임'; }
         else {
-          mSum += ma; const Rc = R[r.cur];
-          if (r.cur !== 'KRW' && Rc && r.fx) { const base = Math.round(r.fx * Rc); o.pd = base - ma; o.rd = k - base; o.mr = ma / r.fx; b.rate += o.rd; } else o.pd = k - ma;
-          const small = r.mq && Math.abs(o.pd) / Math.abs(r.mq) < 1, mix = o.mr !== null && R[r.cur] && Math.abs(o.mr / R[r.cur] - 1) > 0.2;
+          mSum += ma; const Rc = R[r.cur]; let base = null, mq2 = r.mq || 0, part = '', note = '';
+          if (r.cur !== 'KRW' && Rc && r.fx) { base = Math.round(r.fx * Rc); o.pd = base - ma; o.rd = k - base; o.mr = ma / r.fx; b.rate += o.rd; } else o.pd = k - ma;
+          // MES가 인보이스보다 적을 때: 인보이스 일부가 지난달 MES(이월)에 있거나(9월 DSM2608-AM03), 다음 달 MES에 늦게 적힘(6월 DSM2606-AL03 → 7월 MES) (2026-12-18)
+          if (o.pd >= 1 && IK(r.inv)) {
+            const pv = MESD.filter(a => +a[0] === ymAdd(m.ym, -1) && a[3] === '해외' && isCar(a) && sameInv(a[12], r.inv)), pa = amt(pv);
+            const nx = MESD.filter(a => +a[0] === ymAdd(m.ym, 1) && a[3] === '해외' && !isCar(a) && sameInv(a[12], r.inv)), na = amt(nx);
+            if (pa && near(o.pd, pa)) { b.prev += pa; o.pd -= pa; mq2 += qty(pv); part = '일부 지난달 출고'; note = `인보이스 일부(${won(qty(pv))}개 ${won(pa)}원)는 지난달 ${mlab(ymAdd(m.ym, -1))} MES에 출고로 적힘 (MES 번호 ${nos(pv)}, 지난달 이월매출 표에 있던 것) → 지난달 출고분으로 셈, 정상`; }
+            else if (na && near(o.pd, na)) { b.lateo += na; o.pd -= na; mq2 += qty(nx); part = 'MES 늦은 입력'; note = `${won(qty(nx))}개(${won(na)}원)를 MES에 다음 달 ${mlab(ymAdd(m.ym, 1))} 출고로 늦게 적음 (MES 번호 ${nos(nx)}, 출고Lot '${lots(nx)}') → 매출은 이번 달이 맞고 MES 입력 달만 늦음`; }
+            if (part && base !== null) o.mr = (base - o.pd) / r.fx;
+          }
+          const small = mq2 && Math.abs(o.pd) / Math.abs(mq2) < 1, mix = o.mr !== null && R[r.cur] && Math.abs(o.mr / R[r.cur] - 1) > 0.2;
           if (Math.abs(o.pd) >= 1) b[small ? 'rnd' : (mix ? 'pair' : 'price')] += o.pd;
-          o.judge = Math.abs(o.pd) < 1 ? '일치' : (small ? '끝수 차이' : (mix ? '짝 섞임' : '단가 다름'));
+          o.judge = Math.abs(o.pd) < 1 || small ? (part || (Math.abs(o.pd) < 1 ? '일치' : '끝수 차이')) : (mix ? '짝 섞임' : '단가 다름');
+          if (mix && Math.abs(o.pd) >= 1 && base !== null) {   // 짝 섞임: 어느 MES 줄이 잘못인지 적음
+            const own = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && sameInv(a[12], r.inv));
+            if (o.pd < 0) {   // MES가 더 많음 (6월 TA): 외화 ÷ MES 1개 값 = 인보이스 개수
+              const u = r.mq ? ma / r.mq : 0, n = u ? base / u : 0, n0 = Math.round(n);
+              note = (u && Math.abs(n - n0) < 0.02 && n0 > 0 && n0 < r.mq)
+                ? `인보이스는 ${won(n0)}개(외화 ${num2(r.fx)} ÷ MES 1개 값 ${won(u)}원/${won(Rc)}원)인데, MES에는 이 인보이스로 ${won(r.mq)}개(${won(ma)}원)가 적힘${own.length ? ` (MES 번호 ${nos(own)}, 출고Lot '${lots(own)}')` : ''} → ${won(r.mq - n0)}개(${won(-o.pd)}원)는 다른 인보이스 물건 — MES 출고Lot 번호·수량을 해외영업에 확인`
+                : `MES 금액이 인보이스보다 ${won(-o.pd)}원 많음${own.length ? ` (MES 번호 ${nos(own)})` : ''} → MES 출고Lot에 다른 인보이스 물건이 섞였는지 확인`;
+            } else {   // MES가 더 적음 (7월 AL06): 같은 거래처 이번 달 MES 중 다른 번호로 적혀 이월로 빠진 줄에서 금액이 맞는 묶음을 찾음
+              const cand = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && isCar(a) && cw(a[4]) === cw(r.cust) && !sameInv(a[12], r.inv) && Number(a[11]) > 0);
+              const hit = sub(cand, o.pd);
+              note = hit
+                ? `MES에 다른 번호 '${lots(hit)}'로 적혀 다음 달 이월로 빠진 ${hit.length}줄(MES 번호 ${nos(hit)}, ${won(qty(hit))}개 ${won(amt(hit))}원)이 금액으로 이 인보이스 몫과 맞음 → MES 출고Lot을 ${r.inv}로 고쳐야 함 (그러면 이번 달 이월매출 표에서도 빠짐)`
+                : `MES 금액이 인보이스보다 ${won(o.pd)}원 적음 → 이 인보이스 물건이 MES에 다른 번호로 적혔는지 확인`;
+            }
+          }
+          if (note) o.err = [note, o.err].filter(Boolean).join(' / ');
         }
         rows.push(o);
       }
       b.atl = -atlA; b.carry = -carryA; b.unk = -(mesT - mSum - carryA - atlA);
+      // 지난달 인보이스 물건을 이번 달 MES에 늦게 적은 줄 (7월 MES 44번 'DSM2606-AL03, 6월 25일 출하분') — 이번 달 회계에 그 번호가 없고, 안 맞은 금액 안에서만 (2026-12-18)
+      const yy = String(m.ym).slice(2), keys = m.sum.map(r => r.inv);
+      const late = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && !isCar(a) && !JP(a[4]) && !ATL(a[4]) && IKm(a[12]) && IKm(a[12])[1] < yy && !keys.some(v => sameInv(a[12], v)));
+      const lateA = amt(late);
+      if (lateA && b.unk <= -lateA + 1) { b.latei = -lateA; b.unk += lateA;
+        late.forEach(a => rows.push({ym: m.ym, inv: String(a[12]).replace(/^'/, ''), bl: '', cust: a[4], cur: '', fx: null, rate: null, krw: null, mq: Number(a[9]) || 0, ma: Number(a[11]) || 0, mr: null, pd: null, rd: null, judge: 'MES 늦은 입력',
+          err: `MES ${mlab(m.ym)} ${a[1]}번(품번 ${a[6]}, ${a[2]})은 출고Lot이 지난달 인보이스 번호 → 지난달 물건을 이번 달에 늦게 입력, 매출은 지난달에 이미 들어감 (지난달 인보이스 표에 같은 금액이 'MES 늦은 입력'으로 있음)`})); }
       return {b, rows};
     };
     // 1차로 세고, MES 금액이 실제 출고보다 넘치게 세어졌으면(같은 MES 금액이 두 인보이스에 붙음, 5월 AL01·AL1TA) 넘친 만큼만 겹친 쪽을 빼고 다시 셈 (2026-12-18)
@@ -30194,7 +30241,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   om.onclick = e => { const b0 = e.target.closest('button'); if (b0) draw(Number(b0.dataset.y)); };
   draw(res[res.length - 1].ym);
   const box = document.createElement('div'); el.appendChild(box);
-  const tg = v => `<span class="tag ${v === '일치' ? 't-ok' : (v === '단가 다름' || v === 'MES 출고 없음') ? 't-bad' : v === '끝수 차이' ? 't-price' : 't-chk'}">${esc(v)}</span>`;
+  const tg = v => `<span class="tag ${v === '일치' || v === '일부 지난달 출고' ? 't-ok' : (v === '단가 다름' || v === 'MES 출고 없음') ? 't-bad' : v === '끝수 차이' ? 't-price' : 't-chk'}">${esc(v)}</span>`;
   makeTable(box, [
     {h: '월', v: r => mlab(r.ym)}, {h: '인보이스', v: r => r.inv}, {h: 'BL날짜', v: r => r.bl}, {h: '고객사', v: r => r.cust}, {h: '판단', v: r => r.judge, f: v => tg(v)},
     {h: '통화', v: r => r.cur}, {h: '외화', v: r => r.fx, n: 1, f: v => v === null || v === undefined ? '' : num2(v)}, {h: '회계 환율', v: r => r.rate, n: 1, f: v => v === null || v === undefined ? '' : num2(v)},
