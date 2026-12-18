@@ -10,7 +10,8 @@
   [string]$BizStatus = "$env:TEMP\카드전표\사업자상태.csv",          # 사업자상태_조회.ps1 결과(국세청 일반/간이)
   [int]$StartNo = 3000,                                             # 작성번호: 날짜마다 3000부터(손 전표·해외 1000·국내 2000과 안 겹치게)
   [string]$DeptFile = (Join-Path $PSScriptRoot '부서코드.csv'),      # 아마란스 부서 코드표(부서목록_받기.ps1) → 사용부서(CT_DEPT)
-  [bool]$AddName = $true                                            # 적요에 사람 이름이 없으면 '(사원 또는 작성자)'를 붙임 — 모든 카드 (2026-11-27 사용자)
+  [bool]$AddName = $true,                                           # 적요에 사람 이름이 없으면 '(사원 또는 작성자)'를 붙임 — 모든 카드 (2026-11-27 사용자)
+  [string[]]$OverseasDirs = @('C:\ai\지출결의서\카드사 해외자료', [Environment]::GetFolderPath('Desktop'), (Join-Path $env:USERPROFILE 'Downloads'))   # 비씨 '해외 매출표사본출력' PDF/zip 찾는 곳 (2026-12-18)
 )
 # 지출결의서(법인카드) → 아마란스 자동전표처리(일반) 업로드 엑셀 + 검토 엑셀
 # 규칙(2026-11-13 사용자 지정 + 1~11월 실제 카드 전표):
@@ -22,6 +23,9 @@
 #  · 적요: 지출내역 내용 + "_#기업6941"(카드사+끝 4자리), 품의내역도 같게
 #  · 택시·주유·주차·대리·철도·숙박 = 여비교통비, 해외 항공 = 해외출장비
 #  · 이미 1~11월 전표에 같은 날·같은 금액·같은 카드로 있는 건은 넣지 않음(이중 방지)
+#  · 해외 결제(2026-12-18 사용자): 비씨 '해외카드 매출내역'(해외 매출표사본출력 PDF/zip)에서 같은 카드·같은 승인번호를 찾아
+#    금액 = 청구금액(미화 × 적용환율 원 미만 버림 + 해외 수수료), 적요 끝 'USD27.73*@1337_#경남7006', 날짜 = 현지거래일,
+#    해외출장비·부가세 없음(일반), 거래처는 코드 없이 가맹점 이름 — 11/27 해외출장 전표와 같은 방식. 매출표에 없는 해외 결제는 빼고 알림
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Web.Extensions
 $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $ser.MaxJsonLength = [int]::MaxValue
@@ -144,6 +148,14 @@ $VOU = New-Object Collections.ArrayList      # 전표
 $SKIP = New-Object Collections.ArrayList   # 뺀 것
 $CHK = New-Object Collections.ArrayList    # 확인할 것
 [void]$CHK.Add([pscustomobject]@{ 문서 = '(전체)'; 내용 = '전표발행'; 확인 = '승인일은 업로드 엑셀에 칸이 없고 아마란스 자동전표처리에서 전표발행 때 정해짐 — 발행일자를 한 날짜로 정하지 말고 발행해야 승인일 = 각 전표 작성일자(카드 쓴 날). 10월 자동전표 342줄이 10/31로 승인된 것이 발행일자를 정한 경우' })
+# ── 해외 결제용: 비씨 '해외카드 매출내역'(해외 매출표사본출력 PDF/zip) 읽기 (2026-12-18) ──
+. (Join-Path $PSScriptRoot '해외매출표_읽기.ps1')
+$BCDATA = Find-BcOverseasRows -Dirs $OverseasDirs   # ($bc는 아래 거래처 찾기에서 다른 뜻으로 씀 — 대소문자 같은 이름 피함)
+$BCROWS = @($BCDATA.Rows); $OVUSED = @{}; $OVIN = New-Object Collections.ArrayList; $OVMISS = New-Object Collections.ArrayList
+Write-Host "  카드사 해외 매출표: 파일 $(@($BCDATA.Files).Count)개, 거래 $($BCROWS.Count)건 (찾는 곳: $($OverseasDirs -join ' / '))"
+foreach ($bf in @($BCDATA.Files | Where-Object { -not $_.Ok })) { [void]$CHK.Add([pscustomobject]@{ 문서 = '(카드사 해외 매출표)'; 내용 = "$($bf.File)"; 확인 = "읽었지만 맞지 않음: $($bf.Note) — 이 파일의 거래는 확인 후 쓰세요" }) }
+function Norm-Apr($s) { ("$s" -replace '\D', '').TrimStart('0') }
+function Fmt2($v) { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:0.00}', [double]$v) }
 foreach ($d in $docs) { foreach ($it in $d['items']) {
   $rc = $it['receipt']; if (-not $rc) { [void]$SKIP.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 사유 = '신용카드매출전표가 없어 넣지 않음' }); continue }
   $dt = [datetime](($rc['dt'] -split ' ')[0]); $total = Num $it['total']; $sup = Num $it['sup']; $vat = Num $it['vat']
@@ -151,13 +163,27 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   $alias = "$($rc['cardAlias'])"; $co = ($CARD.Keys | Where-Object { $alias -like "$_*" } | Select-Object -First 1)
   $l4 = if ("$($rc['cardNo'])" -match '(\d{4})\s*$') { $Matches[1] } else { '' }
   if (-not $co) { [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 확인 = "카드사를 알 수 없음: $alias" }); continue }
-  # 이미 전표 있음? (같은 카드 끝4자리·같은 금액·날짜 ±1일)
-  $dup = @($payLines | Where-Object { $_.l4 -eq $l4 -and $_.amt -eq $total -and [Math]::Abs(($_.d - $dt).TotalDays) -le 1 })
+  # 해외 결제? 비씨 해외 매출표에서 같은 카드 끝 4자리·같은 승인번호(날짜 앞뒤 3일 안)를 찾음 (2026-12-18)
+  #  찾으면 금액 = 청구금액(수수료 포함), 날짜 = 현지거래일 (11/27 해외출장 전표: '해외 = 카드사 매출표의 현지거래일')
+  $ov = $null; $total0 = $total; $apr = Norm-Apr $rc['approval']
+  if ($apr) { $ov = $BCROWS | Where-Object { $_.끝4 -eq $l4 -and (Norm-Apr $_.승인번호) -eq $apr -and [Math]::Abs(([datetime]::ParseExact($_.현지거래일자, 'yyyy.MM.dd', $null) - $dt).TotalDays) -le 3 } | Select-Object -First 1 }
+  if ($ov) { $OVUSED["$($ov.끝4)|$($ov.승인번호)|$($ov.현지거래일자)"] = 1; $dt = [datetime]::ParseExact($ov.현지거래일자, 'yyyy.MM.dd', $null); $total = [double]$ov.청구금액; $sup = $total; $vat = 0 }
+  # 매출표에 없는데 해외 결제로 보이는 것(사업자번호 없음 + 영문 가맹점, 또는 영수증에 외화 글자) → 아래 이중 확인 뒤 뺌
+  $bzR = ("$($rc['bizNo'])" -replace '\D', '')
+  $abroadRc = (-not $ov) -and ($bzR.Length -ne 10) -and (((("$($rc['name'])" -match '^[\x20-\x7E]+$') -and ("$($rc['name'])" -match '[A-Za-z]{3}'))) -or ("$($rc['raw'])" -match '해외|USD|JPY|EUR|CNY|외화'))
+  # 이미 전표 있음? (같은 카드 끝4자리·같은 금액·날짜 ±1일, 해외는 ±3일)
+  $dayTol = $(if ($ov) { 3 } else { 1 })
+  $dup = @($payLines | Where-Object { $_.l4 -eq $l4 -and $_.amt -eq $total -and [Math]::Abs(($_.d - $dt).TotalDays) -le $dayTol })
   if (-not $dup.Count -and ($it['desc'] + $rc['name']) -match 'OPENAI|CHATGPT') {   # ChatGPT는 월말에 '외 N건'으로 묶어 처리해 옴
     $mon = @($hist | Where-Object { $_.l4 -eq $l4 -and $_.tr -match 'OPENAI' -and ([datetime]$_.d).ToString('yyyyMM') -eq $dt.ToString('yyyyMM') })
     if ($mon.Count) { $dup = @([pscustomobject]@{ d = [datetime]$mon[-1].d; no = ''; rmk = "$($mon[-1].rmk) (같은 달 OPENAI $($mon.Count)줄, 금액은 카드 청구 기준이라 다름)" }) }
   }
   if ($dup.Count) { [void]$SKIP.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 날짜 = $dt.ToString('yyyy-MM-dd'); 금액 = $total; 카드 = "$co$l4"; 사유 = "이미 전표 있음: $($dup[0].d.ToString('yyyy-MM-dd')) 번호 $($dup[0].no) [$($dup[0].rmk)]" }); continue }
+  if ($abroadRc) {
+    [void]$OVMISS.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 날짜 = $dt.ToString('yyyy-MM-dd'); 금액 = $total; 카드 = "$co$l4"; 승인번호 = "$($rc['approval'])"; 가맹점 = "$($rc['name'])" })
+    [void]$SKIP.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 날짜 = $dt.ToString('yyyy-MM-dd'); 금액 = $total; 카드 = "$co$l4"; 사유 = "해외 결제로 보임('$($rc['name'])', 사업자번호 없음) — 카드사 해외 매출표에 승인번호 $($rc['approval'])가 없어 넣지 않음. 비씨 사이트에서 '해외 매출표사본출력'을 받아 C:\ai\지출결의서\카드사 해외자료(또는 바탕화면)에 두고 다시 돌리면 청구금액·환율로 들어감" })
+    continue
+  }
 
   $use = "$($it['use'])"; $desc = "$($it['desc'])"; $txt = "$use $desc"
   # 분류
@@ -203,6 +229,11 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     if ($txt -match '임원|직원' -and $txt -match '손님') { $cat = '복리후생비'; $why = '임원·손님 같이 쓰는 다과·음료(예전 전표 복리후생비)' }
     elseif ($total -le 120000) { $cat = '복리후생비'; $why = "손님(고객) $how 이지만 12만원 이하라 복리후생비(2026-11-19 사용자 지정)" }
     else { $cat = '접대비'; $why = "손님(고객) $how, 12만원 초과라 접대비(부가세 불공제, 2026-11-26 사용자 지정)" }
+  }
+  # 해외 결제(매출표로 찾은 것): 온라인 사용료는 지급수수료, 나머지는 모두 해외출장비 (11/27 해외출장: 식대·택시·숙박·선물도 전부 해외출장비, 부가세 없음)
+  if ($ov) {
+    if ($cat -eq '지급수수료' -or "$($ov.가맹점명) $vendor $txt" -match 'OPENAI|CHATGPT|ANTHROPIC|CLAUDE|GOOGLE|MICROSOFT|ADOBE') { $cat = '지급수수료'; $why = '해외 결제(온라인 사용료) — 지급수수료, 부가세 없음' }
+    else { $cat = '해외출장비'; $why = "해외 결제($($ov.국가명) $($ov.도시명) $($ov.업종명)) — 해외출장비, 부가세 없음(11/27 해외출장 전표와 같은 방식)" }
   }
   if (-not $cat) { $cat = '복리후생비'; [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $desc; 확인 = "용도 '$use'로 계정을 정하지 못해 복리후생비로 넣음 — 계정 확인" }) }
   # 프로젝트 (먼저 정함 — 판관/제조 판단에 씀)
@@ -267,6 +298,8 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     }
     $trCd = $TRADD[$nk].코드; $trNm = $TRADD[$nk].이름
   }
+  # 해외 가맹점: 거래처 코드 없이 카드사 매출표의 가맹점 이름만 (11/27 사용자: '해외는 카드사 가맹점명'), 새 거래처 등록 안 함
+  if ($ov) { $trCd = ''; $trNm = "$($ov.가맹점명)"; $newTr = $false; $biz = '' }
   # 대리운전·택시는 적요 '_#' 앞에 '교통비'를 넣음(예: 고객응대 교통비_#하나8508, 2026-11-13 사용자 지정). 이미 '교통비'가 있으면 그대로
   $descR = Fix-RemarkText $desc $use "$($rc['dt'])"   # 적요용 내용: 중식대/석식대(영수증 시간), 음료대
   $tail = ''; if (($use -match '대리' -or $desc -match '대리|택시' -or "$($rc['name'])" -match '대리|택시') -and $descR -notmatch '교통비') { $tail = ' 교통비' }
@@ -280,7 +313,9 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     $airRmk = ($desc -match '항공|발권|항권공|비행기|탑승권') -and ($desc -match '대표|회장|사장')
     if ($emp -and $emp -ne '-' -and -not $airRmk -and -not (Test-HasName $descR)) { $who = "($emp)" }
   }
-  $suffix = "$tail$who`_#$co$l4"; $rmk = "$descR".Trim(); if (($rmk + $suffix).Length -gt 80) { $rmk = $rmk.Substring(0, 80 - $suffix.Length).Trim() }; $rmk = $rmk + $suffix
+  # 해외 결제는 '_#' 앞에 ' USD미화*@적용환율' (11/27 해외출장 전표 모양: '… 숙박비 USD21.62*@1356.9_#경남7006', 2026-12-18 사용자 "환율도 적요에")
+  $fx = $(if ($ov) { " USD$(Fmt2 $ov.미화)*@$($ov.적용환율)" } else { '' })
+  $suffix = "$tail$who$fx`_#$co$l4"; $rmk = "$descR".Trim(); if (($rmk + $suffix).Length -gt 80) { $rmk = $rmk.Substring(0, 80 - $suffix.Length).Trim() }; $rmk = $rmk + $suffix
   $wd = "$($d['info']['작성자/작성부서'])"; $deptNm = $(if ($wd.Contains('/')) { $wd.Substring($wd.IndexOf('/') + 1).Trim() } else { '' })
   if (-not $deptNm) { $deptNm = "$($it['dept'])".Trim() }; if (-not $deptNm) { $deptNm = "$($d['info']['기 안 부 서'])".Trim() }
   $deptCd = $(if ($deptNm -and $deptByName.ContainsKey($deptNm)) { $deptByName[$deptNm] } else { '' })
@@ -288,8 +323,16 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   [void]$VOU.Add([pscustomobject]@{ 문서 = $d['docNo']; 문서제목 = $d['title']; 순번 = $it['no']; 날짜 = $dt; 용도 = $use; 내용 = $desc; 가맹점 = "$($rc['name'])"; 사업자번호 = $biz; 과세유형 = $kindTx; 거래처코드 = $trCd; 거래처명 = $trNm; 새거래처 = $newTr
     사용부서 = $deptCd; 사용부서명 = $deptNm
     대표자 = (CleanCeo $rc['ceo']); 주소 = "$($rc['addr'])"; 전화 = (CleanTel $rc['tel']); 카드사 = $co; 카드번호 = ("$($rc['cardNo'])" -replace '\D', ''); 끝4 = $l4; 승인번호 = "$($rc['approval'])"
-    계정 = $acct; 분류 = $cat; 프로젝트 = $pj; 프로젝트근거 = $pjWhy; 공급가액 = $sup; 부가세 = $vat; 합계 = $total; 부가세줄 = $vatLine; 적요 = $rmk; 참고 = $why })
+    계정 = $acct; 분류 = $cat; 프로젝트 = $pj; 프로젝트근거 = $pjWhy; 공급가액 = $sup; 부가세 = $vat; 합계 = $total; 부가세줄 = $vatLine; 적요 = $rmk; 참고 = $why
+    해외 = $(if ($ov) { '{0} {1:N0} → 미화 {2} × {3} + 수수료 {4:N0} = 청구 {5:N0}원 (결의서 금액 {6:N0}원, 승인 {7})' -f $ov.현지통화, $ov.현지금액, (Fmt2 $ov.미화), $ov.적용환율, ([double]$ov.수수료 + [double]$ov.단기카드수수료), $ov.청구금액, $total0, $ov.승인번호 } else { '' }) })
+  if ($ov) { [void]$OVIN.Add($VOU[$VOU.Count - 1]) }
 } }
+# 해외 결제 요약 (2026-12-18)
+if ($OVIN.Count -or $OVMISS.Count) {
+  $msg0 = "해외 결제: 카드사 매출표로 넣음 $($OVIN.Count)건(청구금액 합 $('{0:N0}' -f (($OVIN | Measure-Object 합계 -Sum).Sum))원)"
+  if ($OVMISS.Count) { $msg0 += " / 매출표에 없어 뺌 $($OVMISS.Count)건 — 비씨 사이트 '해외 매출표사본출력'을 받아 C:\ai\지출결의서\카드사 해외자료(또는 바탕화면)에 두고 다시 돌리세요('뺀 것' 시트)" }
+  $CHK.Insert(1, [pscustomobject]@{ 문서 = '(전체)'; 내용 = '해외 결제'; 확인 = "$msg0. 해외 건은 금액 = 카드사 청구금액(미화×적용환율 원 미만 버림 + 해외 수수료), 날짜 = 현지거래일, 적요 끝 'USD미화*@적용환율', 해외출장비·부가세 없음, 거래처 코드 없이 가맹점 이름 — '카드사 해외 매출표' 시트에서 결의서에 없는 해외 결제도 확인하세요" })
+}
 
 # 작성번호 (날짜마다 StartNo부터, 문서 순서대로)
 # 2026-11-27: 예전에 만든 카드 전표 업로드 파일(결과·지난결과 폴더, 백업 제외)에서 이미 쓴 날짜·번호는 건너뜀.
@@ -378,7 +421,17 @@ try {
   }
 
   # 검토 엑셀
-  $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -lt 3) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+  # 카드사 해외 매출표 시트: 이번에 해외 결제가 나온 카드의 매출표 줄(그 날짜 앞뒤 7일) — 결의서에 없는 해외 결제도 보이게 (2026-12-18)
+  $bcSheet = @()
+  if ($OVIN.Count -or $OVMISS.Count) {
+    $ovCards = @(@($OVIN | ForEach-Object { $_.끝4 }) + @($OVMISS | ForEach-Object { ("$($_.카드)" -replace '^\D+', '') }) | Sort-Object -Unique)
+    $ovDates = @(@($OVIN | ForEach-Object { $_.날짜 }) + @($OVMISS | ForEach-Object { [datetime]$_.날짜 }))
+    $ovSorted = @($ovDates | Sort-Object); $d1 = ([datetime]$ovSorted[0]).AddDays(-7); $d2 = ([datetime]$ovSorted[-1]).AddDays(7)
+    $bcSheet = @($BCROWS | Where-Object { $ovCards -contains $_.끝4 } | Where-Object { $dd = [datetime]::ParseExact($_.현지거래일자, 'yyyy.MM.dd', $null); $dd -ge $d1 -and $dd -le $d2 } | Sort-Object 현지거래일자, 승인번호 | ForEach-Object {
+      [pscustomobject]@{ 현지거래일 = $_.현지거래일자; 접수일 = $_.접수일자; 카드 = $_.끝4; 가맹점 = $_.가맹점명; 국가도시 = "$($_.국가명) $($_.도시명)"; 업종 = $_.업종명; 현지금액 = "$($_.현지통화) $('{0:N0}' -f $_.현지금액)"; 미화 = (Fmt2 $_.미화); 적용환율 = $_.적용환율; 수수료 = ([double]$_.수수료 + [double]$_.단기카드수수료); 청구금액 = $_.청구금액; 승인번호 = $_.승인번호
+        상태 = $(if ($OVUSED.ContainsKey("$($_.끝4)|$($_.승인번호)|$($_.현지거래일자)")) { '전표에 넣음' } else { '이번 지출결의서에 없음' }); 검산 = $_.검산; 파일 = ($_.파일 -replace '^.*\\(?=[^\\]+\\[^\\]+$)', '') } })
+  }
+  $wb = $xl.Workbooks.Add(); $nSh = $(if ($bcSheet.Count) { 4 } else { 3 }); while ($wb.Worksheets.Count -lt $nSh) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
   function Fill($s, $name, $hdr, $rows) {
     $s.Name = $name; $nr = @($rows).Count; $dd = New-Object 'object[,]' ($nr + 1), $hdr.Count
     for ($c = 0; $c -lt $hdr.Count; $c++) { $dd[0, $c] = $hdr[$c] }
@@ -387,17 +440,19 @@ try {
     $h = $s.Range($s.Cells(1, 1), $s.Cells(1, $hdr.Count)); $h.Font.Bold = $true; $h.Interior.Color = 0xF2E6DD
     [void]$s.Columns.AutoFit()
   }
-  $s1rows = $VOU | ForEach-Object { [pscustomobject]@{ 날짜 = $_.날짜; 작성번호 = $_.작성번호; 문서 = $_.문서; 용도 = $_.용도; 내용 = $_.내용; 가맹점 = $_.가맹점; 사업자번호 = $_.사업자번호; 과세유형 = $_.과세유형; 거래처 = "[$($_.거래처코드)] $($_.거래처명)"; 새거래처 = $_.새거래처; 계정 = "[$($_.계정)] $($ACCNM[$_.계정])"; 프로젝트 = $_.프로젝트; 사용부서 = $(if ($_.사용부서) { "[$($_.사용부서)] $($_.사용부서명)" } elseif ($_.사용부서명) { "(코드 없음) $($_.사용부서명)" } else { '' }); 공급가액 = $_.공급가액; 부가세 = $_.부가세; 합계 = $_.합계; 부가세대급금 = $_.부가세줄; 카드 = "$($_.카드사)$($_.끝4) → [$($CARD[$_.카드사][0])] $($CARD[$_.카드사][1])"; 승인번호 = $_.승인번호; 적요 = $_.적요 } }
-  Fill $wb.Worksheets.Item(1) '전표(카드 1건=1장)' @('날짜', '작성번호', '문서', '용도', '내용', '가맹점', '사업자번호', '과세유형', '거래처', '새거래처', '계정', '프로젝트', '사용부서', '공급가액', '부가세', '합계', '부가세대급금', '카드', '승인번호', '적요') $s1rows
+  $s1rows = $VOU | ForEach-Object { [pscustomobject]@{ 날짜 = $_.날짜; 작성번호 = $_.작성번호; 문서 = $_.문서; 용도 = $_.용도; 내용 = $_.내용; 가맹점 = $_.가맹점; 사업자번호 = $_.사업자번호; 과세유형 = $_.과세유형; 거래처 = "[$($_.거래처코드)] $($_.거래처명)"; 새거래처 = $_.새거래처; 계정 = "[$($_.계정)] $($ACCNM[$_.계정])"; 프로젝트 = $_.프로젝트; 사용부서 = $(if ($_.사용부서) { "[$($_.사용부서)] $($_.사용부서명)" } elseif ($_.사용부서명) { "(코드 없음) $($_.사용부서명)" } else { '' }); 공급가액 = $_.공급가액; 부가세 = $_.부가세; 합계 = $_.합계; 부가세대급금 = $_.부가세줄; 카드 = "$($_.카드사)$($_.끝4) → [$($CARD[$_.카드사][0])] $($CARD[$_.카드사][1])"; 승인번호 = $_.승인번호; 적요 = $_.적요; 해외 = $_.해외 } }
+  Fill $wb.Worksheets.Item(1) '전표(카드 1건=1장)' @('날짜', '작성번호', '문서', '용도', '내용', '가맹점', '사업자번호', '과세유형', '거래처', '새거래처', '계정', '프로젝트', '사용부서', '공급가액', '부가세', '합계', '부가세대급금', '카드', '승인번호', '적요', '해외') $s1rows
   $wb.Worksheets.Item(1).Range('N:P').NumberFormat = '#,##0'
   if ($CHK.Count) { Fill $wb.Worksheets.Item(2) '확인할 것' @('문서', '내용', '확인') $CHK } else { $wb.Worksheets.Item(2).Name = '확인할 것'; $wb.Worksheets.Item(2).Range('A1').Value2 = '확인할 것 없음' }
-  if ($SKIP.Count) { Fill $wb.Worksheets.Item(3) '뺀 것(이미 전표 있음)' @('문서', '내용', '날짜', '금액', '카드', '사유') $SKIP; $wb.Worksheets.Item(3).Range('D:D').NumberFormat = '#,##0' } else { $wb.Worksheets.Item(3).Name = '뺀 것'; $wb.Worksheets.Item(3).Range('A1').Value2 = '없음' }
+  if ($SKIP.Count) { Fill $wb.Worksheets.Item(3) $(if ($OVMISS.Count) { '뺀 것' } else { '뺀 것(이미 전표 있음)' }) @('문서', '내용', '날짜', '금액', '카드', '사유') $SKIP; $wb.Worksheets.Item(3).Range('D:D').NumberFormat = '#,##0' } else { $wb.Worksheets.Item(3).Name = '뺀 것'; $wb.Worksheets.Item(3).Range('A1').Value2 = '없음' }
+  if ($bcSheet.Count) { Fill $wb.Worksheets.Item(4) '카드사 해외 매출표' @('현지거래일', '접수일', '카드', '가맹점', '국가도시', '업종', '현지금액', '미화', '적용환율', '수수료', '청구금액', '승인번호', '상태', '검산', '파일') $bcSheet; $wb.Worksheets.Item(4).Range('J:K').NumberFormat = '#,##0' }
   $wb.Worksheets.Item(1).Activate()
   if (Test-Path -LiteralPath $review) { Remove-Item -LiteralPath $review -Force }
   $wb.SaveAs($review, 51); $wb.Close($false)
 } finally { $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
 
 "전표 $($VOU.Count)장 ($($LINES.Count)줄) / 부가세대급금 $(@($VOU | Where-Object 부가세줄).Count)장 / 뺀 것 $($SKIP.Count)건 / 확인할 것 $($CHK.Count)건"
+if ($OVIN.Count -or $OVMISS.Count) { "해외 결제: 카드사 매출표로 넣음 $($OVIN.Count)건 / 매출표에 없어 뺌 $($OVMISS.Count)건" }
 "차변 합계 {0:N0} / 대변 합계 {1:N0}" -f (($LINES | Where-Object { $_.DRCR_FG -eq '3' } | ForEach-Object { $_.ACCT_AM } | Measure-Object -Sum).Sum), (($LINES | Where-Object { $_.DRCR_FG -eq '4' } | ForEach-Object { $_.ACCT_AM } | Measure-Object -Sum).Sum)
 "업로드: $upload"; "검토: $review"
 if ($TRADD.Count) { "새 거래처 $($TRADD.Count)곳 (코드 $(@($TRADD.Values)[0].코드)~$(@($TRADD.Values)[-1].코드)): $newUp  ← 전표보다 먼저 아마란스 거래처엑셀업로드로 등록" }

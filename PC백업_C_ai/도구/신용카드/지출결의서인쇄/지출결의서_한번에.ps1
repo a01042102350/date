@@ -180,8 +180,10 @@ if ($wantVou) {
   try { & "$S\거래처목록_받기.ps1" } catch { Say "   거래처 목록을 못 받았습니다: $($_.Exception.Message) — 새 거래처 코드는 비워 둡니다" 'Yellow' }
 
   ''
-  $step++; Say "[$step/$total] 자동전표를 만드는 중..."
-  & "$S\지출결의_카드자동전표.ps1" -OutDir $outDir
+  $step++; Say "[$step/$total] 자동전표를 만드는 중... (해외 결제는 비씨 '해외 매출표사본출력'에서 청구금액·환율을 찾음)"
+  $vOut = @(& "$S\지출결의_카드자동전표.ps1" -OutDir $outDir)
+  $vOut | ForEach-Object { Write-Host $_ }
+  $ovLine = @($vOut | Where-Object { "$_" -like '해외 결제:*' } | Select-Object -First 1)
 
   ''
   $step++; Say "[$step/$total] 카드 거래처코드를 점검하는 중..."
@@ -189,6 +191,12 @@ if ($wantVou) {
   $made = @(Get-ChildItem $outDir -Filter '지출결의_*.xlsx' | Where-Object { $_.Name -match '^지출결의_(카드자동전표|새거래처)_' } | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-15) } | ForEach-Object { $_.Name })
   $done += "카드 자동전표를 만들었습니다:`n  " + ($made -join "`n  ")
   if ($made -match '새거래처') { $done += "※ 새 거래처가 있습니다. 전표를 올리기 전에 지출결의_새거래처 파일을 먼저 아마란스 [거래처엑셀업로드]에서 파일업로드 → 변환하기 하세요." }
+  # 해외 결제 (2026-12-18): 비씨 해외 매출표로 넣은 것 / 매출표가 없어 뺀 것
+  if ($ovLine.Count) {
+    $ovMsg = "※ $($ovLine[0])"
+    if ("$($ovLine[0])" -match '뺌 [1-9]') { $ovMsg += "`n   → 뺀 해외 결제는 비씨카드 사이트에서 '해외 매출표사본출력'을 받아`n      C:\ai\지출결의서\카드사 해외자료 (또는 바탕화면)에 두고`n      '3. 지출결의서 전표만'을 다시 누르면 들어갑니다." }
+    $done += $ovMsg
+  }
 }
 
 ''
