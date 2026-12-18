@@ -136,10 +136,13 @@ function Fix-RemarkText([string]$desc, [string]$use, [string]$dtText) {
     $s = $s -replace '(?:중식|석식|점심|저녁)\s?(?=음료)', ''
     $s = $s -replace '음료수?\s?(?:구매|구입|값|비|대)?', '음료대'
   }
-  elseif ($null -ne $hh -and -not $nonMeal -and -not $night -and $s -notmatch '조식|아침') {
+  elseif ($null -ne $hh -and -not $nonMeal -and -not $night -and $s -notmatch '조식|아침|접식') {   # '접식대'(접대 식사)는 그대로 — 전엔 '접석식대'로 바뀌었음 (2026-12-18)
     $want = $(if ($hh -lt 16) { '중식대' } else { '석식대' })
     $both = ($s -match '중식|점심') -and ($s -match '석식|저녁')
-    if ($s -match $mealRx) { if (-not $both) { $s = ([regex]$mealRx).Replace($s, $want, 1); $s = $s -replace "$want\s*대", $want } }
+    # 2026-12-18: '점심'·'저녁'만 있는 내용은 그 말대로 중식대·석식대로 바꿈(시간으로 덮지 않음, 예: '12/9 점심 (…)' → '12/9 중식대 (…)')
+    #  — 전엔 '점심'을 못 알아봐 '12/9 점심 (…) 중식대', 밤에 산 '12/11 점심 구매'는 '… 석식대'처럼 뒤에 붙었음
+    if (-not $both -and $s -match '점심|저녁' -and $s -notmatch $mealRx) { $s = $s -replace '점심', '중식대' -replace '저녁', '석식대' }
+    elseif ($s -match $mealRx) { if (-not $both) { $s = ([regex]$mealRx).Replace($s, $want, 1); $s = $s -replace "$want\s*대", $want } }
     elseif ("$use" -match '식대|식사|중식|석식' -and $s -notmatch '다과|간식|도시락|커피') { $s = "$s $want".Trim() }
   }
   return $s.Trim()
@@ -156,7 +159,17 @@ Write-Host "  카드사 해외 매출표: 파일 $(@($BCDATA.Files).Count)개, �
 foreach ($bf in @($BCDATA.Files | Where-Object { -not $_.Ok })) { [void]$CHK.Add([pscustomobject]@{ 문서 = '(카드사 해외 매출표)'; 내용 = "$($bf.File)"; 확인 = "읽었지만 맞지 않음: $($bf.Note) — 이 파일의 거래는 확인 후 쓰세요" }) }
 function Norm-Apr($s) { ("$s" -replace '\D', '').TrimStart('0') }
 function Fmt2($v) { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:0.00}', [double]$v) }
-foreach ($d in $docs) { foreach ($it in $d['items']) {
+$ONLINE = 'OPENAI|CHATGPT|ANTHROPIC|CLAUDE|GOOGLE|MICROSOFT|ADOBE'   # 해외 결제지만 출장이 아닌 온라인 사용료
+foreach ($d in $docs) {
+  # 해외출장 지출결의서? = 영수증 승인번호가 카드사 해외 매출표에 있는 줄(온라인 사용료 빼고)이 하나라도 있음
+  #  → 그 결의서는 국내에서 쓴 것(항공권·공항버스·택시·면세점 등)도 해외출장비·부가세 없이 일반 (11/27 사용자: 해외출장 비용은 국내 사용분·고객선물 포함 전부 8340000, 한국에서 쓴 것도 부가세대급금 없이)
+  $docTrip = $false
+  foreach ($it0 in $d['items']) {
+    $rc0 = $it0['receipt']; if (-not $rc0) { continue }
+    $l40 = $(if ("$($rc0['cardNo'])" -match '(\d{4})\s*$') { $Matches[1] } else { '' }); $a0 = Norm-Apr $rc0['approval']
+    if ($a0 -and @($BCROWS | Where-Object { $_.끝4 -eq $l40 -and (Norm-Apr $_.승인번호) -eq $a0 -and "$($_.가맹점명)" -notmatch $ONLINE }).Count) { $docTrip = $true; break }
+  }
+  foreach ($it in $d['items']) {
   $rc = $it['receipt']; if (-not $rc) { [void]$SKIP.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 사유 = '신용카드매출전표가 없어 넣지 않음' }); continue }
   $dt = [datetime](($rc['dt'] -split ' ')[0]); $total = Num $it['total']; $sup = Num $it['sup']; $vat = Num $it['vat']
   if ($sup + $vat -ne $total) { [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $it['desc']; 확인 = "공급가액+부가세($($sup + $vat))가 합계($total)와 다름" }) }
@@ -199,7 +212,7 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   $inside = ($txt -match '직원|사내|임직원|소통|포상|시상|창립|명절|퇴직|퇴임|생일|결혼|출산|조의|부의')
   if ($abroad -and ($air -or $txt -match '출장|숙박|호텔|일비')) { $cat = '해외출장비' }
   elseif ($air -and $txt -match '수수료') { $cat = '지급수수료'; $why = '항공권 발권 수수료(예전 전표 지급수수료)' }
-  elseif ($air) { $cat = '여비교통비'; $why = '국내 항공권(예전 대표님·회장님 항공권 = 여비교통비, 부가세 없음)'; if ($total -gt 400000) { [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $desc; 확인 = "항공권 $('{0:N0}' -f $total)원 — 금액이 커서 해외 항공권일 수 있음(해외면 해외출장비). 국내로 보고 여비교통비로 넣음" }) } }
+  elseif ($air) { $cat = '여비교통비'; $why = '국내 항공권(예전 대표님·회장님 항공권 = 여비교통비, 부가세 없음)'; if ($total -gt 400000 -and -not $docTrip) { [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $desc; 확인 = "항공권 $('{0:N0}' -f $total)원 — 금액이 커서 해외 항공권일 수 있음(해외면 해외출장비). 국내로 보고 여비교통비로 넣음" }) } }
   elseif ($txt -match '렌트|렌탈|렌터카|쏘카|그린카|일일기사|기사 ?(이용|비)|의전 ?차량' -or $vendor -match '렌트카|렌터카|롯데렌탈|SK렌터카|쏘카|그린카') { $cat = '여비교통비'; $why = '렌트카·기사 이용료(예전 전표 여비교통비)' }
   elseif ($vendor -match '택시|카카오T|카카오모빌리티|티머니|이동의즐거움|대리(?!점|석|인)|밴드드라이버|우티|UT ') { $cat = '여비교통비'; $why = '택시·대리 가맹점' }   # 2026-12-11: 가맹점 이름에 '대리'(대리점·대리석·대리인 빼고) = 대리운전 (예: 카카오 T 대리_카카오페이)
   elseif ($txt -match '주차|택시|대리|유류|주유|기름|교통|철도|기차|열차|승차권|KTX|SRT|버스|숙박|모텔|호텔|통행' -or $vendor -match '한국철도공사|코레일(?!유통)|에스알|도로공사') { $cat = '여비교통비' }
@@ -235,6 +248,7 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     if ($cat -eq '지급수수료' -or "$($ov.가맹점명) $vendor $txt" -match 'OPENAI|CHATGPT|ANTHROPIC|CLAUDE|GOOGLE|MICROSOFT|ADOBE') { $cat = '지급수수료'; $why = '해외 결제(온라인 사용료) — 지급수수료, 부가세 없음' }
     else { $cat = '해외출장비'; $why = "해외 결제($($ov.국가명) $($ov.도시명) $($ov.업종명)) — 해외출장비, 부가세 없음(11/27 해외출장 전표와 같은 방식)" }
   }
+  elseif ($docTrip) { $cat = '해외출장비'; $why = '해외출장 지출결의서(해외 결제가 같이 있음) — 국내에서 쓴 것도 해외출장비·부가세 없이 일반(11/27 해외출장 전표 규칙)' }
   if (-not $cat) { $cat = '복리후생비'; [void]$CHK.Add([pscustomobject]@{ 문서 = $d['docNo']; 내용 = $desc; 확인 = "용도 '$use'로 계정을 정하지 못해 복리후생비로 넣음 — 계정 확인" }) }
   # 프로젝트 (먼저 정함 — 판관/제조 판단에 씀)
   # 2026-12-11 사용자: "4777카드에 서정수 들어가면 프로젝트는 무조건 303 대신금속", "계정과목 판이야 제가 아니고"
@@ -259,6 +273,7 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   $acct = $ACC[$cat][$side]
   # 부가세 줄
   $vatLine = ($vat -gt 0)
+  if ($vatLine -and $docTrip) { $vatLine = $false; $why = '해외출장 지출결의서 — 국내에서 쓴 것도 부가세대급금 없이 합계로, 전표유형 일반(11/27 사용자 지정)' }
   if ($vatLine -and $cat -eq '접대비') { $vatLine = $false }
   if ($vatLine -and $txt -match '유류|주유|기름') { $vatLine = $false; $why = '주유비 부가세는 그동안 공제하지 않아(1~11월 130장 중 3장만 공제) 합계로 비용 처리' }
   $bz = ("$($rc['bizNo'])" -replace '\D', ''); $kindTx = $(if ($bizKind.ContainsKey($bz)) { $bizKind[$bz] } else { '' })
@@ -271,7 +286,10 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
   # 가맹점 거래처
   # 같은 사업자번호(결제대행사는 여러 가맹점이 한 번호)에 등록된 거래처 중 이름이 맞는 것만 씀, 없으면 새 거래처
   $biz = ("$($rc['bizNo'])" -replace '\D', ''); $trCd = ''; $trNm = "$($rc['name'])"; $newTr = $true
-  if ($biz.Length -eq 10 -and $trByBiz.ContainsKey($biz)) {
+  # 해외 결제·해외출장 지출결의서의 줄 = 거래처 코드 없이 가맹점 이름만, 새 거래처 등록 안 함 (11/27 사용자: '비용 줄 거래처는 코드 없이 거래처명에 가맹점명만 — 해외는 카드사 가맹점명, 국내는 상호')
+  $nameOnly = [bool]($ov -or $docTrip)
+  if ($nameOnly) { $newTr = $false; $biz = ''; if ($ov) { $trNm = "$($ov.가맹점명)" } }
+  if (-not $nameOnly -and $biz.Length -eq 10 -and $trByBiz.ContainsKey($biz)) {
     $best = $null; $bestS = 0
     foreach ($cand in $trByBiz[$biz]) { $s0 = NameScore $rc['name'] $cand[1]; if ($s0 -gt $bestS) { $bestS = $s0; $best = $cand } }
     # 사업자번호에 등록 거래처가 하나뿐이고 결제대행 모양이 아니면 이름이 달라도 그 거래처(예: 철도승차권 = 한국철도공사)
@@ -298,11 +316,10 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     }
     $trCd = $TRADD[$nk].코드; $trNm = $TRADD[$nk].이름
   }
-  # 해외 가맹점: 거래처 코드 없이 카드사 매출표의 가맹점 이름만 (11/27 사용자: '해외는 카드사 가맹점명'), 새 거래처 등록 안 함
-  if ($ov) { $trCd = ''; $trNm = "$($ov.가맹점명)"; $newTr = $false; $biz = '' }
   # 대리운전·택시는 적요 '_#' 앞에 '교통비'를 넣음(예: 고객응대 교통비_#하나8508, 2026-11-13 사용자 지정). 이미 '교통비'가 있으면 그대로
   $descR = Fix-RemarkText $desc $use "$($rc['dt'])"   # 적요용 내용: 중식대/석식대(영수증 시간), 음료대
-  $tail = ''; if (($use -match '대리' -or $desc -match '대리|택시' -or "$($rc['name'])" -match '대리|택시') -and $descR -notmatch '교통비') { $tail = ' 교통비' }
+  # 2026-12-18: 용도가 '택시비'이거나 해외 매출표 업종이 택시인 것도(일본 택시 가맹점 이름 'TAKUSHI'에는 '택시' 글자가 없음)
+  $tail = ''; if (($use -match '대리|택시' -or $desc -match '대리|택시' -or "$($rc['name'])" -match '대리|택시' -or ($ov -and "$($ov.업종명)" -match '택시')) -and $descR -notmatch '교통비') { $tail = ' 교통비' }
   # 적요에 쓴 사람 이름: 내용에 사람 이름이 없으면 지출결의서 '사원'(없으면 '작성자') 이름을 붙임 → '업무수행 교통비(박새별)_#하나0073', '주유비용(전승우)_#하나8508'
   #  2026-11-27 사용자: 처음엔 대표님 하나카드(#0073 박새별)만 → "이름이 없는 것들은 작성자 이름을 박새별처럼 붙여 줘" 모든 카드로 넓힘
   #  안 붙이는 것: 이미 사람 이름이 있음(사원·작성자 등 이번 지출결의서에 나온 이름, '(정우석)'·'(장성우,김항석)' 같은 괄호 이름, '정우석 팀장'·'외 1명')
@@ -324,6 +341,7 @@ foreach ($d in $docs) { foreach ($it in $d['items']) {
     사용부서 = $deptCd; 사용부서명 = $deptNm
     대표자 = (CleanCeo $rc['ceo']); 주소 = "$($rc['addr'])"; 전화 = (CleanTel $rc['tel']); 카드사 = $co; 카드번호 = ("$($rc['cardNo'])" -replace '\D', ''); 끝4 = $l4; 승인번호 = "$($rc['approval'])"
     계정 = $acct; 분류 = $cat; 프로젝트 = $pj; 프로젝트근거 = $pjWhy; 공급가액 = $sup; 부가세 = $vat; 합계 = $total; 부가세줄 = $vatLine; 적요 = $rmk; 참고 = $why
+    해외출장 = $docTrip
     해외 = $(if ($ov) { '{0} {1:N0} → 미화 {2} × {3} + 수수료 {4:N0} = 청구 {5:N0}원 (결의서 금액 {6:N0}원, 승인 {7})' -f $ov.현지통화, $ov.현지금액, (Fmt2 $ov.미화), $ov.적용환율, ([double]$ov.수수료 + [double]$ov.단기카드수수료), $ov.청구금액, $total0, $ov.승인번호 } else { '' }) })
   if ($ov) { [void]$OVIN.Add($VOU[$VOU.Count - 1]) }
 } }
@@ -383,8 +401,19 @@ foreach ($v in ($VOU | Where-Object 새거래처)) {
   [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $v.내용; 확인 = $msg })
 }
 foreach ($v in ($VOU | Where-Object { -not $CARD.ContainsKey("$($_.카드사)") })) { [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $v.내용; 확인 = "모르는 카드사 '$($v.카드사)' — 거래처코드를 못 넣었습니다. 카드사 코드를 알려주세요(기업 99706 / 경남 99709 / 농협 99708 / 현대 99903 / 하나 99905 / 국민 99701)" }) }
-foreach ($v in ($VOU | Where-Object { $_.참고 })) { [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $v.내용; 확인 = $v.참고 }) }
-foreach ($v in ($VOU | Where-Object { $_.프로젝트근거 -notlike '지출결의서 프로젝트*' })) { [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $v.내용; 확인 = "프로젝트 $($v.프로젝트): $($v.프로젝트근거)" }) }
+# 해외출장 지출결의서는 줄마다 같은 말이 반복되지 않게 문서마다 한 줄로 (2026-12-18)
+foreach ($g in @($VOU | Where-Object { $_.해외출장 } | Group-Object 문서)) {
+  $gv = @($g.Group); $gO = @($gv | Where-Object { $_.해외 }); $gD = @($gv | Where-Object { -not $_.해외 })
+  $guest = @($gv | Where-Object { "$($_.용도) $($_.내용)" -match '접식|접대|선물|기념품' })
+  $m9 = "해외출장 지출결의서 — $($gv.Count)줄 모두 해외출장비(8340000)·부가세 없이 일반, 거래처는 코드 없이 가맹점 이름 (11/27 해외출장 전표 규칙). 해외 결제 $($gO.Count)줄 = 카드사 청구금액 $('{0:N0}' -f (($gO | Measure-Object 합계 -Sum).Sum))원(결의서 금액과 다름: 환율·해외 수수료), 국내 결제 $($gD.Count)줄 = 결의서 금액 $('{0:N0}' -f (($gD | Measure-Object 합계 -Sum).Sum))원"
+  if ($guest.Count) { $m9 += ". 고객 접대·선물 $($guest.Count)줄(" + ((@($guest | Select-Object -First 3 | ForEach-Object { "$($_.내용) $('{0:N0}' -f $_.합계)" })) -join ', ') + $(if ($guest.Count -gt 3) { ' …' } else { '' }) + ")도 해외출장비로 넣음 — 접대비로 할 것이 있으면 바꾸세요" }
+  [void]$CHK.Add([pscustomobject]@{ 문서 = $g.Name; 내용 = '해외출장'; 확인 = $m9 })
+}
+foreach ($v in ($VOU | Where-Object { $_.참고 -and -not $_.해외출장 -and $_.참고 -notlike '해외 결제(*' })) { [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $v.내용; 확인 = $v.참고 }) }
+# 프로젝트 근거: 같은 문서·같은 프로젝트·같은 근거는 한 줄로 (몇 줄인지 표시)
+foreach ($g in @($VOU | Where-Object { $_.프로젝트근거 -notlike '지출결의서 프로젝트*' } | Group-Object { "$($_.문서)|$($_.프로젝트)|$($_.프로젝트근거)" })) {
+  $v = $g.Group[0]; [void]$CHK.Add([pscustomobject]@{ 문서 = $v.문서; 내용 = $(if ($g.Count -gt 1) { "$($v.내용) 외 $($g.Count - 1)줄" } else { $v.내용 }); 확인 = "프로젝트 $($v.프로젝트): $($v.프로젝트근거)" })
+}
 
 # ── 엑셀 ──
 New-Item -ItemType Directory -Force $OutDir | Out-Null
