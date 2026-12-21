@@ -48,5 +48,5 @@ try {
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
 "== HTML"
 $h = [IO.File]::ReadAllText($Html)
-foreach ($w in 'GPT', '문장 복사', '클로드', 'Claude', '사용자') { $c = ([regex]::Matches($h, [regex]::Escape($w))).Count; if ($c) { "  '$w' $c곳" } }
+foreach ($w in 'GPT', '문장 복사', '클로드', 'Claude', '사용자') { $c = ([regex]::Matches($h, [regex]::Escape($w))).Count; if ($c) { "  '$w' $($c)곳" } }
 "  파일 이름: $([IO.Path]::GetFileName($Html))"
