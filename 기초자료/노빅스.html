@@ -29556,7 +29556,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-21 09:37';
+const MADE = '2026-12-21 14:12';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
@@ -30125,6 +30125,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   const amt = L => L.reduce((s, a) => s + (Number(a[11]) || 0), 0), qty = L => L.reduce((s, a) => s + (Number(a[9]) || 0), 0);
   const near = (x, y) => Math.abs(x - y) <= Math.max(1000, Math.abs(y) * 0.001);
   const nos = L => L.map(a => a[1]).join('·'), lots = L => [...new Set(L.map(a => String(a[12]).replace(/^'/, '').split(',')[0].trim()))].join('·');
+  // MES 화면에서 바로 찾게 출고일·품번·품명·수량·금액으로 적음 — 결과 파일 NO(83·100…)는 MES 화면 번호와 달라 못 찾음 (2026-12-21 사용자)
+  const ds = s => { const p = String(s || '').split('-'); return p.length === 3 ? `${+p[1]}/${+p[2]}` : String(s || ''); };
+  const md = a => `${ds(a[2])} 출고 품번 ${a[6]} ${a[5]} ${won(a[9])}개 ${won(a[11])}원`;
+  const mdesc = L => L.map(md).join(' · '), lotsF = L => [...new Set(L.map(a => String(a[12]).replace(/^'/, '').trim()))].join(' / ');
   const cw = c => String(c || '').toLowerCase().replace(/[^a-z가-힣]/g, '').slice(0, 5);
   const sub = (L, t) => {   // 금액 합이 t에 맞는 줄 묶음 (가장 가까운 것, 22줄까지)
     L = L.slice().sort((x, y) => y[11] - x[11]).slice(0, 22); const suf = []; for (let i = L.length - 1, s = 0; i >= 0; i--) { s += Number(L[i][11]) || 0; suf[i] = s; }
@@ -30154,8 +30158,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
           if (o.pd >= 1 && IK(r.inv)) {
             const pv = MESD.filter(a => +a[0] === ymAdd(m.ym, -1) && a[3] === '해외' && isCar(a) && sameInv(a[12], r.inv)), pa = amt(pv);
             const nx = MESD.filter(a => +a[0] === ymAdd(m.ym, 1) && a[3] === '해외' && !isCar(a) && sameInv(a[12], r.inv)), na = amt(nx);
-            if (pa && near(o.pd, pa)) { b.prev += pa; o.pd -= pa; mq2 += qty(pv); part = '일부 지난달 출고'; note = `인보이스 일부(${won(qty(pv))}개 ${won(pa)}원)는 지난달 ${mlab(ymAdd(m.ym, -1))} MES에 출고로 적힘 (MES 번호 ${nos(pv)}, 지난달 이월매출 표에 있던 것) → 지난달 출고분으로 셈, 정상`; }
-            else if (na && near(o.pd, na)) { b.lateo += na; o.pd -= na; mq2 += qty(nx); part = 'MES 늦은 입력'; note = `${won(qty(nx))}개(${won(na)}원)를 MES에 다음 달 ${mlab(ymAdd(m.ym, 1))} 출고로 늦게 적음 (MES 번호 ${nos(nx)}, 출고Lot '${lots(nx)}') → 매출은 이번 달이 맞고 MES 입력 달만 늦음`; }
+            if (pa && near(o.pd, pa)) { b.prev += pa; o.pd -= pa; mq2 += qty(pv); part = '일부 지난달 출고'; note = `인보이스 일부(${won(qty(pv))}개 ${won(pa)}원)는 지난달 ${mlab(ymAdd(m.ym, -1))} MES에 출고로 적힘 (지난달 MES: ${mdesc(pv)} — 지난달 이월매출 표에 있던 것) → 지난달 출고분으로 셈, 정상`; }
+            else if (na && near(o.pd, na)) { b.lateo += na; o.pd -= na; mq2 += qty(nx); part = 'MES 늦은 입력'; note = `${won(qty(nx))}개(${won(na)}원)를 MES에 다음 달 ${mlab(ymAdd(m.ym, 1))} 출고로 늦게 적음 (다음 달 MES: ${mdesc(nx)}, 출고Lot '${lotsF(nx)}') → 매출은 이번 달이 맞고 MES 입력 달만 늦음`; }
             if (part && base !== null) o.mr = (base - o.pd) / r.fx;
           }
           const small = mq2 && Math.abs(o.pd) / Math.abs(mq2) < 1, mix = o.mr !== null && R[r.cur] && Math.abs(o.mr / R[r.cur] - 1) > 0.2;
@@ -30166,13 +30170,13 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
             if (o.pd < 0) {   // MES가 더 많음 (6월 TA): 외화 ÷ MES 1개 값 = 인보이스 개수
               const u = r.mq ? ma / r.mq : 0, n = u ? base / u : 0, n0 = Math.round(n);
               note = (u && Math.abs(n - n0) < 0.02 && n0 > 0 && n0 < r.mq)
-                ? `인보이스는 ${won(n0)}개(외화 ${num2(r.fx)} ÷ MES 1개 값 ${won(u)}원/${won(Rc)}원)인데, MES에는 이 인보이스로 ${won(r.mq)}개(${won(ma)}원)가 적힘${own.length ? ` (MES 번호 ${nos(own)}, 출고Lot '${lots(own)}')` : ''} → ${won(r.mq - n0)}개(${won(-o.pd)}원)는 다른 인보이스 물건 — MES 출고Lot 번호·수량을 해외영업에 확인`
-                : `MES 금액이 인보이스보다 ${won(-o.pd)}원 많음${own.length ? ` (MES 번호 ${nos(own)})` : ''} → MES 출고Lot에 다른 인보이스 물건이 섞였는지 확인`;
+                ? `인보이스는 ${won(n0)}개(외화 ${num2(r.fx)} ÷ MES 1개 값 ${won(u)}원/${won(Rc)}원)인데, MES에는 이 인보이스로 ${won(r.mq)}개(${won(ma)}원)가 적힘${own.length ? ` (MES: ${mdesc(own)}, 출고Lot '${lotsF(own)}')` : ''} → ${won(r.mq - n0)}개(${won(-o.pd)}원)는 다른 인보이스 물건 — MES 출고Lot 번호·수량을 해외영업에 확인`
+                : `MES 금액이 인보이스보다 ${won(-o.pd)}원 많음${own.length ? ` (MES: ${mdesc(own)}, 출고Lot '${lotsF(own)}')` : ''} → MES 출고Lot에 다른 인보이스 물건이 섞였는지 확인`;
             } else {   // MES가 더 적음 (7월 AL06): 같은 거래처 이번 달 MES 중 다른 번호로 적혀 이월로 빠진 줄에서 금액이 맞는 묶음을 찾음
               const cand = MESD.filter(a => +a[0] === +m.ym && a[3] === '해외' && isCar(a) && cw(a[4]) === cw(r.cust) && !sameInv(a[12], r.inv) && Number(a[11]) > 0);
               const hit = sub(cand, o.pd);
               note = hit
-                ? `MES에 다른 번호 '${lots(hit)}'로 적혀 다음 달 이월로 빠진 ${hit.length}줄(MES 번호 ${nos(hit)}, ${won(qty(hit))}개 ${won(amt(hit))}원)이 금액으로 이 인보이스 몫과 맞음 → MES 출고Lot을 ${r.inv}로 고쳐야 함 (그러면 이번 달 이월매출 표에서도 빠짐)`
+                ? `MES 출고Lot에 다른 번호 '${lotsF(hit)}'로 적혀 다음 달 이월로 빠진 ${hit.length}줄(${mdesc(hit)} — 합 ${won(qty(hit))}개 ${won(amt(hit))}원)이 금액으로 이 인보이스 몫과 맞음 → 이 ${hit.length}줄의 MES 출고Lot을 이 인보이스 번호 '${r.inv}'에 맞게 고쳐야 함 (그러면 이번 달 이월매출 표에서도 빠짐)`
                 : `MES 금액이 인보이스보다 ${won(o.pd)}원 적음 → 이 인보이스 물건이 MES에 다른 번호로 적혔는지 확인`;
             }
           }
@@ -30187,7 +30191,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       const lateA = amt(late);
       if (lateA && b.unk <= -lateA + 1) { b.latei = -lateA; b.unk += lateA;
         late.forEach(a => rows.push({ym: m.ym, inv: String(a[12]).replace(/^'/, ''), bl: '', cust: a[4], cur: '', fx: null, rate: null, krw: null, mq: Number(a[9]) || 0, ma: Number(a[11]) || 0, mr: null, pd: null, rd: null, judge: 'MES 늦은 입력',
-          err: `MES ${mlab(m.ym)} ${a[1]}번(품번 ${a[6]}, ${a[2]})은 출고Lot이 지난달 인보이스 번호 → 지난달 물건을 이번 달에 늦게 입력, 매출은 지난달에 이미 들어감 (지난달 인보이스 표에 같은 금액이 'MES 늦은 입력'으로 있음)`})); }
+          err: `MES ${mlab(m.ym)} ${md(a)}(출고Lot '${lotsF([a])}')은 출고Lot이 지난달 인보이스 번호 → 지난달 물건을 이번 달에 늦게 입력, 매출은 지난달에 이미 들어감 (지난달 인보이스 표에 같은 금액이 'MES 늦은 입력'으로 있음)`})); }
       return {b, rows};
     };
     // 1차로 세고, MES 금액이 실제 출고보다 넘치게 세어졌으면(같은 MES 금액이 두 인보이스에 붙음, 5월 AL01·AL1TA) 넘친 만큼만 겹친 쪽을 빼고 다시 셈 (2026-12-18)
