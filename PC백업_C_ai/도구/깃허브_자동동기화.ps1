@@ -158,6 +158,28 @@ function Set-ClaudeKorean([string]$cs) {
   return $true
 }
 try { if (Set-ClaudeKorean (Join-Path $env:USERPROFILE '.claude\settings.json')) { Log '클로드 설정에 한국어(language: korean) 넣음 — 다음 대화부터 한글로' } } catch { Log ("실패: 클로드 한국어 설정 — {0}" -f $_.Exception.Message) }
+# 노빅스 '전부 저장' 파일 옮기기 (2026-12-21 사용자: 저장할 곳을 고르지 않고 그냥 바로 저장되게)
+#   노빅스 화면의 [전부 저장] = '내려받기' 폴더에 '노빅스_작업_<작업자>.json'을 묻지 않고 바로 내려받음 (같은 이름이 있으면 엣지가 ' (1)'을 붙임)
+#   → 작업자마다 가장 새 파일 하나를 노빅스_체크 폴더로 복사(같은 이름 덮어씀, 노빅스_체크 것이 더 새면 그대로) → 복사가 끝난 뒤 내려받기의 그 이름 파일들 지움
+#   → 아래 공개 저장소 동기화로 인터넷(GitHub)에 올라감. 실패해도 나머지 동기화는 계속
+try {
+  $dlDir = $null; try { $dlDir = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path } catch {}
+  if (-not $dlDir -or -not (Test-Path -LiteralPath $dlDir)) { $dlDir = Join-Path $env:USERPROFILE 'Downloads' }
+  $nvRe = '^노빅스_작업_(.+?)( \(\d+\))?\.json$'
+  $nvF = @(Get-ChildItem -LiteralPath $dlDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $nvRe })
+  if ($nvF.Count) {
+    $chkDir = Join-Path "C:\ai\국내 해외 노빅스개발" '노빅스_체크'; New-Item -ItemType Directory -Force $chkDir | Out-Null
+    foreach ($grp in @($nvF | Group-Object { [regex]::Match($_.Name, $nvRe).Groups[1].Value })) {
+      $newest = @($grp.Group | Sort-Object LastWriteTime -Descending)[0]
+      $dst = Join-Path $chkDir ("노빅스_작업_{0}.json" -f $grp.Name)
+      if (-not (Test-Path -LiteralPath $dst) -or (Get-Item -LiteralPath $dst).LastWriteTime -lt $newest.LastWriteTime) {
+        Copy-Item -LiteralPath $newest.FullName -Destination $dst -Force -ErrorAction Stop
+        Log ("노빅스 저장 파일 옮김: 내려받기\{0} → 노빅스_체크\{1}" -f $newest.Name, (Split-Path $dst -Leaf))
+      }
+      foreach ($f0 in $grp.Group) { Remove-Item -LiteralPath $f0.FullName -Force -ErrorAction Stop }
+    }
+  }
+} catch { Log ("실패: 노빅스 저장 파일 옮기기 — {0}" -f $_.Exception.Message) }
 
 # 공개 저장소여도 올림 (사용자 결정 2026-10-29: "공개여도 상관없어")
 $env:GIT_TERMINAL_PROMPT = '1'

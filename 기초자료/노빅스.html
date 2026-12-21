@@ -29556,7 +29556,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-21 15:57';
+const MADE = '2026-12-21 16:09';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
@@ -29718,6 +29718,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   }
   // 작업자 = '재무팀' (2026-12-21 사용자: 작업자는 재무팀으로 — 저장 파일이 공개 저장소로 올라가서 사람 이름 대신). 이 PC 기억의 작업자 이름도 한 번만 재무팀으로 바꿈
   try { if (localStorage.getItem('novix_who_team') !== '1') { localStorage.setItem('novix_who', '재무팀'); ['novix_work_v3', 'novix_mes_v1'].forEach(k => { const o = JSON.parse(localStorage.getItem(k) || '{}'); Object.values(o).forEach(v => { if (v && v.who) v.who = '재무팀'; }); localStorage.setItem(k, JSON.stringify(o)); }); localStorage.setItem('novix_who_team', '1'); } } catch (e) {}
+  try { if (localStorage.getItem('novix_test_undo_1221') !== '1') { ['novix_mes_v1', 'novix_work_v3'].forEach(k => { const o = JSON.parse(localStorage.getItem(k) || '{}'); let n = 0; Object.keys(o).forEach(x => { if (String((o[x] || {}).when || '').startsWith('2026-12-21 15:31')) { delete o[x]; n++; } }); if (n) localStorage.setItem(k, JSON.stringify(o)); }); localStorage.setItem('novix_test_undo_1221', '1'); } } catch (e) {}   // 2026-12-21 사용자 시험(12/21 15:31 MES 11월 364번 줄)을 한 번만 되돌림
   const LKEY = 'novix_work_v3'; try { localStorage.removeItem('novix_work_v2'); localStorage.removeItem('novix_checks_v1'); } catch (e) {}   // v3 = 네모 칸 처음 빈칸(12/14) — 예전 브라우저 기억은 버림
   let loc = {}; try { loc = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { loc = {}; }
   let savedUpto = ''; try { savedUpto = localStorage.getItem('novix_saved_upto') || ''; } catch (e) {}
@@ -29735,7 +29736,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   box.innerHTML = `<h3 id="work">작업표 — 한 줄씩 보고 구분 고르기 · 변경 완료 · 바꿀 단가 · 메모를 적어 주세요 (${all.length}줄)</h3>
   <div class="tw" style="max-width:760px;margin:8px 0 14px"><table><thead><tr><th>판단</th><th class="n">줄 수</th><th class="c">설명</th></tr></thead><tbody>${[['단가 소급', '수량은 같은데 MES 단가와 영업 단가가 다름'], ['불량', '무상 불량대체를 MES가 금액으로 넣었거나 MES 출고가 빠짐'], ['확인 필요', '수량이 안 맞거나 MES·영업 자료 중 한쪽에만 있음'], ['다음 달로 넘김', 'MES는 이번 달 출고, 영업은 다음 달 매출로 잡음'], ['소급 계산 불일치', '영업이 넣은 소급 줄이 지난 시트의 판 수량 × 1개당 차이로 계산 불일치 (불량을 소급으로 넣었는지 확인)'], ['반품 섞임', '불량 반품 줄에 반품 말고 다른 것(소급 등)이 섞여 있음']].map(([k, d]) => `<tr><td><span class="tag ${k === '단가 소급' ? 't-price' : k === '불량' ? 't-bad' : 't-chk'}">${k}</span></td><td class="n"><b>${all.filter(r => r.tool === k).length}</b></td><td>${d}</td></tr>`).join('')}<tr class="tot"><td>합계</td><td class="n">${all.length}</td><td></td></tr></tbody></table></div>
   <div id="wk_mb" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px"><button class="btn wkm" data-wm="" style="font-weight:700">전체 ${all.length}줄</button>${[...new Set(all.map(r => r.ym))].sort().map(m => `<button class="btn wkm" data-wm="${m}">${mlab(m)} ${all.filter(r => r.ym === m).length}줄</button>`).join('')}</div>
-  <div class="tool"><b>작업자명</b> <input id="wk_who" placeholder="작업자명 (예: 재무팀)" style="min-width:190px;border:2px solid var(--blue)">
+  <div class="tool"><input id="wk_who" type="hidden" value="재무팀"><span class="small muted" title="고친 줄의 작업자 칸과 저장 파일에 남는 이름 (2026-12-21 사용자: 작업자는 재무팀, 입력 칸이 검색창처럼 보여 헷갈림)">고친 사람: <b>재무팀</b></span>
    <select id="wk_m"><option value="">모든 달</option>${[...new Set(all.map(r => r.ym))].sort().map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}</select>
    <select id="wk_c"><option value="">모든 거래처</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
    <select id="wk_t"><option value="">도구 판단 전부</option>${['단가 소급', '불량', '확인 필요', '다음 달로 넘김', '소급 계산 불일치', '반품 섞임'].map(x => `<option>${x}</option>`).join('')}</select>
@@ -29747,7 +29748,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   <div class="tw"><table class="wk nw compact" id="wk_tbl"><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th><th>구분 (눌러서 고르기)</th><th class="c">변경 완료</th><th>메모</th><th>작업자</th><th>내용</th><th class="xc">MES NO</th><th class="xc">일별마감 행</th><th class="xc">언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
   el.appendChild(box);
   const $ = id => box.querySelector('#' + id), tb = $('wk_b');
-  try { $('wk_who').value = localStorage.getItem('novix_who') || '재무팀'; } catch (e) { $('wk_who').value = '재무팀'; }
+  $('wk_who').value = '재무팀';
   $('wk_who').addEventListener('change', () => { try { localStorage.setItem('novix_who', $('wk_who').value.trim()); } catch (e) {} });
   const tagOf = t => t === '단가 소급' ? 't-price' : t === '불량' ? 't-bad' : 't-chk';
   // 네모 칸 6개 → '구분' 고르기 칸 하나 (2026-12-18 사용자: 네모 칸 체크하고 옆으로 가서 확인하기 힘들다 → 눌러서 목록에서 고르기). 저장 모양(m.p·b·n·s·t·l)은 그대로
@@ -29808,60 +29809,33 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
   ['wk_m', 'wk_c', 'wk_t', 'wk_s'].forEach(id => $(id).addEventListener('change', draw)); $('wk_q').addEventListener('input', draw);
-  // 저장 (2026-12-21 사용자: '전부 저장'이 누를 때마다 파일 저장 창처럼 떠서 헷갈리고, 저장됐다는 알림도 없음 → 인터넷에 그대로 저장되게)
-  //   처음 한 번만 노빅스_체크 폴더를 고르면 그다음부터는 창 없이 그 폴더의 '노빅스_작업_재무팀.json'에 바로 저장 + 화면 아래 알림,
-  //   고칠 때마다 자동 저장(폴더·허용이 이미 있을 때). 노빅스_체크 폴더는 10분마다 GitHub(인터넷)로 동기화됨
-  const toast = (msg, bad) => { let t = document.getElementById('nv_toast'); if (!t) { t = document.createElement('div'); t.id = 'nv_toast'; t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;padding:12px 22px;border-radius:10px;font-size:15px;font-weight:700;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.28);max-width:86vw;text-align:center;transition:opacity .35s;pointer-events:none'; document.body.appendChild(t); } t.style.background = bad ? '#b42318' : '#1b6e2a'; t.textContent = msg; t.style.opacity = '1'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, bad ? 8000 : 3500); };
-  const FSK = {   // 고른 폴더를 브라우저에 기억 (다음에 열어도 다시 안 고르게)
-    db: () => new Promise((res, rej) => { const q = indexedDB.open('novix_fs', 1); q.onupgradeneeded = () => q.result.createObjectStore('h'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }),
-    async get() { try { const d = await FSK.db(); return await new Promise(res => { const g = d.transaction('h').objectStore('h').get('dir'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); }); } catch (e) { return null; } },
-    async put(h) { try { const d = await FSK.db(); await new Promise(res => { const t = d.transaction('h', 'readwrite'); t.objectStore('h').put(h, 'dir'); t.oncomplete = res; t.onerror = res; }); } catch (e) {} }
-  };
-  let dirH = null;
-  async function folder(ask) {   // ask = 사람이 [전부 저장]을 눌렀을 때만 폴더 고르기·허용 묻기 (브라우저가 누른 때만 허락함)
-    if (!dirH) dirH = await FSK.get();
-    if (!dirH) {
-      if (!ask) return null;
-      if (!confirm('처음 한 번만 저장할 폴더를 골라 주세요.\n\nC:\\ai\\국내 해외 노빅스개발\\노빅스_체크 폴더를 고르고 [폴더 선택]을 누르면,\n그다음부터는 창 없이 그 폴더에 바로 저장되고, 고칠 때마다 자동으로 저장돼요.\n(엣지가 파일 수정을 허용할지 물으면 [허용]을 눌러 주세요)')) return null;
-      try { dirH = await showDirectoryPicker({id: 'novix_chk', mode: 'readwrite'}); } catch (e) { return null; }
-      if (dirH.name !== '노빅스_체크' && !confirm(`고른 폴더가 '${dirH.name}'예요. 노빅스_체크 폴더가 맞나요?\n(아니면 [취소]를 누르고 다시 [전부 저장]을 눌러 주세요)`)) { dirH = null; return null; }
-      await FSK.put(dirH);
-    }
-    let p = 'prompt'; try { p = await dirH.queryPermission({mode: 'readwrite'}); } catch (e) {}
-    if (p !== 'granted' && ask) { try { p = await dirH.requestPermission({mode: 'readwrite'}); } catch (e) {} }
-    return p === 'granted' ? dirH : null;
-  }
-  let autoT = null, autoWarned = false;
-  function autoSave() { clearTimeout(autoT); autoT = setTimeout(async () => { const ok = await saveAll($('wk_who').value.trim(), msg => { $('wk_n').textContent = msg; }, true); if (!ok && !autoWarned) { autoWarned = true; toast('고친 것은 이 PC에 기억돼요. 노빅스_체크 폴더에 저장하려면 [전부 저장]을 한 번 눌러 주세요', 1); } }, 1200); }
+  // 저장 (2026-12-21 사용자: 저장할 곳을 고르지 않고 그냥 바로 저장되게, 저장됐다는 알림도 뜨게)
+  //   [전부 저장] → '내려받기' 폴더에 '노빅스_작업_재무팀.json'을 묻지 않고 바로 내려받음 + 화면 아래 알림
+  //   → 동기화 도구(10분마다)가 그 파일을 노빅스_체크 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 들어감
+  //   (웹 화면은 보안 때문에 PC 폴더에 바로 못 씀 — 폴더를 한 번은 골라야 해서 이 방법으로 함)
+  const toast = (msg, bad) => { let t = document.getElementById('nv_toast'); if (!t) { t = document.createElement('div'); t.id = 'nv_toast'; t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;padding:12px 22px;border-radius:10px;font-size:15px;font-weight:700;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.28);max-width:86vw;text-align:center;transition:opacity .35s;pointer-events:none'; document.body.appendChild(t); } t.style.background = bad ? '#b42318' : '#1b6e2a'; t.textContent = msg; t.style.opacity = '1'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, bad ? 8000 : 4000); };
   // 전부 저장 (작업표 + MES 탭에서 고친 줄을 한 파일로) — MES 탭의 '전부 저장'도 이것을 씀
-  async function saveAll(top, say, auto) {
+  async function saveAll(top, say) {
     top = (top || '').trim() || '재무팀';
     try { localStorage.setItem('novix_who', top); } catch (e) {}
     const items = all.map(r => { const c = cur(r); return {key: r.key, ym: r.ym, cust: r.cust, pn: r.pn, item: r.item, tool: r.tool, q: r.qq, um: r.uM, ud: r.uD, nu: c.nu, diff: diffOf(r, c), m: c.m, memo: c.memo, who: c.who, when: c.when}; });
     const mes = window.MS ? MS.items() : [];
-    const who = top.replace(/[\\/:*?"<>|\s]+/g, '_'), name = `노빅스_작업_${who}.json`;   // 작업자마다 파일 하나 (저장할 때마다 덮어씀)
+    const who = top.replace(/[\\/:*?"<>|\s]+/g, '_'), name = `노빅스_작업_${who}.json`;   // 작업자마다 파일 하나 (옮길 때 같은 이름을 덮어씀)
     const txt = JSON.stringify({who: top, made: stamp(), rows: items.length, items, mesRows: mes.length, mes}, null, 1);
     const what = `작업표 ${items.length}줄 + MES에서 고친 줄 ${mes.length}`;
-    const done = (msg, light) => { savedUpto = stamp(); try { localStorage.setItem('novix_saved_upto', savedUpto); } catch (e) {} if (light) count(); else { draw(); if (window.MS) MS.redraw(); } say(msg); };   // 자동 저장은 표를 다시 그리지 않음 (적는 중인 칸이 안 날아가게)
-    if (window.showDirectoryPicker) {
-      const dh = await folder(!auto);
-      if (!dh) { if (!auto) toast('저장 안 됨 — 노빅스_체크 폴더를 고르고 [허용]을 눌러야 저장돼요', 1); return false; }
-      try { const fh = await dh.getFileHandle(name, {create: true}), w = await fh.createWritable(); await w.write(txt); await w.close(); }
-      catch (e) { toast('저장 못 했어요: ' + (e.message || e.name), 1); return false; }
-      const hm = stamp().slice(11, 16);
-      done(`${hm} 저장됨 — 노빅스_체크\\${name} (${what})`, auto);
-      toast(auto ? `자동 저장됨 ${hm}` : `저장되었습니다 ✓ ${hm} — 10분 안에 인터넷(GitHub)에도 올라가요`);
-      return true;
-    }
-    if (auto) return false;   // 폴더 저장이 안 되는 브라우저: 자동 저장 없음
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = name; a.click();
-    done(`${what} → 내려받기 폴더에 ${name} 저장됨. 국내 해외 노빅스개발\\노빅스_체크 폴더로 옮겨 주세요.`); toast('내려받기 폴더에 저장했어요 — 노빅스_체크 폴더로 옮겨 주세요', 1); return true;
-  }
-  $('wk_save').onclick = () => saveAll($('wk_who').value.trim(), msg => { $('wk_n').textContent = msg; });
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    catch (e) { toast('저장 못 했어요: ' + (e.message || e.name), 1); return false; }
+    savedUpto = stamp(); try { localStorage.setItem('novix_saved_upto', savedUpto); } catch (e) {}
+    draw(); if (window.MS) MS.redraw();
+    const hm = savedUpto.slice(11, 16);
+    say(`${hm} 저장됨 (${what}) — 내려받기 폴더에 저장, 10분 안에 노빅스_체크 폴더와 인터넷(GitHub)으로 저절로 옮겨져요`);
+    toast(`저장되었습니다 ✓ ${hm} — 10분 안에 인터넷(GitHub)에도 올라가요`);
+    return true;
+  }  $('wk_save').onclick = () => saveAll($('wk_who').value.trim(), msg => { $('wk_n').textContent = msg; });
   // MES 탭과 서로 맞춤: MES NO → 작업표 줄
   const byNo = {}; all.forEach(r => (String(r.mesNo || '').match(/\d+/g) || []).forEach(n => { const k = r.ym + '|' + n; (byNo[k] = byNo[k] || []).push(r); }));
   window.WK = {
-    rows: k => byNo[k] || [], cur, st, diffOf, saveAll, autoSave, toast, savedUpto: () => savedUpto, stamp,
+    rows: k => byNo[k] || [], cur, st, diffOf, saveAll, toast, savedUpto: () => savedUpto, stamp,
     fromMes(k, p) {   // MES 탭에서 고친 것 → 그 MES 줄에 걸린 작업표 줄 (p: nu·b·n·d 중 바뀐 것만, who·when)
       for (const r of byNo[k] || []) {
         const c = cur(r), nv = {m: {...c.m}, nu: c.nu, memo: c.memo, who: p.who || c.who, when: p.when};
@@ -29911,7 +29885,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   el.innerHTML = `<h2>MES 출고 데이터 (${mlab(months[0])}~${mlab(months[months.length - 1])}, ${R.length}줄)</h2>
   <div class="cards" id="ms_cards"></div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px"><button class="btn msm" data-m="" style="font-weight:700">전체 ${R.length}줄</button>${months.map(m => `<button class="btn msm" data-m="${m}">${mlab(m)} ${R.filter(r => r.ym === m).length}줄</button>`).join('')}</div>
-  <div class="tool"><b>작업자명</b> <input id="ms_who" placeholder="작업자명 (예: 재무팀)" style="min-width:170px;border:2px solid var(--blue)">
+  <div class="tool"><input id="ms_who" type="hidden" value="재무팀"><span class="small muted" title="고친 줄의 작업자 칸과 저장 파일에 남는 이름">고친 사람: <b>재무팀</b></span>
    <select id="ms_g"><option value="">국내·해외</option><option>국내</option><option>해외</option></select>
    <select id="ms_c"><option value="">모든 고객사</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
    <select id="ms_t" title="틀린 것 (작업표) 칸으로 거르기" style="border:2px solid var(--blue)"><option value="">틀린 것: 전부 보기</option><option value="*">틀린 것 있는 줄만</option>${MS_T.map(x => `<option value="${x}">${x}</option>`).join('')}<option value="-">틀린 것 없는 줄만</option></select>
@@ -29922,7 +29896,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   <div class="tw"><table class="wk nw compact" id="ms_tbl"><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>고객사</th><th>품번</th><th>품명</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>틀린 것 (작업표)</th><th>판단 (눌러서 고르기)</th><th class="c">변경 완료</th><th>메모</th><th>작업자</th><th class="xc">국내·해외</th><th class="xc">품목구분</th><th class="xc">라인구분</th><th class="xc">가공구분</th><th class="xc">출고Lot</th><th class="xc">BL날짜</th>${SIX.map(h => `<th class="n xc">${h}</th>`).join('')}<th class="xc">월마감 판정</th><th class="xc">언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
   <div id="ms_more" style="margin:8px 0"></div>`;
   const $ = id => el.querySelector('#' + id), tb = $('ms_b');
-  try { $('ms_who').value = localStorage.getItem('novix_who') || '재무팀'; } catch (e) { $('ms_who').value = '재무팀'; }
+  $('ms_who').value = '재무팀';
   $('ms_who').addEventListener('change', () => { const v = $('ms_who').value.trim(); try { localStorage.setItem('novix_who', v); } catch (e) {} const w = document.getElementById('wk_who'); if (w) w.value = v; });
   const tagOf = t => t === '단가 소급' ? 't-price' : t === '불량' ? 't-bad' : 't-chk';
   // 네모 칸 6개 → 고르기 칸 하나 (2026-12-18 사용자, 작업표와 같음). 저장 모양(f 비트)은 그대로, 고르기 칸에 없는 비트(예전 반품 4)는 건드리지 않음
@@ -30008,7 +29982,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       WK.fromMes(r.key, {...p, who, when: nv.when});
       L.forEach(w => { const p2 = {...p}; if (!full(w)) delete p2.nu; nosOf(w).forEach(n => { const k2 = w.ym + '|' + n; if (k2 !== r.key) applyTo(k2, p2, who, nv.when); }); });
     }
-    keep(); draw(true); if (window.WK && WK.autoSave) WK.autoSave();   // 고칠 때마다 자동 저장 (2026-12-21)
+    keep(); draw(true);
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
   ['ms_g', 'ms_c', 'ms_s', 'ms_t'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
@@ -30324,7 +30298,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 <li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
 <li><b>칸 폭</b> = 표 제목 칸(출고일·고객사·품명 등) 오른쪽 경계를 마우스로 끌면 줄였다 늘였다 할 수 있음. 경계를 두 번 누르면 원래 폭. 정한 폭은 그 PC 브라우저에 기억됨. 긴 글자는 '…'로 줄고, 마우스를 올리면 전체가 보임.</li>
 <li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부(달별 결과 페이지의 MES 표). 수량·단가를 고치면 금액이 다시 계산되고, 판단 칸(눌러서 단가 소급·불량·이월·같은 제품·관세·툴링비 중 고르기)·변경 완료 네모 칸·메모·작업자를 남길 수 있음. 작업표에 걸린 줄(틀린 것)은 왼쪽 빨간 선. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
-<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(눌러서 단가 소급·불량·이월·같은 제품·관세·툴링비 중 고르기)·변경 완료 네모 칸·바꿀 단가·메모·작업자를 남기는 곳. 적는 대로 그 PC에 기억되고, 처음 한 번 <b>전부 저장</b>을 눌러 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더를 고르면 그다음부터는 고칠 때마다 그 폴더의 '노빅스_작업_재무팀.json'에 창 없이 자동 저장(화면 아래 알림, 10분 안에 인터넷 GitHub에도 올라감). 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 작업자는 처음엔 '재무팀'.</li>
+<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(눌러서 단가 소급·불량·이월·같은 제품·관세·툴링비 중 고르기)·변경 완료 네모 칸·바꿀 단가·메모·작업자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>을 누르면 묻지 않고 '내려받기' 폴더에 '노빅스_작업_재무팀.json'으로 바로 저장(화면 아래 알림). 동기화 도구가 10분 안에 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 작업자는 처음엔 '재무팀'.</li>
 <li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
 <li>새 달이 끝나면 '노빅스_전체.ps1 -YM YYYYMM'을 한 번 실행하면 이 페이지가 다시 만들어집니다.</li></ol></div>
 <h2>말 풀이</h2><div class="box"><ul>
