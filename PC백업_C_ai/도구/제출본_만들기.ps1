@@ -7,7 +7,8 @@
 #  2026-12-21: 사유 글의 '사용자'(확인·결정한 사람) → '재무팀' (사용자 결정: 검사하는 사람은 '사용자'가 누군지 모름, 이름은 공개 저장소에 올라가서 부서로).
 #              원본 결과(mesN월.xls·ekfmsrj.html)는 그대로. 받침에 맞춰 '사용자가' → '재무팀이'처럼 조사도 바꿈. -Who 로 다른 말을 줄 수 있음.
 #              엑셀 자동화가 이미 열려 있던 엑셀 창에 붙으면 그 창을 건드리지 않고 멈춤(통합문서를 닫아 버리지 않게).
-param([int]$YM = 0, [string]$Dir = '', [string]$Mes = '', [string]$MonthLabel = '', [string]$Who = '재무팀')
+#  2026-12-21: -HtmlOnly = 엑셀은 그대로 두고 결과 페이지(html)만 지금 제출본 엑셀로 다시 만듦 (결과 페이지 도구를 고친 뒤 빨리 다시 만들 때)
+param([int]$YM = 0, [string]$Dir = '', [string]$Mes = '', [string]$MonthLabel = '', [string]$Who = '재무팀', [switch]$HtmlOnly)
 if (-not $YM -and $Dir -and (Split-Path $Dir -Leaf) -match '^\d{6}$') { $YM = [int](Split-Path $Dir -Leaf) }
 if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 if (-not $Dir) { $Dir = "C:\ai\국내 해외 노빅스개발\$YM" }
@@ -23,7 +24,7 @@ function Convert-WhoText([string]$txt) {
   $txt.Replace('사용자', $Who)
 }
 $out = Join-Path $Dir "제출본"; New-Item -ItemType Directory -Force $out | Out-Null
-$xlsOut = Join-Path $out ($Mes -replace '\.xls$', '_제출본.xls'); Copy-Item (Join-Path $Dir $Mes) $xlsOut -Force
+$xlsOut = Join-Path $out ($Mes -replace '\.xls$', '_제출본.xls'); if (-not $HtmlOnly) { Copy-Item (Join-Path $Dir $Mes) $xlsOut -Force } elseif (-not (Test-Path -LiteralPath $xlsOut)) { throw "제출본 엑셀이 없어 페이지만 다시 만들 수 없음: $xlsOut" }
 # 엑셀을 닫을 때 오류로 꺼지면 윈도우가 '복원 모드'로 다시 켜서 파일을 읽기 전용으로 띄움 → 통합문서를 닫은 뒤 이 도구가 띄운 엑셀(PID)만 바로 끔 (2026-11-25)
 if (-not ('XlPidNs.XlPid' -as [type])) { Add-Type -Namespace XlPidNs -Name XlPid -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);' }
 function Close-MyExcel($app) {
@@ -34,6 +35,7 @@ function Close-MyExcel($app) {
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
 }
+if (-not $HtmlOnly) {   # 엑셀 손보기 (-HtmlOnly면 건너뜀)
 . "$PSScriptRoot\엑셀_준비대기.ps1"
 $xl = New-Object -ComObject Excel.Application
 if ($xl.Workbooks.Count -gt 0) { try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) } catch {}; $xl = $null; throw "엑셀 자동화가 이미 열려 있던 엑셀 창에 붙었음 → 그 창은 건드리지 않고 멈춤. 열린 엑셀을 저장하고 닫은 뒤 다시 실행해 주세요." }   # 2026-12-21: 붙은 채로 끝나면 Close-MyExcel이 그 창의 통합문서를 닫아 버림
@@ -102,6 +104,7 @@ try {
   $wb.Worksheets.Item(1).Activate() | Out-Null
   $xl.Calculation = -4105; $xl.ScreenUpdating = $true; $wb.Save(); $wb.Close($false)
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
+}   # 엑셀 손보기 끝
 # HTML
 $htmlOut = Join-Path $out "$($MonthLabel)_매출마감_결과.html"
 & "C:\ai\도구\월마감_HTML.ps1" -YM $YM -XlsPath $xlsOut -Out $htmlOut | Out-Null

@@ -21,6 +21,7 @@ function Fmt($v, $isDate, $hdr) {
   if ($v -eq $null) { return '' }
   if ($v -is [double]) {
     if ($isDate -and $v -gt 30000 -and $v -lt 60000) { return [DateTime]::FromOADate($v).ToString('yyyy-MM-dd') }
+    if ($hdr -match '품번|코드|Lot|면장|인보이스') { return ([string]$v).Trim() }   # 번호 칸은 반올림하지 않음 (2026-12-21: 동성전기 품번 272.497037이 소수 넷째 자리 반올림으로 272.497로 보였음)
     if ($rateCols -contains $hdr) { return $(if ([math]::Abs($v) -lt 50) { $v.ToString('#,##0.0000') } else { $v.ToString('#,##0.00') }) }
     if ($hdr -match '달러|외화') { return $v.ToString('#,##0.00') }
     if ($unit.ContainsKey($hdr)) { return $(if ([math]::Abs($v - [math]::Round($v)) -lt 1e-9) { $v.ToString('#,##0') } else { $v.ToString('#,##0.##') }) }
