@@ -4,13 +4,24 @@
 #  - 숨은 작업용 시트 '오류원본' 삭제, 오류목록의 다음 달 세금계산서 참고 줄 삭제
 #  - HTML: GPT 문구·복사 버튼 삭제, 이름 변경
 #  2026-11-12: -YM 으로 달을 받음 (예: -YM 202610 → 기초자료\202610\mes10월.xls, "2026년10월_매출마감_결과.html")
-param([int]$YM = 0, [string]$Dir = '', [string]$Mes = '', [string]$MonthLabel = '')
+#  2026-12-21: 사유 글의 '사용자'(확인·결정한 사람) → '재무팀' (사용자 결정: 검사하는 사람은 '사용자'가 누군지 모름, 이름은 공개 저장소에 올라가서 부서로).
+#              원본 결과(mesN월.xls·ekfmsrj.html)는 그대로. 받침에 맞춰 '사용자가' → '재무팀이'처럼 조사도 바꿈. -Who 로 다른 말을 줄 수 있음.
+#              엑셀 자동화가 이미 열려 있던 엑셀 창에 붙으면 그 창을 건드리지 않고 멈춤(통합문서를 닫아 버리지 않게).
+param([int]$YM = 0, [string]$Dir = '', [string]$Mes = '', [string]$MonthLabel = '', [string]$Who = '재무팀')
 if (-not $YM -and $Dir -and (Split-Path $Dir -Leaf) -match '^\d{6}$') { $YM = [int](Split-Path $Dir -Leaf) }
 if (-not $YM) { $YM = [int](@(Get-ChildItem 'C:\ai\국내 해외 노빅스개발' -Directory | ? { $_.Name -match '^\d{6}$' -and @(Get-ChildItem $_.FullName -File -Filter 'mes*월.xls' -ErrorAction SilentlyContinue).Count } | sort Name)[-1].Name) }
 if (-not $Dir) { $Dir = "C:\ai\국내 해외 노빅스개발\$YM" }
 if (-not $Mes) { $Mes = "mes$($YM % 100)월.xls" }
 if (-not $MonthLabel) { $MonthLabel = "$([math]::Floor($YM / 100))년$($YM % 100)월" }
 $GRAY = 15921906; $YEL = 10284031; $RED = 255
+# '사용자' → $Who (조사는 받침에 맞춤: 가/이 · 는/은 · 를/을 · 와/과 · 로/으로, ㄹ 받침은 '로')
+function Convert-WhoText([string]$txt) {
+  $lastCode = [int][char]$Who[$Who.Length - 1]
+  $jongIdx = if ($lastCode -ge 0xAC00 -and $lastCode -le 0xD7A3) { ($lastCode - 0xAC00) % 28 } else { 0 }
+  $josa = if ($jongIdx) { @{ '가' = '이'; '는' = '은'; '를' = '을'; '와' = '과'; '로' = $(if ($jongIdx -eq 8) { '로' } else { '으로' }) } } else { @{ '가' = '가'; '는' = '는'; '를' = '를'; '와' = '와'; '로' = '로' } }
+  foreach ($jk in '가', '는', '를', '와', '로') { $txt = $txt.Replace("사용자$jk", "$Who$($josa[$jk])") }
+  $txt.Replace('사용자', $Who)
+}
 $out = Join-Path $Dir "제출본"; New-Item -ItemType Directory -Force $out | Out-Null
 $xlsOut = Join-Path $out ($Mes -replace '\.xls$', '_제출본.xls'); Copy-Item (Join-Path $Dir $Mes) $xlsOut -Force
 # 엑셀을 닫을 때 오류로 꺼지면 윈도우가 '복원 모드'로 다시 켜서 파일을 읽기 전용으로 띄움 → 통합문서를 닫은 뒤 이 도구가 띄운 엑셀(PID)만 바로 끔 (2026-11-25)
@@ -23,7 +34,10 @@ function Close-MyExcel($app) {
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
   if ($xp) { $pr = Get-Process -Id $xp -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq 'EXCEL' -and $pr.MainWindowHandle -eq 0) { Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue } }
 }
-$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false; . "$PSScriptRoot\엑셀_준비대기.ps1"; Wait-ExcelReady $xl   # 엑셀이 준비될 때까지 기다림·거부된 호출 다시 시도 (2026-11-30)
+. "$PSScriptRoot\엑셀_준비대기.ps1"
+$xl = New-Object -ComObject Excel.Application
+if ($xl.Workbooks.Count -gt 0) { try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) } catch {}; $xl = $null; throw "엑셀 자동화가 이미 열려 있던 엑셀 창에 붙었음 → 그 창은 건드리지 않고 멈춤. 열린 엑셀을 저장하고 닫은 뒤 다시 실행해 주세요." }   # 2026-12-21: 붙은 채로 끝나면 Close-MyExcel이 그 창의 통합문서를 닫아 버림
+$xl.Visible = $false; $xl.DisplayAlerts = $false; Wait-ExcelReady $xl   # 엑셀이 준비될 때까지 기다림·거부된 호출 다시 시도 (2026-11-30)
 try {
   $wb = $xl.Workbooks.Open($xlsOut); if ($wb.ReadOnly) { throw "제출본이 읽기 전용으로 열림" }
   $xl.ScreenUpdating = $false; $xl.Calculation = -4135
@@ -50,6 +64,21 @@ try {
   for ($i = $en; $i -ge 2; $i--) { if ("$($es.Cells($i,10).Text)" -match '이번 달 비교에서 제외') { $delRaw += [double]("0" + $es.Cells($i,6).Value2); $es.Range("A${i}:J${i}").Delete(-4162) | Out-Null; $del++ } }   # 오른쪽 요약표는 그대로 두고 A:J만 위로
   for ($i = 1; $i -le 12; $i++) { if ("$($es.Cells($i,12).Text)" -eq '참고') { $es.Cells($i,13).Value2 = [double]($es.Cells($i,13).Value2 - $del); $es.Cells($i,14).Value2 = [double]($es.Cells($i,14).Value2 - $delRaw) } }
   "오류목록: 다음 달 세금계산서 참고 $($del)줄 삭제"
+  # 사유 글의 '사용자' → $Who (2026-12-21). 시트마다 값을 한 번에 읽어 '사용자'가 든 칸만 고침. 식이 든 칸·글자마다 서식이 다른 칸은 건드리지 않고 알림.
+  $whoCnt = 0; $whoSkip = @()
+  foreach ($wsW in @($wb.Worksheets)) {
+    $urW = $wsW.UsedRange; $valsW = $urW.Value2; if ($null -eq $valsW) { continue }
+    $hitsW = @()
+    if ($valsW -is [Array]) { for ($rw = 1; $rw -le $valsW.GetUpperBound(0); $rw++) { for ($cw = 1; $cw -le $valsW.GetUpperBound(1); $cw++) { $vw = $valsW[$rw, $cw]; if ($vw -is [string] -and $vw.Contains('사용자')) { $hitsW += , @(($urW.Row + $rw - 1), ($urW.Column + $cw - 1), $vw) } } } }
+    elseif ($valsW -is [string] -and $valsW.Contains('사용자')) { $hitsW += , @($urW.Row, $urW.Column, $valsW) }
+    foreach ($hw in $hitsW) {
+      $cellW = $wsW.Cells($hw[0], $hw[1]); $fw = $cellW.Font
+      if ($cellW.HasFormula) { $whoSkip += "$($wsW.Name) 시트 $($hw[0])행 (식)"; continue }
+      if (@($fw.Color, $fw.Bold, $fw.Italic, $fw.Size, $fw.Name, $fw.Underline, $fw.Strikethrough) | ? { $_ -is [DBNull] -or $null -eq $_ }) { $whoSkip += "$($wsW.Name) 시트 $($hw[0])행 (글자마다 서식이 다름)"; continue }
+      $cellW.Value2 = [string](Convert-WhoText $hw[2]); $whoCnt++
+    }
+  }
+  "사유 글 '사용자' → '$Who': $($whoCnt)칸 바꿈" + $(if ($whoSkip.Count) { " / 못 바꾼 칸 $($whoSkip.Count): " + ($whoSkip -join ', ') } else { '' })
   $wb.Worksheets.Item(1).Activate() | Out-Null
   $xl.Calculation = -4105; $xl.ScreenUpdating = $true; $wb.Save(); $wb.Close($false)
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
