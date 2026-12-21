@@ -744,7 +744,8 @@ try {
   $gs.Activate() | Out-Null; $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.SplitColumn = 0; $xl.ActiveWindow.FreezePanes = $true
 
   # 15) 국내매출 시트: MES 국내 출고(신코·코마츠 PDF 건 제외) 고객사별 1줄 + 아마란스 전자세금계산서(매출) 공급가액 비교
-  $kNorm = { param($x) (("$x" -replace '\(주\)|㈜|（주）|주식회사|\(유\)|\s', '' -replace '에스앤티', 'SNT' -replace '디엔솔루션즈', 'DN솔루션즈' -replace '아트라스콥코코리아|아트라스콥코', 'ATLASKOREA' -replace '^STX엔진방산$', 'STX엔진제1사업장').ToUpper()) }   # 거래처명 대응표 (일별마감 1~5월 'STX엔진㈜방산' = 6월부터 '제1사업장', MES·세금계산서는 제1사업장, 2026-11-24)
+  # 2026-12-21: 아마란스 거래처 이름이 '주)대흥쿨러'(앞 괄호 빠짐)라 5·8월 세금계산서를 못 맞춤 → 앞의 '주)'·뒤의 '(주'도 뗌
+  $kNorm = { param($x) (("$x" -replace '\(주\)|㈜|（주）|주식회사|\(유\)|^\s*주\)|\(주\s*$|\s', '' -replace '에스앤티', 'SNT' -replace '디엔솔루션즈', 'DN솔루션즈' -replace '아트라스콥코코리아|아트라스콥코', 'ATLASKOREA' -replace '^STX엔진방산$', 'STX엔진제1사업장').ToUpper()) }   # 거래처명 대응표 (일별마감 1~5월 'STX엔진㈜방산' = 6월부터 '제1사업장', MES·세금계산서는 제1사업장, 2026-11-24)
   # 세금계산서: 홈택스 '매출전자세금계산서목록(…).xls'가 있으면 그것(그 달 전체), 없으면 아마란스 acb2050…/세금계산서 파일 (2026-11-12, 10월: 아마란스 파일은 11/3에 뽑아 34매뿐 → 홈택스 52매 사용)
   $taxF = @(Get-ChildItem $base -File | ? { $_.Name -match '매출전자세금계산서목록' -and $_.Extension -match '^\.xls' -and $_.Name -notmatch '^~\$' } | sort LastWriteTime -Descending) | select -First 1
   if (-not $taxF) { $taxF = @(Get-ChildItem $base -File | ? { $_.Name -match '세금계산서|taxData' -and $_.Extension -match '^\.xls' -and $_.Name -notmatch '^~\$' } | sort { if ($_.Name -match "^$mLab") { 0 } else { 1 } }, Name) | select -First 1 }
@@ -1190,12 +1191,15 @@ try {
   }
   # 같은 세금계산서를 나눠 가진 거래처(현대로템 철차·방산, STX 민수·제1사업장)는 합쳐서 세금계산서와 비교 (2026-12-07)
   #   합치면 같음 → 각 줄 차이는 연한 노랑 + 참고 / 합쳐도 다름 → 에러 1줄(합친 이름)
+  # 조사는 이름 끝 글자 받침에 맞춤 (2026-12-21 사용자: '현대로템㈜방산가' → '방산이'). 끝이 한글이 아니면(㈜·괄호·영문) 그 앞 한글로 봄
+  function Get-JosaKo([string]$w, [string]$noBat, [string]$bat) { for ($ji = $w.Length - 1; $ji -ge 0; $ji--) { $jc = [int][char]$w[$ji]; if ($jc -eq 0x3231) { return $noBat }; if ($jc -ge 0xAC00 -and $jc -le 0xD7A3) { if ((($jc - 0xAC00) % 28) -ne 0) { return $bat } else { return $noBat } } }; $noBat }
   foreach ($jg in @($jRes | group J)) {
     $ms = @($jg.Group); if (-not @($ms | ? { $_.Sale -or $_.Sup }).Count) { continue }
     $sS = [double](($ms | measure Sale -Sum).Sum); $sT = [double](($ms | measure Sup -Sum).Sum); $dJ = $sT - $sS; $nmJ = (@($ms | % Cust)) -join ' + '; $okJ = [math]::Abs($dJ) -le 1.5   # 1원 = 끝자리 단수 차이(1월 현대로템, 2026-12-07)
-    $msgJ = if ([math]::Abs($dJ) -ge 1 -and $okJ) { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합치면 공급가액 {2:N0}원, {3} 매출 {4:N0}원과 {5:N0}원 차이 = 원 단위 끝자리(단수) 차이 → 정상 (참고)" -f $jg.Name, $nmJ, $sT, $mLab, $sS, $dJ }
-            elseif ([math]::Abs($dJ) -lt 1) { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합치면 {2} 매출 {3:N0}원 = 공급가액 {4:N0}원으로 같음 → 정상 (한 장에 같이 들어간 세금계산서, 참고)" -f $jg.Name, $nmJ, $mLab, $sS, $sT }
-            else { "세금계산서 '{0}'를 {1}가 나눠 가짐 → 합쳐도 공급가액 {2:N0}원이 {3} 매출 {4:N0}원과 {5:N0}원 다름 → 계산서 금액 확인(수정세금계산서 필요 여부) (전자세금계산서 금액 오류 시트)" -f $jg.Name, $nmJ, $sT, $mLab, $sS, $dJ }
+    $tnJ = "'$($jg.Name)'" + (Get-JosaKo "$($jg.Name)" '를' '을'); $nmJ2 = $nmJ + (Get-JosaKo $nmJ '가' '이')
+    $msgJ = if ([math]::Abs($dJ) -ge 1 -and $okJ) { "세금계산서 {0} {1} 나눠 가짐 → 합치면 공급가액 {2:N0}원, {3} 매출 {4:N0}원과 {5:N0}원 차이 = 원 단위 끝자리(단수) 차이 → 정상 (참고)" -f $tnJ, $nmJ2, $sT, $mLab, $sS, $dJ }
+            elseif ([math]::Abs($dJ) -lt 1) { "세금계산서 {0} {1} 나눠 가짐 → 합치면 {2} 매출 {3:N0}원 = 공급가액 {4:N0}원으로 같음 → 정상 (한 장에 같이 들어간 세금계산서, 참고)" -f $tnJ, $nmJ2, $mLab, $sS, $sT }
+            else { "세금계산서 {0} {1} 나눠 가짐 → 합쳐도 공급가액 {2:N0}원이 {3} 매출 {4:N0}원과 {5:N0}원 다름 → 계산서 금액 확인(수정세금계산서 필요 여부) (전자세금계산서 금액 오류 시트)" -f $tnJ, $nmJ2, $sT, $mLab, $sS, $dJ }
     foreach ($m in $ms) {
       $d1 = $m.Sup - $m.Sale
       if ([math]::Abs($d1) -ge 1) { $ks.Cells($m.Row, 19).Value2 = [double]$d1; $ks.Cells($m.Row, 19).Interior.Color = $(if ($okJ) { 10284031 } else { $RED }) }

@@ -80,6 +80,25 @@ try {
     }
   }
   "사유 글 '사용자' → '$Who': $($whoCnt)칸 바꿈" + $(if ($whoSkip.Count) { " / 못 바꾼 칸 $($whoSkip.Count): " + ($whoSkip -join ', ') } else { '' })
+  # 숫자가 칸보다 길어 '#####'로 보이는 칸 → 숫자가 보일 때까지 그 칸만 1씩 넓힘 (2026-12-21 사용자: 합계 숫자 13자리가 폭 12.63 칸에 안 들어가 '#####'로 보임)
+  #   숫자 길이가 칸 폭에 가까운 칸만 실제 보이는 글을 확인 (모든 칸을 다 보면 느림)
+  $wideCols = 0; $wideCells = 0
+  foreach ($wsH in @($wb.Worksheets)) {
+    if ($wsH.Visible -ne -1) { continue }
+    $urH = $wsH.UsedRange; $valsH = $urH.Value2; if (-not ($valsH -is [Array])) { continue }
+    $r0H = $urH.Row; $c0H = $urH.Column; $cwH = @{}; $grown = @{}
+    for ($rh = 1; $rh -le $valsH.GetUpperBound(0); $rh++) { for ($ch = 1; $ch -le $valsH.GetUpperBound(1); $ch++) {
+      $vh = $valsH[$rh, $ch]; if (-not ($vh -is [double])) { continue }
+      $colH = $c0H + $ch - 1; $colO = $wsH.Columns.Item($colH)
+      if (-not $cwH.ContainsKey($colH)) { $cwH[$colH] = [double]([System.__ComObject].InvokeMember('ColumnWidth', [Reflection.BindingFlags]::GetProperty, $null, $colO, $null)) }
+      if (('{0:N0}' -f [math]::Round($vh)).Length -lt $cwH[$colH] - 2.5) { continue }
+      $cellH = $wsH.Cells.Item($r0H + $rh - 1, $colH); $tryH = 0
+      while ("$($cellH.Text)" -match '^#+$' -and $tryH -lt 12) { $cwH[$colH] = $cwH[$colH] + 1; [void][System.__ComObject].InvokeMember('ColumnWidth', [Reflection.BindingFlags]::SetProperty, $null, $colO, @([double]$cwH[$colH])); $tryH++ }
+      if ($tryH) { $wideCells++; $grown[$colH] = 1 }
+    } }
+    $wideCols += $grown.Count
+  }
+  "'#####' 칸 넓힘: $($wideCols)칸 ($($wideCells)곳)"
   $wb.Worksheets.Item(1).Activate() | Out-Null
   $xl.Calculation = -4105; $xl.ScreenUpdating = $true; $wb.Save(); $wb.Close($false)
 } finally { Close-MyExcel $xl; $xl = $null }   # 엑셀 오류 종료·복원 창 방지 (2026-11-25)
