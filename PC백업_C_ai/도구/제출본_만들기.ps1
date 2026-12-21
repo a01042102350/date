@@ -74,7 +74,8 @@ try {
     foreach ($hw in $hitsW) {
       $cellW = $wsW.Cells($hw[0], $hw[1]); $fw = $cellW.Font
       if ($cellW.HasFormula) { $whoSkip += "$($wsW.Name) 시트 $($hw[0])행 (식)"; continue }
-      if (@($fw.Color, $fw.Bold, $fw.Italic, $fw.Size, $fw.Name, $fw.Underline, $fw.Strikethrough) | ? { $_ -is [DBNull] -or $null -eq $_ }) { $whoSkip += "$($wsW.Name) 시트 $($hw[0])행 (글자마다 서식이 다름)"; continue }
+      $mixedW = $false; foreach ($pw in @($fw.Color, $fw.Bold, $fw.Italic, $fw.Size, $fw.Name, $fw.Underline, $fw.Strikethrough)) { if ($null -eq $pw -or $pw -is [DBNull]) { $mixedW = $true } }
+      if ($mixedW) { $whoSkip += "$($wsW.Name) 시트 $($hw[0])행 (글자마다 서식이 다름)"; continue }
       $cellW.Value2 = [string](Convert-WhoText $hw[2]); $whoCnt++
     }
   }
@@ -91,5 +92,6 @@ $h = [regex]::Replace($h, '<div class="upload">.*?</div>', '', 'Singleline')   #
 $h = [regex]::Replace($h, "document\.getElementById\('copy'\)[^\n]*\n?", '')
 $h = [regex]::Replace($h, '\(2026-10-28 작업 [^)]*\)', '')
 $h = $h.Replace('빨간 칸 = 회계 기준과 다르거나 자료 없음(사유는 오류목록).', '빨간 칸 = 고쳐야 할 에러(사유는 오류목록). 엑셀에서 회색 = 다음 달 이월, 연한 노랑 = 참고(출하기준 금액변동).')
+$h = Convert-WhoText $h   # 엑셀에서 바꿨지만 다른 곳에서 들어온 '사용자'가 있어도 결과 페이지엔 안 남게 (2026-12-21)
 [IO.File]::WriteAllText($htmlOut, $h, (New-Object Text.UTF8Encoding $false))
 "HTML: $htmlOut (GPT 문구 남은 곳: $(([regex]::Matches($h, 'GPT')).Count))"
