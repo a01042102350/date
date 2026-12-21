@@ -349,7 +349,7 @@ const FILT=['판정','이유','구분','고객사','담당 부서','고객사(ME
 document.querySelectorAll('.tools').forEach(tool=>{
   const tb=document.getElementById(tool.dataset.table),q=tool.querySelector('input[type=search]'),only=tool.querySelector('input.only'),out=tool.querySelector('.count'),hideok=tool.querySelector('input.hideok'),okc=tool.querySelector('.okcnt'),tagfs=[...tool.querySelectorAll('input.tagf')];
   const rows=[...tb.tBodies[0].rows].filter(r=>!r.classList.contains('sep'));
-  // 열 골라 보기 (2026-11-30 사용자: 데이터가 많아 다른 사람이 보기 어려움) — 구분·고객사·라인 등 머리 칸마다 목록에서 골라 걸러 봄
+  // 열 골라 보기 — 구분·고객사·라인 등 머리 칸마다 목록에서 골라 걸러 봄
   const ths=[...tb.tHead.rows[0].cells].map(th=>th.textContent.replace(/\s*\([^)]*\)\s*$/,'').trim());const sels=[];
   ths.forEach((h,i)=>{if(!FILT.includes(h))return;const cnt={};rows.forEach(r=>{const c=r.cells[i];if(!c)return;const v=c.textContent.trim();if(v)cnt[v]=(cnt[v]||0)+1});const ks=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'ko'));if(ks.length<2||ks.length>300)return;
     const s=document.createElement('select');s.className='colf';s.dataset.i=i;s.setAttribute('aria-label',h+' 골라 보기');s.add(new Option(h+': 전체',''));ks.forEach(x=>s.add(new Option(x+' ('+cnt[x]+')',x)));s.addEventListener('change',()=>{s.classList.toggle('on',!!s.value);apply()});s.dataset.h=h;sels.push(s)});
