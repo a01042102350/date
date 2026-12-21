@@ -107,6 +107,16 @@ try {
       if ($hit0.Count -ne $rs0.Count) { throw "국내기타_지정.csv: $closeYM $($o0.거래처) 일별마감 $($o0.일별마감행)행 중 $($hit0.Count)줄만 찾음" }
       "사람이 정한 다음 달 이월: $($o0.거래처) 일별마감 $($o0.일별마감행)행"
     }
+    # 종류 '금액 고침' (2026-12-21 사용자, 월마감_반영.ps1과 같은 목록): 일별마감 한 줄 금액을 목록의 '금액'으로 (1월 현대로템 방산 81행 -9,251,388 → -9,251,387)
+    foreach ($o0 in @(Import-Csv $dEtcF -Encoding UTF8 | ? { "$($_.매출월)".Trim() -eq "$closeYM" -and "$($_.종류)" -match '금액 고침' })) {
+      $rs0 = @("$($o0.일별마감행)" -split '[;,\s]+' | ? { $_ -match '^\d+$' } | % { [int]$_ }); $kc0 = & $kNorm $o0.거래처
+      $hit0 = @($daily | ? { $rs0 -contains $_.R })
+      if ($rs0.Count -ne 1 -or $hit0.Count -ne 1) { throw "국내기타_지정.csv: $closeYM '금액 고침'은 일별마감 한 줄만 적음 ($($o0.거래처) $($o0.일별마감행)행, 찾은 줄 $($hit0.Count))" }
+      $x = $hit0[0]; if (-not ($x.Key.StartsWith($kc0) -or $kc0.StartsWith($x.Key))) { throw "국내기타_지정.csv: $closeYM 일별마감 $($x.R)행 거래처 '$($x.Cust)'가 목록의 '$($o0.거래처)'와 다름 → 일별마감 줄이 바뀌었는지 확인" }
+      $am0 = [double]("$($o0.금액)" -replace '[,\s원]', ''); $old0 = [double]$x.A; $x.A = $am0
+      $x.B = (@("금액 고침($("$($o0.정한날)".Trim())): 일별마감 $('{0:N0}' -f $old0)원 → $('{0:N0}' -f $am0)원, $("$($o0.사유)".Trim())") + @($(if ($x.B) { $x.B }))) -join ' / '
+      "사람이 정한 일별마감 금액 고침: $($o0.거래처) $($x.R)행 $('{0:N0}' -f $old0) → $('{0:N0}' -f $am0)"
+    }
   }
   # 소급 줄 맞춰 보기용 — 지난 12달 시트
   $hist = @{}   # 숫자 열쇠 → 보통 표 (ordered 는 숫자를 순번으로 읽음)
