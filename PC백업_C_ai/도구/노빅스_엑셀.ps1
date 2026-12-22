@@ -94,7 +94,10 @@ if ($mesH.Count) { $sheets = @($sheets) + @(@{ N = 'MES 수정'; H = @('월', 'N
 if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꿀 단가', '바꾼 단가로 차액', '단가 소급', '불량', '이월', '변경 완료', '메모', '작업자', '언제', '파일'); R = $hum; Money = @(6, 7, 8, 9, 10); NoTot = $true }) }
 
 $tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
-$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
+$xl = New-Object -ComObject Excel.Application
+# (2026-12-22) 새로 띄운 빈 엑셀이어야 함 — 이미 열린 엑셀 창에 붙었으면(통합 문서가 있음) 숨기기·닫기 전에 멈춤: 사용자가 열어 둔 엑셀을 건드리지 않게
+if ($xl.Workbooks.Count -gt 0) { [Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null; throw '이미 열려 있는 엑셀 창에 붙어서 멈춤 — 열어 둔 엑셀을 건드리지 않으려고 아무것도 안 했음 (엑셀을 모두 닫고 다시 실행)' }
+$xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -lt $sheets.Count) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
   for ($k = 0; $k -lt $sheets.Count; $k++) {

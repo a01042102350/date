@@ -23995,7 +23995,7 @@ select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family
                    }
                ]
 }</script>
-<script id="chkd" type="application/json">{}</script>
+<script id="chkd" type="application/json">{"202611|반품 섞임|대호기계공업㈜||||-10|-2732674":{"m":{"p":0,"b":1,"n":0,"s":0,"t":0,"l":0,"d":1},"nu":"","memo":"11/30 마이너스 3줄(일별마감 11월 시트 9·10·11행, 10개 -2,732,674원) = 불량 반품 확인, 단가 소급 아님 (12/22)","who":"재무팀","when":"2026-12-22 13:50:04","file":"노빅스_작업_재무팀_대호불량_20261222.json"}}</script>
 <script id="mesd" type="application/json">[[202601,"128","2026-01-29","국내","SNT다이내믹스㈜","PLATE,BACKING3RDCLUTCH","12267199","자동","소재",100,115150,11515000,"",0,"","","박종현","완제품","2026-01-29",null,11515000,null,null,null,null],
 [202601,"50","2026-01-30","국내","SNT다이내믹스㈜","DIAPHRAGM,CENTER","12321745","자동","소재",100,336730,33673000,"",0,"","","이수진","완제품","2026-01-30",null,33673000,null,null,null,null],
 [202601,"517","2026-01-02","국내","명화공업㈜","FRONTCOVER","12668416","자동","소재",90,107474,9672660,"",0,"","","이수진","완제품","2026-01-02",null,9672660,null,null,null,null],
@@ -29556,7 +29556,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-22 13:36';
+const MADE = '2026-12-22 13:51';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
