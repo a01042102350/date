@@ -76,7 +76,7 @@ if (Test-Path -LiteralPath $chkDir) {
     foreach ($it in @($cj.items)) { if (-not "$($it.when)") { continue }; $old = $mapH[$it.key]; if (-not $old -or "$($it.when)" -ge "$($old.it.when)") { $mapH[$it.key] = @{ it = $it; file = $cf.Name } } }
   }
   $ox = { param($v) if ([int]("0$v")) { '☑' } else { '' } }
-  foreach ($e in @($mapH.Values | sort { $_.it.ym }, { $_.it.cust })) { $it = $e.it; [void]$hum.Add(@((ML $it.ym), $it.cust, $it.pn, $it.item, $it.tool, (N $it.q), (N $it.um), (N $it.ud), (N $it.nu), (N $it.diff), (& $ox $it.m.p), (& $ox $it.m.b), (& $ox $it.m.n), (& $ox $it.m.s), (& $ox $it.m.t), (& $ox $it.m.l), (& $ox $it.m.d), $it.memo, $it.who, $it.when, $e.file)) }
+  foreach ($e in @($mapH.Values | sort { $_.it.ym }, { $_.it.cust })) { $it = $e.it; [void]$hum.Add(@((ML $it.ym), $it.cust, $it.pn, $it.item, $it.tool, (N $it.q), (N $it.um), (N $it.ud), (N $it.nu), (N $it.diff), (& $ox $it.m.p), (& $ox $it.m.b), (& $ox $it.m.n), (& $ox $it.m.d), $it.memo, $it.who, $it.when, $e.file)) }   # 같은 제품·관세·툴링비 칸은 뺌 (2026-12-22 사용자)
 }
 # ---- MES 수정 (노빅스.html MES 탭에서 고친 줄 — 같은 저장 파일의 mes 부분, 같은 줄은 가장 나중 것) ----
 $mesH = New-Object Collections.ArrayList
@@ -88,10 +88,10 @@ if (Test-Path -LiteralPath $chkDir) {
   }
   $fb = { param($v, $b) if (([int]("0$v")) -band $b) { '☑' } else { '' } }
   foreach ($e in @($mapM.Values | sort { $_.it.ym }, { [int](("$($_.it.no)" -split '-')[0]) })) { $it = $e.it; $da = $(if ($null -ne $it.a -and $null -ne $it.a0) { [double]$it.a - [double]$it.a0 } else { $null })
-    [void]$mesH.Add(@((ML $it.ym), "$($it.no)", $it.date, $it.g, $it.cust, $it.pn, $it.item, (N $it.q0), (N $it.q), (N $it.u0), (N $it.u), (N $it.a0), (N $it.a), (N $da), (& $fb $it.f 32), (& $fb $it.f 1), (& $fb $it.f 2), (& $fb $it.f 64), (& $fb $it.f 8), (& $fb $it.f 16), $(if ([int]("0$($it.d)")) { '☑' } else { '' }), $it.memo, $it.who, $it.when, $e.file)) }
+    [void]$mesH.Add(@((ML $it.ym), "$($it.no)", $it.date, $it.g, $it.cust, $it.pn, $it.item, (N $it.q0), (N $it.q), (N $it.u0), (N $it.u), (N $it.a0), (N $it.a), (N $da), (& $fb $it.f 32), (& $fb $it.f 1), (& $fb $it.f 2), $(if ([int]("0$($it.d)")) { '☑' } else { '' }), $it.memo, $it.who, $it.when, $e.file)) }
 }
-if ($mesH.Count) { $sheets = @($sheets) + @(@{ N = 'MES 수정'; H = @('월', 'NO', '출고일', '구분', '고객사', '품번', '품명', '원래 수량', '수량', '원래 단가', '단가', '원래 금액', '금액', '금액 차이', '단가 소급', '불량', '이월', '같은 제품', '관세', '툴링비', '변경 완료', '메모', '작업자', '언제', '파일'); R = $mesH; Money = @(8, 9, 10, 11, 12, 13, 14); NoTot = $true }) }
-if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꿀 단가', '바꾼 단가로 차액', '단가 소급', '불량', '이월', '같은 제품', '관세', '툴링비', '변경 완료', '메모', '작업자', '언제', '파일'); R = $hum; Money = @(6, 7, 8, 9, 10); NoTot = $true }) }
+if ($mesH.Count) { $sheets = @($sheets) + @(@{ N = 'MES 수정'; H = @('월', 'NO', '출고일', '구분', '고객사', '품번', '품명', '원래 수량', '수량', '원래 단가', '단가', '원래 금액', '금액', '금액 차이', '단가 소급', '불량', '이월', '변경 완료', '메모', '작업자', '언제', '파일'); R = $mesH; Money = @(8, 9, 10, 11, 12, 13, 14); NoTot = $true }) }
+if ($hum.Count) { $sheets = @($sheets) + @(@{ N = '사람 체크'; H = @('월', '거래처', '품번', '품명', '도구 판단', '수량', 'MES 단가', '영업 단가', '바꿀 단가', '바꾼 단가로 차액', '단가 소급', '불량', '이월', '변경 완료', '메모', '작업자', '언제', '파일'); R = $hum; Money = @(6, 7, 8, 9, 10); NoTot = $true }) }
 
 $tmp = Join-Path $env:TEMP ("노빅스_오류모음_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
 $xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
