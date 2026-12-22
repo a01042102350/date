@@ -35,7 +35,7 @@ table.nw td.tg,table.nw td.tg .small{white-space:nowrap}table.nw td.cu{max-width
 table.nw td.nm{max-width:170px;overflow:hidden;text-overflow:ellipsis}table.nw td.cut{max-width:200px;overflow:hidden;text-overflow:ellipsis}
 table.nw th{position:sticky}table.nw th .rz{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;user-select:none;z-index:2}table.nw th .rz:hover,table.nw th .rz.on{background:#7f9fd4}body.rzing,body.rzing *{cursor:col-resize!important;user-select:none!important}table.nw td.nm .small{overflow:hidden;text-overflow:ellipsis}
 table.compact .xc{display:none}table.wk input.memo{width:120px}table.wk input.nu{width:86px}
-select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;max-width:120px;cursor:pointer}select.kd.on{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}
+select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;max-width:120px;cursor:pointer}select.kd.on{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}select.dn{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;cursor:pointer}select.dn.on{background:var(--grn2);border-color:var(--grn);color:var(--grn);font-weight:700}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
 .t-price{background:var(--blue2);color:var(--blue)}.t-bad{background:var(--red2);color:var(--red)}.t-chk{background:var(--yel);color:#8a6d00}.t-ok{background:var(--grn2);color:var(--grn)}
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
@@ -29556,7 +29556,7 @@ const AMR = (a => { if (!a) return null; const ms = a.months.filter(x => inY(x.y
 const CHK = JSON.parse(document.getElementById('chkd').textContent);
 const MESD = JSON.parse(document.getElementById('mesd').textContent).filter(a => inY(a[0])), MESC = JSON.parse(document.getElementById('mesc').textContent);
 const OVSD = JSON.parse(document.getElementById('ovsd').textContent || '[]');   // 해외 대조 자료 (2026-12-18)
-const MADE = '2026-12-22 13:08';
+const MADE = '2026-12-22 13:22';
 (() => {
   const yb = document.getElementById('yrs');
   yb.innerHTML = YRS.map(y => { const has = DALL.some(m => Math.floor(m.ym / 100) === y); return `<button data-y="${y}" class="${y === SELY ? 'on' : ''}${has ? '' : ' empty'}" title="${has ? y + '년 달들 보기' : y + '년 자료 아직 없음 — 달 폴더를 넣고 노빅스_전체.ps1을 돌리면 나옴'}">${y}년</button>`; }).join('');
@@ -29745,7 +29745,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
    <button class="btn" id="wk_cols" title="MES NO · 일별마감 행 · 언제">칸 더 보기 ▸</button>
    <button class="btn" id="wk_save" style="font-weight:700">전부 저장</button><button class="btn" id="wk_done" style="font-weight:700;border-color:var(--grn);color:var(--grn)">변경 완료 내용 <span id="wk_dn" class="tag t-ok">0</span></button><button class="btn" id="wk_reset" title="이 PC 브라우저에만 기억된 것(전부 저장 안 한 것 포함)을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="wk_n"></span></div>
   <div id="wk_panel" class="box" style="display:none;border:2px solid var(--grn)"></div>
-  <div class="tw"><table class="wk nw compact" id="wk_tbl"><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th><th>구분 (눌러서 고르기)</th><th class="c">변경 완료</th><th>메모</th><th>담당자</th><th>내용</th><th class="xc">MES NO</th><th class="xc">일별마감 행</th><th class="xc">언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
+  <div class="tw"><table class="wk nw compact" id="wk_tbl"><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>도구 판단</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th>바꿀 단가 (적는 칸)</th><th class="n">바꾼 단가로 차액</th><th>구분 (눌러서 고르기)</th><th class="c">변경 완료 (눌러서 고르기)</th><th>메모</th><th>담당자</th><th>내용</th><th class="xc">MES NO</th><th class="xc">일별마감 행</th><th class="xc">언제</th></tr></thead><tbody id="wk_b"></tbody></table></div>`;
   el.appendChild(box);
   const $ = id => box.querySelector('#' + id), tb = $('wk_b');
   $('wk_who').value = '재무팀';
@@ -29754,10 +29754,12 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   // 네모 칸 6개 → '구분' 고르기 칸 하나 (2026-12-18 사용자: 네모 칸 체크하고 옆으로 가서 확인하기 힘들다 → 눌러서 목록에서 고르기). 저장 모양(m.p·b·n·s·t·l)은 그대로
   const KD = MK.filter(([k]) => k !== 'd');
   const kdSel = m => { const on = KD.filter(([k]) => m[k]), multi = on.length > 1; return `<select class="kd${on.length ? ' on' : ''}"><option value="">— 고르기 —</option>${multi ? `<option value="*" selected>${esc(on.map(([, h]) => h).join('·'))}</option>` : ''}${KD.map(([k, h]) => `<option value="${k}"${!multi && m[k] ? ' selected' : ''}>${h}</option>`).join('')}</select>`; };
+  // 변경 완료도 고르기 칸 (2026-12-22 사용자: "스크롤로 하기로 했잖아" — 12/18 구분처럼 네모 칸 대신 눌러서 고르기). 저장 모양(m.d = 0/1)은 그대로
+  const dnSel = (on, attr) => `<select class="dn${on ? ' on' : ''}" ${attr} title="다 끝낸 줄은 '변경 완료'를 고르세요 (다시 '— 아직 —'을 고르면 풀림)"><option value="">— 아직 —</option><option value="1"${on ? ' selected' : ''}>변경 완료</option></select>`;
   let view = [];
   function rowHtml(r, i) {
     const s = st(r), c = s.c, df = diffOf(r, c), uDiff = r.uM !== null && r.uD !== null && Math.abs(r.uM - r.uD) > 0.004;
-    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${kdSel(c.m)}</td><td class="cb"><input type="checkbox" data-m="d" ${c.m.d ? 'checked' : ''}></td><td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="담당자" style="width:90px"></td><td class="why small"><div class="cl2" title="${esc(r.desc)}">${esc(r.desc)}</div></td><td class="xc">${esc(r.mesNo)}</td><td class="xc">${esc(r.dayRows)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
+    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${kdSel(c.m)}</td><td class="cb">${dnSel(c.m.d, 'data-m="d"')}</td><td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="담당자" style="width:90px"></td><td class="why small"><div class="cl2" title="${esc(r.desc)}">${esc(r.desc)}</div></td><td class="xc">${esc(r.mesNo)}</td><td class="xc">${esc(r.dayRows)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
   }
   function draw() {
     const m = $('wk_m').value, cu = $('wk_c').value, tt = $('wk_t').value, sv = $('wk_s').value, q = $('wk_q').value.trim().toLowerCase();
@@ -29771,7 +29773,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     const tot = rows.reduce((s, r) => s + (diffOf(r, cur(r)) || 0), 0);
     const kinds = c => MK.filter(([k]) => k !== 'd' && c.m[k]).map(([, h]) => h).join(' · ');
     P.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">변경 완료 내용 — ${rows.length}줄</b><span class="cnt">바꾼 단가로 차액 합계 <b class="${tot < 0 ? 'neg' : ''}">${won(tot)}원</b></span><button class="btn" id="wk_pcsv">엑셀로 받기 (CSV)</button><button class="btn" id="wk_pclose">닫기</button></div>
-     <div class="tw" style="margin-top:8px;max-height:60vh"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>구분 (사람이 체크)</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th class="n">바꾼 단가</th><th class="n">차액</th><th>메모</th><th>담당자</th><th>언제</th></tr></thead><tbody>${rows.map(r => { const c = cur(r), df = diffOf(r, c); return `<tr><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td>${esc(kinds(c) || r.tool)}${kinds(c) && kinds(c) !== r.tool ? `<div class="small muted">도구: ${esc(r.tool)}</div>` : ''}</td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : num2(r.uD)}</td><td class="n"><b>${c.nu === '' ? '' : num2(Number(c.nu))}</b></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${esc(c.memo)}</td><td>${esc(c.who)}</td><td class="small muted">${esc(c.when)}</td></tr>`; }).join('') || '<tr><td colspan="13" class="muted">아직 변경 완료한 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
+     <div class="tw" style="margin-top:8px;max-height:60vh"><table><thead><tr><th>월</th><th>거래처</th><th>품번</th><th>품명</th><th>구분 (사람이 고름)</th><th class="n">수량</th><th class="n">MES 단가</th><th class="n">영업 단가</th><th class="n">바꾼 단가</th><th class="n">차액</th><th>메모</th><th>담당자</th><th>언제</th></tr></thead><tbody>${rows.map(r => { const c = cur(r), df = diffOf(r, c); return `<tr><td>${mlab(r.ym)}</td><td>${esc(r.cust)}</td><td>${esc(r.pn)}</td><td>${esc(r.item)}</td><td>${esc(kinds(c) || r.tool)}${kinds(c) && kinds(c) !== r.tool ? `<div class="small muted">도구: ${esc(r.tool)}</div>` : ''}</td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : num2(r.uD)}</td><td class="n"><b>${c.nu === '' ? '' : num2(Number(c.nu))}</b></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${esc(c.memo)}</td><td>${esc(c.who)}</td><td class="small muted">${esc(c.when)}</td></tr>`; }).join('') || '<tr><td colspan="13" class="muted">아직 변경 완료한 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
     P.querySelector('#wk_pclose').onclick = () => { P.style.display = 'none'; };
     P.querySelector('#wk_pcsv').onclick = () => {
       const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
@@ -29780,13 +29782,13 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     };
   }
   function count() { const d = all.filter(r => st(r).done).length, u = all.filter(r => st(r).unsaved).length, g = all.filter(r => st(r).changed).length; $('wk_dn').textContent = d; $('wk_n').textContent = `${view.length}줄 보임 · 변경 완료 ${d}/${all.length} · 수정한 줄 ${g} · 저장 안 한 줄 ${u}`; panel(); card(); }
-  function card() {   // 맨 위 '변경 완료' 상자 — 변경 완료에 체크하면 바로 올라감
+  function card() {   // 맨 위 '변경 완료' 상자 — 변경 완료를 고르면 바로 올라감
     const C = document.getElementById('wk_card'); if (!C) return;
     const rows = all.filter(r => st(r).done), tot = rows.reduce((s, r) => s + (diffOf(r, cur(r)) || 0), 0), by = {};
     rows.forEach(r => { by[r.tool] = (by[r.tool] || 0) + 1; });
     C.className = 'card' + (rows.length ? ' grn' : '');
     C.querySelector('.v').innerHTML = `${rows.length}줄${rows.length ? ` · <span class="${tot < 0 ? 'neg' : ''}">${won(tot)}원</span>` : ''}`;
-    C.querySelector('.s').innerHTML = rows.length ? `바꾼 단가로 차액 합계 · ${Object.entries(by).map(([k, n]) => esc(k) + ' ' + n + '줄').join(' · ')}<br>남은 줄 ${all.length - rows.length} / ${all.length}` : `아직 없음 — 작업표에서 변경 완료에 체크하면 여기 올라갑니다 (전체 ${all.length}줄)`;
+    C.querySelector('.s').innerHTML = rows.length ? `바꾼 단가로 차액 합계 · ${Object.entries(by).map(([k, n]) => esc(k) + ' ' + n + '줄').join(' · ')}<br>남은 줄 ${all.length - rows.length} / ${all.length}` : `아직 없음 — 작업표에서 변경 완료를 고르면 여기 올라갑니다 (전체 ${all.length}줄)`;
   }
   { const C = document.getElementById('wk_card'); if (C) C.onclick = () => { const P = $('wk_panel'); P.style.display = 'block'; panel(); P.scrollIntoView({behavior: 'smooth', block: 'start'}); }; }
   const mbOn = () => box.querySelectorAll('button.wkm').forEach(b => { const on = b.dataset.wm === $('wk_m').value; b.style.background = on ? 'var(--blue)' : ''; b.style.color = on ? '#fff' : ''; });   // 달 버튼: 누른 달만 보이고 파랗게
@@ -29799,12 +29801,12 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   const stamp = () => { const now = new Date(), pad = n => String(n).padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`; };
   function edit(tr) {
     const r = view[+tr.dataset.i], m = {}, kv = tr.querySelector('select.kd').value, pm = cur(r).m;   // '*' = 예전에 여러 개 체크해 둔 것 → 그대로 둠
-    KD.forEach(([k]) => { m[k] = kv === '*' ? (pm[k] ? 1 : 0) : (kv === k ? 1 : 0); }); m.d = tr.querySelector('input[data-m=d]').checked ? 1 : 0;
+    KD.forEach(([k]) => { m[k] = kv === '*' ? (pm[k] ? 1 : 0) : (kv === k ? 1 : 0); }); m.d = tr.querySelector('select[data-m=d]').value === '1' ? 1 : 0;
     const nuS = tr.querySelector('input.nu').value.replace(/[,\s원]/g, ''), nu = nuS === '' || isNaN(Number(nuS)) ? '' : Number(nuS);
     const prevWho = cur(r).who || '', top = $('wk_who').value.trim(); let who = tr.querySelector('input.who').value.trim(); if (!who || (who === prevWho && top)) who = top || who;   // 고친 사람 = 지금 작업자 (칸에 다른 이름을 직접 적으면 그 이름)
     const nv = {m, nu, memo: tr.querySelector('input.memo').value.trim(), who, when: stamp()}, prev = cur(r);
     if (same(nv, base(r))) delete loc[r.key]; else loc[r.key] = nv;
-    if (window.MS) MS.fromWork(r, prev, cur(r));   // MES 탭도 같이 바뀜 (바꿀 단가 → MES 단가, 불량·이월·같은 제품·변경 완료 → MES 네모 칸)
+    if (window.MS) MS.fromWork(r, prev, cur(r));   // MES 탭도 같이 바뀜 (바꿀 단가 → MES 단가, 단가 소급·불량·이월 → MES 판단 칸, 변경 완료 → MES 변경 완료 칸)
     keep(); const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, +tr.dataset.i); tr.replaceWith(tmp.firstElementChild); count();   // (2026-12-22: 12/21 자동 저장을 되돌릴 때 남은 자동 저장 부르기(autoSave)를 뺌 — 없는 이름이라 바꿀 때마다 뒤에서 오류가 났음, 저장은 [전부 저장])
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
@@ -29893,7 +29895,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
    <input id="ms_q" placeholder="찾기 (고객사·품번·품명·Lot·NO·메모)">
    <button class="btn" id="ms_cols" title="국내·해외·품목구분·라인구분·가공구분·출고Lot·BL날짜·라인별 금액 6칸·월마감 판정·언제">칸 더 보기 ▸</button>
    <button class="btn" id="ms_save" style="font-weight:700">전부 저장</button><button class="btn" id="ms_reset" title="이 PC 브라우저에만 기억된 MES 고친 것을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="ms_n"></span></div>
-  <div class="tw"><table class="wk nw compact" id="ms_tbl"><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>고객사</th><th>품번</th><th>품명</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>틀린 것 (작업표)</th><th>판단 (눌러서 고르기)</th><th class="c">변경 완료</th><th>메모</th><th>담당자</th><th class="xc">국내·해외</th><th class="xc">품목구분</th><th class="xc">라인구분</th><th class="xc">가공구분</th><th class="xc">출고Lot</th><th class="xc">BL날짜</th>${SIX.map(h => `<th class="n xc">${h}</th>`).join('')}<th class="xc">월마감 판정</th><th class="xc">언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
+  <div class="tw"><table class="wk nw compact" id="ms_tbl"><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>고객사</th><th>품번</th><th>품명</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>틀린 것 (작업표)</th><th>판단 (눌러서 고르기)</th><th class="c">변경 완료 (눌러서 고르기)</th><th>메모</th><th>담당자</th><th class="xc">국내·해외</th><th class="xc">품목구분</th><th class="xc">라인구분</th><th class="xc">가공구분</th><th class="xc">출고Lot</th><th class="xc">BL날짜</th>${SIX.map(h => `<th class="n xc">${h}</th>`).join('')}<th class="xc">월마감 판정</th><th class="xc">언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
   <div id="ms_more" style="margin:8px 0"></div>`;
   const $ = id => el.querySelector('#' + id), tb = $('ms_b');
   $('ms_who').value = '재무팀';
@@ -29902,6 +29904,8 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   // 네모 칸 6개 → 고르기 칸 하나 (2026-12-18 사용자, 작업표와 같음). 저장 모양(f 비트)은 그대로, 고르기 칸에 없는 비트(예전 반품 4)는 건드리지 않음
   const FB = FL.reduce((s, [, b]) => s | b, 0);
   const kdSelM = f => { const on = FL.filter(([, b]) => f & b), multi = on.length > 1; return `<select class="kd${on.length ? ' on' : ''}"><option value="">— 고르기 —</option>${multi ? `<option value="*" selected>${esc(on.map(([h]) => h).join('·'))}</option>` : ''}${FL.map(([h, b]) => `<option value="${b}"${!multi && (f & b) ? ' selected' : ''}>${h}</option>`).join('')}</select>`; };
+  // 변경 완료도 고르기 칸 (2026-12-22 사용자, 작업표와 같음). 저장 모양(d = 0/1)은 그대로
+  const dnSel = (on, attr) => `<select class="dn${on ? ' on' : ''}" ${attr} title="다 끝낸 줄은 '변경 완료'를 고르세요 (다시 '— 아직 —'을 고르면 풀림)"><option value="">— 아직 —</option><option value="1"${on ? ' selected' : ''}>변경 완료</option></select>`;
   function rowHtml(r, i) {
     const s = st(r), c = s.c, a = amt(r, c), L = links(r);
     // 한 줄로 (2026-12-18): [단가 소급] 영업 133,759 — 일부 수량만 다른 줄은 '일부만'(마우스를 올리면 설명)
@@ -29912,7 +29916,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       + `<td class="n"><input class="mq" inputmode="decimal" value="${fmt(c.q)}" style="width:62px;text-align:right">${c.q !== r.q0 ? `<div class="small muted">원래 ${fmt(r.q0) || '빈칸'}</div>` : ''}</td>`
       + `<td class="n"><input class="mu" inputmode="decimal" value="${fmt(c.u)}" style="width:88px;text-align:right">${c.u !== r.u0 ? `<div class="small muted">원래 ${fmt(r.u0) || '빈칸'}</div>` : ''}</td>`
       + `<td class="n">${a === null ? '' : won(a)}${a !== r.a0 ? `<div class="small muted">원래 ${r.a0 === null ? '빈칸' : won(r.a0)}</div>` : ''}</td><td class="tg">${tags}</td>`
-      + `<td>${kdSelM(c.f | 0)}</td><td class="cb"><input type="checkbox" data-d="1" ${c.d ? 'checked' : ''}></td>`
+      + `<td>${kdSelM(c.f | 0)}</td><td class="cb">${dnSel(c.d, 'data-d="1"')}</td>`
       + `<td><input class="memo" value="${esc(c.memo || '')}" placeholder="메모"></td><td><input class="who" value="${esc(c.who || '')}" placeholder="담당자" style="width:72px"></td>`
       + `<td class="xc">${esc(r.g)}</td><td class="xc">${esc(r.kind)}</td><td class="xc">${esc(r.line)}</td><td class="xc">${esc(r.proc)}</td><td class="xc">${esc(r.lot)}</td><td class="xc">${esc(r.bl)}</td>`
       + (() => { const sx = sixOf(r, a); return sx.map((v, k) => `<td class="n xc">${v === null || v === undefined ? '' : won(v)}${v !== r.six[k] && r.six[k] !== null ? `<div class="small muted">원래 ${won(r.six[k])}</div>` : ''}</td>`).join(''); })()
@@ -29963,7 +29967,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     const r = view[+tr.dataset.i], prev = cur(r);
     let q = num(tr.querySelector('input.mq').value), u = num(tr.querySelector('input.mu').value); if (q === undefined) q = prev.q; if (u === undefined) u = prev.u;
     const kv = tr.querySelector('select.kd').value, f = kv === '*' ? (prev.f | 0) : (((prev.f | 0) & ~FB) | (kv ? +kv : 0));
-    const d = tr.querySelector('input[data-d]').checked ? 1 : 0;
+    const d = tr.querySelector('select[data-d]').value === '1' ? 1 : 0;
     const top = $('ms_who').value.trim(); let who = tr.querySelector('input.who').value.trim(); if (!who || (who === (prev.who || '') && top)) who = top || who;   // 고친 사람 = 지금 작업자
     const nv = {q, u, f, d, memo: tr.querySelector('input.memo').value.trim(), who, when: WK.stamp()};
     if (same(nv, base(r))) delete loc[r.key]; else loc[r.key] = nv;
@@ -30297,8 +30301,8 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 <li><b>엑셀로 받기</b>를 누르면 지금 보이는 줄만 엑셀(CSV)로 받습니다 — 노빅스에 올리거나 보고서에 붙일 때 씁니다.</li>
 <li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
 <li><b>칸 폭</b> = 표 제목 칸(출고일·고객사·품명 등) 오른쪽 경계를 마우스로 끌면 줄였다 늘였다 할 수 있음. 경계를 두 번 누르면 원래 폭. 정한 폭은 그 PC 브라우저에 기억됨. 긴 글자는 '…'로 줄고, 마우스를 올리면 전체가 보임.</li>
-<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부(달별 결과 페이지의 MES 표). 수량·단가를 고치면 금액이 다시 계산되고, 판단 칸(눌러서 단가 소급·불량·이월 중 고르기 — 불량 반품도 '불량')·변경 완료 네모 칸·메모·담당자를 남길 수 있음. 작업표에 걸린 줄(틀린 것)은 왼쪽 빨간 선. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
-<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(눌러서 단가 소급·불량·이월 중 고르기 — 불량 반품도 '불량')·변경 완료 네모 칸·바꿀 단가·메모·담당자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>을 누르면 묻지 않고 '내려받기' 폴더에 '노빅스_작업_재무팀.json'으로 바로 저장(화면 아래 알림). 동기화 도구가 10분 안에 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 담당자는 처음엔 '재무팀'.</li>
+<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부(달별 결과 페이지의 MES 표). 수량·단가를 고치면 금액이 다시 계산되고, 판단 칸(눌러서 단가 소급·불량·이월 중 고르기 — 불량 반품도 '불량')·변경 완료(눌러서 '변경 완료' 고르기)·메모·담당자를 남길 수 있음. 작업표에 걸린 줄(틀린 것)은 왼쪽 빨간 선. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
+<li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(눌러서 단가 소급·불량·이월 중 고르기 — 불량 반품도 '불량')·변경 완료(눌러서 '변경 완료' 고르기)·바꿀 단가·메모·담당자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>을 누르면 묻지 않고 '내려받기' 폴더에 '노빅스_작업_재무팀.json'으로 바로 저장(화면 아래 알림). 동기화 도구가 10분 안에 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 담당자는 처음엔 '재무팀'.</li>
 <li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
 <li>새 달이 끝나면 '노빅스_전체.ps1 -YM YYYYMM'을 한 번 실행하면 이 페이지가 다시 만들어집니다.</li></ol></div>
 <h2>말 풀이</h2><div class="box"><ul>
