@@ -157,6 +157,8 @@ table.nw td.nm{max-width:170px;overflow:hidden;text-overflow:ellipsis}table.nw t
 table.nw th{position:sticky}table.nw th .rz{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;user-select:none;z-index:2}table.nw th .rz:hover,table.nw th .rz.on{background:#7f9fd4}body.rzing,body.rzing *{cursor:col-resize!important;user-select:none!important}table.nw td.nm .small{overflow:hidden;text-overflow:ellipsis}
 table.compact .xc{display:none}table.wk input.memo{width:120px}table.wk input.nu{width:86px}
 select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;max-width:120px;cursor:pointer}select.kd.on{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}select.dn{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;cursor:pointer}select.dn.on{background:var(--grn2);border-color:var(--grn);color:var(--grn);font-weight:700}
+input.memo{cursor:pointer;text-overflow:ellipsis}#memo_pop{position:fixed;z-index:9000;display:none;box-sizing:border-box;background:#fffdf0;border:1px solid #d9c98a;border-radius:9px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:9px 11px 10px}#memo_pop .mp-h{display:flex;gap:8px;align-items:baseline;margin-bottom:6px;font-size:13.5px}#memo_pop .mp-w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#memo_pop textarea{display:block;width:100%;box-sizing:border-box;resize:none;overflow-y:auto;font-family:inherit;font-size:14px;line-height:1.6;padding:7px 9px;border:1px solid #d9c98a;border-radius:6px;background:#fff;color:var(--ink)}#memo_pop textarea:focus{outline:2px solid var(--blue2);border-color:var(--blue)}#memo_pop .mp-f{display:flex;gap:6px;align-items:center;margin-top:7px}#memo_pop .mp-f .small{margin-right:auto}#memo_pop .mp-ok{font-weight:700}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
 .t-price{background:var(--blue2);color:var(--blue)}.t-bad{background:var(--red2);color:var(--red)}.t-chk{background:var(--yel);color:#8a6d00}.t-ok{background:var(--grn2);color:var(--grn)}
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
@@ -404,7 +406,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   let view = [];
   function rowHtml(r, i) {
     const s = st(r), c = s.c, df = diffOf(r, c), uDiff = r.uM !== null && r.uD !== null && Math.abs(r.uM - r.uD) > 0.004;
-    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${kdSel(c.m)}</td><td class="cb">${dnSel(c.m.d, 'data-m="d"')}</td><td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="담당자" style="width:90px"></td><td class="why small"><div class="cl2" title="${esc(r.desc)}">${esc(r.desc)}</div></td><td class="xc">${esc(r.mesNo)}</td><td class="xc">${esc(r.dayRows)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
+    return `<tr data-i="${i}" data-k="${esc(r.key)}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"><td>${mlab(r.ym)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td><span class="tag ${tagOf(r.tool)}">${esc(r.tool)}</span></td><td class="n">${r.qq === null ? '' : num2(r.qq)}</td><td class="n">${r.uM === null ? '' : num2(r.uM)}</td><td class="n">${r.uD === null ? '' : (uDiff ? '<b>' + num2(r.uD) + '</b>' : num2(r.uD))}</td><td><input class="nu" inputmode="decimal" value="${esc(c.nu === '' ? '' : num2(Number(c.nu)))}" placeholder="단가"></td><td class="${df === null ? '' : cls(df)}">${df === null ? '' : won(df)}</td><td>${kdSel(c.m)}</td><td class="cb">${dnSel(c.m.d, 'data-m="d"')}</td><td><input class="memo" value="${esc(c.memo)}" placeholder="메모"></td><td><input class="who" value="${esc(c.who)}" placeholder="담당자" style="width:90px"></td><td class="why small"><div class="cl2" title="${esc(r.desc)}">${esc(r.desc)}</div></td><td class="xc">${esc(r.mesNo)}</td><td class="xc">${esc(r.dayRows)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
   }
   function draw() {
     const m = $('wk_m').value, cu = $('wk_c').value, tt = $('wk_t').value, sv = $('wk_s').value, q = $('wk_q').value.trim().toLowerCase();
@@ -557,7 +559,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     const tags = L.map(w => `<span class="tag ${tagOf(w.tool)}" title="${esc(w.desc || '')}">${esc(w.tool)}</span>${w.tool === '단가 소급' && w.uD !== null ? ` <span class="small muted">영업 ${num2(w.uD)}</span>${full(w) ? '' : ` <b class="small" title="${num2(mesQ(w))}개 중 ${num2(Math.abs(w.qq || 0))}개만 단가가 다름 — MES 단가는 직접 판단해서 고치세요">일부만</b>`}` : ''}`).join('<br>');
     const red = L.length && !s.done && !s.changed ? ' style="box-shadow:inset 3px 0 0 #c0392b"' : '';
     // 칸 순서 (2026-12-18 사용자: 옆으로 가는 줄이 너무 길다) = 일할 때 보는 칸 먼저(…금액 · 틀린 것 · 판단 · 변경 완료 · 메모 · 작업자), 나머지(class xc)는 '칸 더 보기'를 눌러야 보임
-    return `<tr data-i="${i}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"${red}><td>${mlab(r.ym)}</td><td>${esc(r.no)}</td><td>${esc(r.date)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}${r.mmemo ? ' / MES 메모: ' + esc(r.mmemo) : ''}">${esc(r.item)}${r.mmemo ? `<div class="small muted">MES 메모: ${esc(r.mmemo)}</div>` : ''}</td>`
+    return `<tr data-i="${i}" data-k="${esc(r.key)}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"${red}><td>${mlab(r.ym)}</td><td>${esc(r.no)}</td><td>${esc(r.date)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}${r.mmemo ? ' / MES 메모: ' + esc(r.mmemo) : ''}">${esc(r.item)}${r.mmemo ? `<div class="small muted">MES 메모: ${esc(r.mmemo)}</div>` : ''}</td>`
       + `<td class="n"><input class="mq" inputmode="decimal" value="${fmt(c.q)}" style="width:62px;text-align:right">${c.q !== r.q0 ? `<div class="small muted">원래 ${fmt(r.q0) || '빈칸'}</div>` : ''}</td>`
       + `<td class="n"><input class="mu" inputmode="decimal" value="${fmt(c.u)}" style="width:88px;text-align:right">${c.u !== r.u0 ? `<div class="small muted">원래 ${fmt(r.u0) || '빈칸'}</div>` : ''}</td>`
       + `<td class="n">${a === null ? '' : won(a)}${a !== r.a0 ? `<div class="small muted">원래 ${r.a0 === null ? '빈칸' : won(r.a0)}</div>` : ''}</td><td class="tg">${tags}</td>`
@@ -988,6 +990,53 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
   document.addEventListener('mouseup', () => { if (!drag) return; drag.h.classList.remove('on'); document.body.classList.remove('rzing'); drag = null; try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) {} });
   document.addEventListener('dblclick', e => { const h = e.target.closest('th .rz'); if (!h) return; const th = h.parentElement, tk = th.closest('table').dataset.tk; if (W[tk]) { delete W[tk][hk(th)]; try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) {} css(); } });
   document.addEventListener('click', e => { if (e.target.closest('th .rz')) { e.preventDefault(); e.stopPropagation(); } }, true);
+})();
+// ---------- 메모 창 (2026-12-23 사용자: 메모가 길면 칸 안에서 옆으로 넘기며 읽어야 해서 힘듦 → 메모를 누르면 메모장 같은 작은 창에 전체가 보이게) ----------
+//   작업표·MES 탭의 메모 칸을 누르면 그 칸 바로 아래(자리가 없으면 위)에 작은 창: 메모 전체가 줄 바꿔 보이고, 그 자리에서 고칠 수도 있음
+//   [확인]·Enter = 넣고 닫기 (창 밖을 누르거나 표를 굴려도 넣고 닫음) / [취소]·Esc = 안 바꾸고 닫기 / 창이 열린 채 다른 줄 메모를 누르면 그 줄 메모로 바뀜
+//   넣을 때는 메모 칸 값을 바꾸고 'change'를 보내 원래 고치기(edit)를 그대로 탐 → 저장 모양·담당자·언제·MES 탭 연결은 전과 같음
+//   메모는 한 줄 글: 칸이 한 줄이라 줄 바꿈이 들어가면 다른 칸을 고칠 때 메모가 몰래 바뀜 → 붙여 넣은 줄 바꿈은 띄어쓰기로. 한글을 쓰는 중 Enter는 글자 확정만
+(() => {
+  const SEL = '#wk_b input.memo, #ms_b input.memo';
+  let pop = null, ta = null, on = null, t0 = 0;   // on = 지금 연 메모 칸 {inp, tbId, k}
+  const labOf = (tr, tbId) => { const t = j => ((tr.cells[j] || {}).textContent || '').trim(); return (tbId === 'ms_b' ? [t(0), t(1) && 'NO ' + t(1), t(3), t(4)] : [t(0), t(1), t(2), t(5) && t(5) + '개']).filter(Boolean).join(' · '); };
+  const find = (tbId, k) => { const tb = document.getElementById(tbId), tr = tb && [...tb.querySelectorAll('tr[data-k]')].find(x => x.dataset.k === k); return tr ? tr.querySelector('input.memo') : null; };
+  function make() {
+    pop = document.createElement('div'); pop.id = 'memo_pop';
+    pop.innerHTML = '<div class="mp-h"><b>메모</b><span class="mp-w small muted"></span></div><textarea spellcheck="false" placeholder="메모를 적으세요"></textarea>'
+      + '<div class="mp-f"><span class="small muted">Enter = 확인 · Esc = 취소</span><button class="btn mp-ok" type="button">확인</button><button class="btn mp-no" type="button">취소</button></div>';
+    document.body.appendChild(pop); ta = pop.querySelector('textarea');
+    pop.querySelector('.mp-ok').onclick = () => closeMemo(true, true);
+    pop.querySelector('.mp-no').onclick = () => closeMemo(false, true);
+    ta.addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); closeMemo(true, true); } else if (e.key === 'Escape') { e.preventDefault(); closeMemo(false, true); } });
+    ta.addEventListener('input', place);
+  }
+  function place() {   // 창 폭·높이(글 길이에 맞춤, 길면 창 안에서 굴림)와 자리
+    if (!on) return; const r = on.inp.getBoundingClientRect(), W = innerWidth, H = innerHeight, w = Math.min(460, W - 16);
+    pop.style.width = w + 'px'; ta.style.height = 'auto'; ta.style.height = Math.min(Math.max(ta.scrollHeight + 2, 82), 300) + 'px';
+    const h = pop.offsetHeight; let y = r.bottom + 4; if (y + h > H - 8 && r.top - h - 4 >= 8) y = r.top - h - 4;   // 아래 자리가 모자라면 칸 위로
+    pop.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(y, H - h - 8)) + 'px';
+  }
+  function openMemo(inp) {
+    const tr = inp.closest('tr[data-k]'), tb = inp.closest('tbody'); if (!tr || !tb) return;
+    const tbId = tb.id, k = tr.dataset.k;
+    if (on) { closeMemo(true, false); if (!inp.isConnected) { inp = find(tbId, k); if (!inp) return; } }   // 앞 메모를 넣으며 표를 다시 그렸으면(MES 탭) 같은 줄 칸을 다시 찾음
+    if (!pop) make();
+    on = {inp, tbId, k}; t0 = Date.now();
+    pop.querySelector('.mp-w').textContent = labOf(inp.closest('tr'), tbId);
+    ta.value = inp.value; pop.style.display = 'block'; place();
+    ta.focus({preventScroll: true}); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function closeMemo(apply, back) {
+    if (!on) return; const {inp, tbId, k} = on; on = null; pop.style.display = 'none';
+    const v = ta.value.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+    if (apply && inp.isConnected && v !== inp.value.trim()) { inp.value = v; inp.dispatchEvent(new Event('change', {bubbles: true})); }   // → 표의 원래 고치기(edit)
+    if (back) { const x = inp.isConnected ? inp : find(tbId, k); if (x) x.focus({preventScroll: true}); }
+  }
+  document.addEventListener('click', e => { const inp = e.target.closest && e.target.closest(SEL); if (!inp) return; if (on && on.inp === inp) { ta.focus(); return; } openMemo(inp); });
+  document.addEventListener('mousedown', e => { if (!on || pop.contains(e.target) || (e.target.closest && e.target.closest(SEL))) return; closeMemo(true, false); }, true);   // 창 밖을 누르면 넣고 닫음
+  document.addEventListener('scroll', e => { if (!on || pop.contains(e.target) || Date.now() - t0 < 400) return; closeMemo(true, false); }, true);   // 표·화면을 굴리면 넣고 닫음 (창이 줄을 따라가지 않으므로)
+  addEventListener('resize', () => { if (on) place(); });
 })();
 show((location.hash || '#mes').slice(1) || 'mes');   // 첫 화면 = 맨 앞 탭 MES (2026-12-18 사용자: 매출액과 자리 바꿈, 전엔 매출액)
 </script></body></html>
