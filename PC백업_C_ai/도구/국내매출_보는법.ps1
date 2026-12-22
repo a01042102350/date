@@ -19,7 +19,7 @@ $Y = [int](@($AJ.months | ? { -not $_.partial } | % { [math]::Floor([int]$_.ym /
 foreach ($x in @($AJ.months | ? { -not $_.partial -and [math]::Floor([int]$_.ym / 100) -eq $Y })) {
   $mj = [IO.File]::ReadAllText((Join-Path $Root "$($x.ym)\MES_영업_대조.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
   $v = [ordered]@{ sale = [double]$mj.saleDom; atl = [double]$atl[[int]$x.ym]; shin = 0.0; stx = 0.0; almek = 0.0; adv = 0.0; ded = 0.0; one = 0.0 }
-  if ([math]::Abs($v.sale + $v.atl - [double]$x.dom.ours) -ge 0.5) { throw "$($x.m)월: 영업 + 아트라스 ≠ 모아보기 국내매출" }
+  if ([math]::Abs($v.sale + $v.atl - [double]$x.dom.ours) -ge 0.5) { throw "$($x.m)월: 영업 + 아트라스 ≠ 매출 마감 국내매출" }
   foreach ($w in $x.dom.why) {
     if ($w.red) { throw "$($x.m)월에 설명 안 된 차이가 있음 — 먼저 확인" }
     $k = switch -regex ($w.kind) { '^장부' { 'stx' } '^기타매출' { if ($w.cust -match '신우텍') { 'shin' } elseif ($w.cust -match '알멕') { 'almek' } else { throw "새 종류 기타매출: $($w.cust)" } } '^선급금 공제' { 'ded' } '^선급금$' { 'adv' } '^세금계산서' { 'one' } default { throw "새 이유 종류: $($w.kind) ($($w.cust))" } }
@@ -32,7 +32,10 @@ $amrT = [double](($rowsM | measure Amr -Sum).Sum)
 $mFrom = $rowsM[0].M; $mTo = $rowsM[-1].M
 
 $tmp = Join-Path $env:TEMP ("국내매출_보는법_{0}.xlsx" -f (Get-Date -Format 'HHmmss'))
-$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false
+$xl = New-Object -ComObject Excel.Application
+# (2026-12-23, 노빅스_엑셀.ps1과 같은 안전장치) 새로 띄운 빈 엑셀이어야 함 — 이미 열린 엑셀 창에 붙었으면(통합 문서가 있음) 숨기기·닫기 전에 멈춤: 사용자가 열어 둔 엑셀을 건드리지 않게
+if ($xl.Workbooks.Count -gt 0) { [Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null; throw '이미 열려 있는 엑셀 창에 붙어서 멈춤 — 열어 둔 엑셀을 건드리지 않으려고 아무것도 안 했음 (엑셀을 모두 닫고 다시 실행)' }
+$xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
   $wb = $xl.Workbooks.Add(); while ($wb.Worksheets.Count -lt 2) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
   foreach ($s in $wb.Worksheets) { $s.Cells.Font.Name = '맑은 고딕'; $s.Cells.Font.Size = 12 }
@@ -46,7 +49,7 @@ try {
   $L = @(
     @('①', '영업이 판 물건', $TT.sale, '영업팀 일별마감 표에서 그달 세금계산서를 끊은 제품 매출. (신코·코마츠 = 일본 수출이라 해외매출로 따로)', "노빅스 'MES와 매출 대조' 탭 국내매출 카드", 'S1'),
     @('  더하기 +', '아트라스콥코', $TT.atl, '물건은 해외 수출처럼 나가지만 돈은 국내 세금계산서로 받음 → 영업 표에는 없고, 매출 마감 때 국내매출에 넣음', '', 'P'),
-    @('②', '매출 마감 결과', 'F2', '우리가 매달 마감한 국내매출 (MES 출고 · 영업 일별마감 · 세금계산서를 맞춘 것)', '모아보기(index.html) 국내매출', 'S2'),
+    @('②', '매출 마감 결과', 'F2', '우리가 매달 마감한 국내매출 (MES 출고 · 영업 일별마감 · 세금계산서를 맞춘 것)', '매출 마감 결과(index.html) 국내매출', 'S2'),
     @('  더하기 +', '신우텍 스크랩·AL재', $TT.shin, '공장에서 나온 고철·알루미늄 찌꺼기를 판 돈. 제품이 아니라 영업 표·마감에는 없지만, 회사 장부는 국내매출로 잡음', '', 'P'),
     @('  더하기 +', 'STX 작년 수정분 (1월)', $TT.stx, '작년 매출을 올해 1월 1일에 장부에서 고친 것. 물건 출고·세금계산서가 없음', '', 'P'),
     @('  더하기 +', '알멕 외주가공비 등', $TT.almek, '알멕 일을 해 주고 받은 가공비 등. 제품 출고가 아니라 마감에는 없지만 장부는 국내매출', '', 'P'),

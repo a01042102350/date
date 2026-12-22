@@ -54,13 +54,13 @@ $idx = Join-Path $Root 'index.html'
 $h = [IO.File]::ReadAllText($idx, [Text.Encoding]::UTF8)
 function Sec($id) {
   $sec = [regex]::Match($h, "<section class=`"sheet`" id=`"$id`"[\s\S]*?</section>").Value
-  if (-not $sec) { throw "모아보기에 '$id' 표가 없음" }
+  if (-not $sec) { throw "매출 마감 결과(index.html)에 '$id' 표가 없음" }
   $heads = @([regex]::Matches([regex]::Match($sec, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { Txt $_.Groups[1].Value })
   $rs = foreach ($tr in [regex]::Matches([regex]::Match($sec, '<tbody>([\s\S]*?)</tbody>').Groups[1].Value, '<tr([^>]*)>([\s\S]*?)</tr>')) { $cc = @([regex]::Matches($tr.Groups[2].Value, '<td[^>]*>([\s\S]*?)</td>') | % { Txt $_.Groups[1].Value }); $y0 = [regex]::Match($tr.Groups[1].Value, 'data-m="(\d{6})"').Groups[1].Value; if ($y0 -and $cc.Count) { $cc[0] = $y0 }; , $cc }   # 맨 앞 '월' 칸 = 줄의 data-m(YYYYMM) — 2027년~ 해가 섞여도 맞게
   [pscustomobject]@{ H = $heads; R = @($rs) }
 }
 $SM = Sec 's-month'; $SD = Sec 'as-dom'
-function HI($t, [string]$start) { $i = 0; foreach ($x in $t.H) { if ($x.StartsWith($start)) { return $i }; $i++ }; throw "모아보기 표에 '$start' 칸이 없음" }
+function HI($t, [string]$start) { $i = 0; foreach ($x in $t.H) { if ($x.StartsWith($start)) { return $i }; $i++ }; throw "매출 마감 결과(index.html) 표에 '$start' 칸이 없음" }
 $cM = HI $SM '해외매출 원화'; $cMD = HI $SM '국내 당월'
 $cCust = HI $SD '고객사'; $cSale = HI $SD '당월 매출'; $cTax = HI $SD '세금계산서 차이'; $cEtc = HI $SD '기타매출 ('; $cBook = HI $SD '장부 맞추기용'; $cEtcT = HI $SD '기타매출 내용'
 
@@ -104,7 +104,7 @@ foreach ($mo in $months) {
   $notes = @()
   foreach ($x in @($fixDom | ? { "$($_.매출월)".Trim() -eq "$ym" -and $_.종류 -match '이월' })) { $notes += , ([ordered]@{ side = '국내'; text = "$($x.거래처): 사람이 정한 다음 달 이월 ($($x.정한날)) — $($x.사유)" }) }
   foreach ($x in @($fixAcc | ? { "$($_.매출월)".Trim() -eq "$ym" })) { $notes += , ([ordered]@{ side = '해외'; text = "$($x.인보이스): 회계 파일을 아마란스에 맞춰 고침 — $(if ($x.처리 -match '매출\s*아님') { '이번 달 매출 아님' } else { "원화 $(W $x.원화)원" }) ($($x.정한날)) · $($x.사유)" }) }
-  $chkTot = if ($null -ne $mo.dom -and [math]::Abs($mo.dom - $oDom) -ge 0.5) { "모아보기 월별 요약 국내 $(W $mo.dom)원 ≠ 국내매출 표 합 $(W $oDom)원" } else { '' }
+  $chkTot = if ($null -ne $mo.dom -and [math]::Abs($mo.dom - $oDom) -ge 0.5) { "매출 마감 결과 월별 요약 국내 $(W $mo.dom)원 ≠ 국내매출 표 합 $(W $oDom)원" } else { '' }
   if ($chkTot) { "주의 $($m)월: $chkTot" }
   $partial = ($aExp -lt 0.5 * [double]$mo.exp) -or ($aDom -lt 0.5 * $oDom)
   $domW = @(); $expW = @()
@@ -145,9 +145,9 @@ foreach ($mo in $months) {
         }
       }
       # ② 세금계산서만 있는 기타매출 (스크랩·외주가공비 등): 모아보기는 '기타매출'로 따로, 아마란스는 국내매출
-      foreach ($e in $o.etc) { if ([math]::Abs($res - $e[0]) -lt [math]::Abs($res)) { & $add '기타매출(세금계산서만)' $e[0] "$($e[1]) — 모아보기는 당월 매출이 아닌 '기타매출'로 따로 보여 주고, 아마란스는 국내매출로 잡음"; $res -= $e[0] } }
+      foreach ($e in $o.etc) { if ([math]::Abs($res - $e[0]) -lt [math]::Abs($res)) { & $add '기타매출(세금계산서만)' $e[0] "$($e[1]) — 매출 마감은 당월 매출이 아닌 '기타매출'로 따로 보여 주고, 아마란스는 국내매출로 잡음"; $res -= $e[0] } }
       # ③ 장부 맞추기용 (작년 수정분 등)
-      foreach ($e in $o.book) { if ([math]::Abs($res - $e[0]) -lt [math]::Abs($res)) { & $add '장부 맞추기용' $e[0] "$($e[1]) — 출고·세금계산서가 없어 모아보기 당월 매출에는 없고, 아마란스에는 매출 전표가 있음"; $res -= $e[0] } }
+      foreach ($e in $o.book) { if ([math]::Abs($res - $e[0]) -lt [math]::Abs($res)) { & $add '장부 맞추기용' $e[0] "$($e[1]) — 출고·세금계산서가 없어 매출 마감 당월 매출에는 없고, 아마란스에는 매출 전표가 있음"; $res -= $e[0] } }
       # ④ 세금계산서 금액 ≠ 일별마감 (아마란스는 세금계산서 금액)
       if ([math]::Abs($o.tax) -ge 0.5 -and [math]::Abs($res - $o.tax) -lt [math]::Abs($res)) { & $add '세금계산서 차이' $o.tax "세금계산서 공급가액이 일별마감보다 $(W ([math]::Abs($o.tax)))원 $(if ($o.tax -gt 0) { '많음' } else { '적음' }) — 아마란스는 세금계산서 금액으로 잡음"; $res -= $o.tax }
       if ([math]::Abs($res) -ge 0.5) { $left[$o.g] = @($res, $nm, ($o.amr -join ' · '), ($o.ours -join ' · ')) }
@@ -158,24 +158,24 @@ foreach ($mo in $months) {
       $g2 = @($left.Keys | ? { $_ -ne $g1 -and [math]::Abs($left[$_][0] + $left[$g1][0]) -lt 0.5 } | sort)[0]
       if (-not $g2) { continue }
       $pa = if ($left[$g1][0] -gt 0) { $g1 } else { $g2 }; $pb = if ($pa -eq $g1) { $g2 } else { $g1 }
-      $txt = "아마란스 거래처 이름 '$($left[$pa][2])'와 모아보기 '$($left[$pb][3])'가 달라 따로 보임 — 금액 $(W ([math]::Abs($left[$g1][0])))원은 같은 매출"
+      $txt = "아마란스 거래처 이름 '$($left[$pa][2])'와 매출 마감 '$($left[$pb][3])'가 달라 따로 보임 — 금액 $(W ([math]::Abs($left[$g1][0])))원은 같은 매출"
       $domW += , ([pscustomobject]@{ cust = $left[$pa][1]; kind = '이름만 다름'; a = [math]::Round($left[$pa][0], 0); text = $txt; red = $false })
       $domW += , ([pscustomobject]@{ cust = $left[$pb][1]; kind = '이름만 다름'; a = [math]::Round($left[$pb][0], 0); text = $txt; red = $false })
       $left.Remove($g1); $left.Remove($g2)
     }
-    foreach ($g1 in @($left.Keys | sort)) { $domW += , ([pscustomobject]@{ cust = $left[$g1][1]; kind = '설명 안 됨'; a = [math]::Round($left[$g1][0], 0); text = "아마란스 $(if ($left[$g1][2]) { "'$($left[$g1][2])'" } else { '(없음)' }) / 모아보기 $(if ($left[$g1][3]) { "'$($left[$g1][3])'" } else { '(없음)' }) — 위 이유로 설명이 안 되는 차이. 세금계산서·전표를 확인할 것"; red = $true }) }
+    foreach ($g1 in @($left.Keys | sort)) { $domW += , ([pscustomobject]@{ cust = $left[$g1][1]; kind = '설명 안 됨'; a = [math]::Round($left[$g1][0], 0); text = "아마란스 $(if ($left[$g1][2]) { "'$($left[$g1][2])'" } else { '(없음)' }) / 매출 마감 $(if ($left[$g1][3]) { "'$($left[$g1][3])'" } else { '(없음)' }) — 위 이유로 설명이 안 되는 차이. 세금계산서·전표를 확인할 것"; red = $true }) }
     # 해외: 합계가 다르면 설명 안 됨
     if ([math]::Abs($aExp - [double]$mo.exp) -ge 0.5) { $expW += , ([pscustomobject]@{ cust = ''; kind = '설명 안 됨'; a = [math]::Round($aExp - [double]$mo.exp, 0); text = '회계 수출 파일(해외매출)과 아마란스 국외매출 합계가 다름 — 인보이스별로 회계 파일 원화와 아마란스 국외매출 전표를 맞춰 볼 것'; red = $true }) }
   }
   $sDom = [double](($domW | measure a -Sum).Sum); $sExp = [double](($expW | measure a -Sum).Sum)
   $uDom = [double](($domW | ? { $_.red } | measure a -Sum).Sum); $uExp = [double](($expW | ? { $_.red } | measure a -Sum).Sum)
   if (-not $partial) {
-    if ([math]::Abs($oDom + $sDom - $aDom) -ge 0.5) { throw "$($m)월 국내: 모아보기 $(W $oDom) + 이유 합 $(W $sDom) ≠ 아마란스 $(W $aDom) — 도구 계산이 틀림" }
+    if ([math]::Abs($oDom + $sDom - $aDom) -ge 0.5) { throw "$($m)월 국내: 매출 마감 $(W $oDom) + 이유 합 $(W $sDom) ≠ 아마란스 $(W $aDom) — 도구 계산이 틀림" }
     if ([math]::Abs([double]$mo.exp + $sExp - $aExp) -ge 0.5) { throw "$($m)월 해외: 계산이 틀림" }
     if (@($domW | ? { $_.red }).Count + @($expW | ? { $_.red }).Count) { $bad++ }
   }
   $st = if ($partial) { '분개장에 아직 다 안 들어옴' } elseif (@($domW + $expW | ? { $_.red }).Count) { '설명 안 된 차이 있음' } else { '맞음' }
-  "{0,2}월 {1}: 국내 아마란스 {2} (모아보기 {3}, 이유 {4}건{5}) / 해외 아마란스 {6} (회계 {7})" -f $m, $st, (W $aDom), (W $oDom), $domW.Count, $(if ($uDom) { ", 설명 안 됨 $(W $uDom)" } else { '' }), (W $aExp), (W $mo.exp)
+  "{0,2}월 {1}: 국내 아마란스 {2} (매출 마감 {3}, 이유 {4}건{5}) / 해외 아마란스 {6} (회계 {7})" -f $m, $st, (W $aDom), (W $oDom), $domW.Count, $(if ($uDom) { ", 설명 안 됨 $(W $uDom)" } else { '' }), (W $aExp), (W $mo.exp)
   foreach ($w in $domW) { "      {0,-14} {1,16} {2} — {3}" -f $w.kind, (W $w.a), $w.cust, $(if ($w.text.Length -gt 90) { $w.text.Substring(0, 90) + '…' } else { $w.text }) }
   $outM += , ([ordered]@{ m = $m; ym = $ym; jfile = $(if ($jE) { $jE.F.Name } else { '' }); jexp = $(if ($jE) { $jE.Exp } else { '' }); status = $st; partial = $partial; check = $chkTot
       dom = [ordered]@{ ours = $oDom; amr = $aDom; diff = $aDom - $oDom; unexplained = $uDom; why = @($domW) }

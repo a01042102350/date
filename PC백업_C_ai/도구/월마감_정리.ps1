@@ -125,7 +125,7 @@ function W([string]$x) { [void]$sb.Append($x) }
 $now = Get-Date -Format 'yyyy-MM-dd HH:mm'
 W "<!doctype html><html lang=`"ko`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>2026 월마감 정리</title><style>$css</style></head><body>"
 W "<header><h1>2026년 월마감 정리 ($($first)~$($last)월)</h1><p class=`"sub`">MES 출고 + 회계 수출 파일 기준으로 정리한 결과와 정한 기준이에요 · 만든 때 $now · 숫자는 달별 결과 페이지에서 읽어 와요</p>"
-W "<div class=`"btns`"><a href=`"index.html`">달별 표 모아보기</a>"; foreach ($m in $MLIST) { W "<a class=`"ghost`" href=`"$($m.Link)`">$($m.M)월 결과</a>" }; W "</div></header>"
+W "<div class=`"btns`"><a href=`"index.html`">매출 마감 결과 (달별 표)</a>"; foreach ($m in $MLIST) { W "<a class=`"ghost`" href=`"$($m.Link)`">$($m.M)월 결과</a>" }; W "</div></header>"
 W "<nav class=`"jump`" aria-label=`"바로가기`"><div><a href=`"#sum`">한눈에</a><a href=`"#month`">달별 매출</a><a href=`"#etc`">기타매출 나눔</a><a href=`"#err`">남은 에러</a><a href=`"#rule`">정한 기준</a><a href=`"#list`">정해 둔 목록</a><a href=`"#wait`">확인 기다리는 것</a><a href=`"#next`">다음에 할 것</a><a href=`"#how`">매달 하는 순서</a><a href=`"#where`">파일 위치</a></div></nav><main>"
 
 # 한눈에
@@ -230,11 +230,11 @@ W @'
 <li><code>&amp; "C:\ai\도구\월마감_반영.ps1" -YM YYYYMM</code><br>해외매출 · 국내매출 · 이월 · 오류목록 (여러 번 해도 됨, 체크 · 금액 수정은 남음)</li>
 <li><code>&amp; "C:\ai\도구\월마감_HTML.ps1" -YM YYYYMM</code> → 결과 페이지 ekfmsrj.html</li>
 <li><code>&amp; "C:\ai\도구\제출본_만들기.ps1" -YM YYYYMM</code> → 제출본\ , <code>제출전_점검.ps1</code>로 점검</li>
-<li><code>&amp; "C:\ai\도구\월마감_모아보기.ps1"</code> · <code>&amp; "C:\ai\도구\월마감_정리.ps1"</code> → 모아보기 · 이 페이지</li></ol></div>
+<li><code>&amp; "C:\ai\도구\월마감_모아보기.ps1"</code> · <code>&amp; "C:\ai\도구\월마감_정리.ps1"</code> → 매출 마감 결과 · 이 페이지</li></ol></div>
 <div class="card org"><h3>3. 결과 보기</h3><ul><li>이 페이지에서 <b>차이 0</b>인지, <b>남은 에러</b>가 무엇인지 봐요.</li><li>에러는 달 결과 페이지 '오류목록'에서 사유를 보고 고쳐요(MES 번호 · 회계 줄).</li><li>'기타(종류 확인)'에 금액이 있으면 기타매출_지정.csv에 종류를 적어요.</li><li>GitHub에는 10분마다 자동으로 올라가요.</li></ul><div class="easy"><b>주의</b> 준비를 다시 하려면 <code>-Force</code> (지금 파일은 백업\에 남아요). 스크립트는 UTF-8(BOM)로 저장해야 한글이 안 깨져요.</div></div></div>
 <h2 id="where">파일 위치</h2><div class="wrap"><table><thead><tr><th>무엇</th><th>어디</th></tr></thead><tbody>
 <tr><td>달별 자료 · 결과</td><td><code>C:\ai\국내 해외 노빅스개발\YYYYMM\</code> (결과: mesN월.xls, ekfmsrj.html, 제출본\, 백업\)</td></tr>
-<tr><td>모아보기 · 이 페이지</td><td><code>C:\ai\국내 해외 노빅스개발\index.html</code> · <code>C:\ai\국내 해외 노빅스개발\정리.html</code></td></tr>
+<tr><td>매출 마감 결과 · 이 페이지</td><td><code>C:\ai\국내 해외 노빅스개발\index.html</code> · <code>C:\ai\국내 해외 노빅스개발\정리.html</code></td></tr>
 <tr><td>도구</td><td><code>C:\ai\도구\</code> (월마감_준비 · 반영 · HTML · 제출본_만들기 · 제출전_점검 · 모아보기 · 정리, 사용법.txt)</td></tr>
 <tr><td>정해 둔 목록</td><td><code>C:\ai\매월 매출마감 자료만들기\목록_참고\</code> (기타매출_지정 · 출고나눔_지정 · 회계당월_확인 · 작년출고_올해매출 .csv)</td></tr>
 <tr><td>그쪽 통합 파일 · 대조</td><td><code>C:\ai\매월 매출마감 자료만들기\목록_참고\국내·해외영업 MES매칭 통합(2026-01~10).xlsx</code> · 대조 도구 <code>C:\ai\도구\MES매칭대조\</code></td></tr>

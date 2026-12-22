@@ -45,7 +45,7 @@ if (Test-Path -LiteralPath $amrF) {
     }
     $un = [double]$x.dom.unexplained + [double]$x.exp.unexplained
     [void]$amrS.Add(@($ml, [double]$x.dom.amr, [double]$x.exp.amr, ([double]$x.dom.amr + [double]$x.exp.amr), $(if ($x.status -eq '맞음') { '일치' } else { $x.status }), [double]$x.dom.ours, [double]$x.dom.diff, [double]$x.exp.ours, [double]$x.exp.diff, $un, (@($x.notes | % { "$($_.side): $($_.text)" }) -join ' / ')))
-    foreach ($sd0 in @(@('국내', $x.dom, '모아보기 국내매출', '아마란스 국내매출'), @('해외', $x.exp, '회계 수출 파일 해외매출', '아마란스 국외매출'))) {
+    foreach ($sd0 in @(@('국내', $x.dom, '매출 마감 국내매출', '아마란스 국내매출'), @('해외', $x.exp, '회계 수출 파일 해외매출', '아마란스 국외매출'))) {
       $p = $sd0[1]
       [void]$amrD.Add(@($ml, $sd0[0], "출발: $($sd0[2])", '', [double]$p.ours, ''))
       foreach ($w in $p.why) { [void]$amrD.Add(@($ml, $sd0[0], $(if ($w.red) { '설명 안 됨' } else { $w.kind }), $w.cust, [double]$w.a, $w.text)) }
@@ -64,7 +64,7 @@ $sheets = @(
   @{ N = '불량 반품'; H = @('월', '거래처', '품목', '줄 수', '돌아온 수량', '금액', '날짜', '영업 비고', '확인'); R = $ret; Money = @(4, 5, 6) }
 )
 if ($amrS.Count) {
-  $sheets = @(@{ N = '매출액(아마란스)'; H = @('월', '국내매출(아마란스)', '해외매출(아마란스)', '합계(아마란스)', '아마란스와 일치', '모아보기 국내매출', '국내 차이(아마란스 − 모아보기)', '회계 해외매출', '해외 차이', '설명 안 된 금액', '맞추려고 사람이 정한 것'); R = $amrS; Money = @(2, 3, 4, 6, 7, 8, 9, 10); NoTot = $true }
+  $sheets = @(@{ N = '매출액(아마란스)'; H = @('월', '국내매출(아마란스)', '해외매출(아마란스)', '합계(아마란스)', '아마란스와 일치', '매출 마감 국내매출', '국내 차이(아마란스 − 매출 마감)', '회계 해외매출', '해외 차이', '설명 안 된 금액', '맞추려고 사람이 정한 것'); R = $amrS; Money = @(2, 3, 4, 6, 7, 8, 9, 10); NoTot = $true }
     @{ N = '아마란스와 다른 이유'; H = @('월', '구분', '단계 · 이유', '거래처', '금액', '설명'); R = $amrD; Money = @(5); NoTot = $true }) + $sheets
 }
 # ---- 사람 체크 (노빅스.html 작업표 '체크 저장' 파일 → 국내 해외 노빅스개발\노빅스_체크\*.json, 같은 줄은 가장 나중 것) ----

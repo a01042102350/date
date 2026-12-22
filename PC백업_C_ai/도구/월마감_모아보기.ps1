@@ -242,7 +242,7 @@ $DESC = @{
   's-err'    = '달마다 오류목록 전체(에러 + 참고). 같은 인보이스는 1줄로 모여 있음. 해결 체크는 그 달 결과 페이지에서.'
 }
 $sb = New-Object Text.StringBuilder
-[void]$sb.Append('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + $yr + '년 매출 마감 모아보기</title><style>' + $css + '</style></head><body>')
+[void]$sb.Append('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + $yr + '년 매출 마감 결과</title><style>' + $css + '</style></head><body>')
 [void]$sb.Append('<header><h1>' + $(if ($multiY) { '매출 마감 대사 데이터 (' + $range + ')' } else { $yr + '년 매출 마감 대사 데이터 (' + $range + ')' }) + '</h1><p class="sub">대신금속 · 기초자료 폴더 달별 결과 ' + $SUMM.Count + '개 모음 · 비교 기준 = 회계 파일 · ' + $now + ' 기준 · <a href="' + (Href '정리.html') + '">정리 페이지(정한 기준 · 확인할 것 · 매달 순서) 보기</a></p>' + $stats + $monBtns)
 [void]$sb.Append('<div class="prompt"><p><b>GPT에 이 페이지를 줄 때 함께 붙일 문장</b></p><p id="gpt">' + (Enc $gpt) + '</p><button id="copy" type="button">문장 복사</button></div></header><main>' + $nav)
 [void]$sb.Append('<section class="sheet" id="readme"><h2>README (규칙)</h2><div class="wrap"><table><thead><tr><th scope="col">구분</th><th scope="col">내용</th></tr></thead><tbody>' + $readmeRows + '</tbody></table></div></section>')
