@@ -450,7 +450,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     const nv = {m, nu, memo: tr.querySelector('input.memo').value.trim(), who, when: stamp()}, prev = cur(r);
     if (same(nv, base(r))) delete loc[r.key]; else loc[r.key] = nv;
     if (window.MS) MS.fromWork(r, prev, cur(r));   // MES 탭도 같이 바뀜 (바꿀 단가 → MES 단가, 불량·이월·같은 제품·변경 완료 → MES 네모 칸)
-    keep(); const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, +tr.dataset.i); tr.replaceWith(tmp.firstElementChild); count(); autoSave();
+    keep(); const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, +tr.dataset.i); tr.replaceWith(tmp.firstElementChild); count();   // (2026-12-22: 12/21 자동 저장을 되돌릴 때 남은 자동 저장 부르기(autoSave)를 뺌 — 없는 이름이라 바꿀 때마다 뒤에서 오류가 났음, 저장은 [전부 저장])
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
   ['wk_m', 'wk_c', 'wk_t', 'wk_s'].forEach(id => $(id).addEventListener('change', draw)); $('wk_q').addEventListener('input', draw);
