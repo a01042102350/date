@@ -10,6 +10,7 @@
 #   2026-12-23 사용자: 이 한 방향 복사(지출결의서\도구 → 공개 C:\ai\도구\신용카드)를 끔 — 스크립트에 사람 이름·카드 끝번호가 들어 있어 공개 저장소에 올라가고 있었음.
 #     스크립트 백업은 비공개 저장소 ai-private '지출결의서/도구'로 충분(12/11~). 공개에만 있던 6개는 C:\ai\지출결의서\도구\(해외출장\, 백업\공개사본에만_있던_것_20261223\)로 옮김.
 #     공개 쪽 C:\ai\도구\신용카드 는 아래 $opt3 /XD·상태 보고에서 빼고 공개 저장소 .gitignore 에도 넣음(다른 PC에 옛 사본이 남아 있어도 다시 안 올라감).
+#     같은 날 C:\ai\도구\백업\폴더이름바꾸기전_20261201\도구\신용카드(12/1 백업 속 옛 사본)도 발견 → 폴더 이름 '신용카드'는 어디에 있든 공개에서 뺌($opt3 /XD 이름·상태 보고 XdName·.gitignore '신용카드/').
 #     (옛 코드) robocopy 'C:\ai\지출결의서\도구' 'C:\ai\도구\신용카드' *.ps1 *.js *.md *.txt /S /XO /XD 백업*
 #   C:\ai\국내 해외 노빅스개발 ↔ 기초자료/, C:\ai 나머지 전부 ↔ PC백업_C_ai/ (회사 저장소 부분은 2026-11-06부터 꺼 둠)
 #  2) GitHub → PC: 다른 곳에서 GitHub에 올린 파일을 이 PC 폴더로 (더 새 파일만)
@@ -420,7 +421,7 @@ robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
 #   C:\ai\지출결의서 도 제외 (2026-12-01, 카드 전표·영수증 자료 — 공개 저장소에 올리면 안 됨)
 #   C:\ai\법인카드 마감(이화성) 도 제외 (2026-12-02 이름 바꿈, 옛 이름도 같이 제외) (2026-12-01, 카드 승인내역·청구서·사용 보고서 — 공개 저장소에 올리면 안 됨)
 $all = "C:\ai"; $bak = "$repo\PC백업_C_ai"
-$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$all\법인카드 마감", "$all\법인카드 마감(이화성)", "$all\도구\신용카드", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", "$bak\법인카드 마감", "$bak\법인카드 마감(이화성)", "$bak\도구\신용카드", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$all\법인카드 마감", "$all\법인카드 마감(이화성)", "$all\도구\신용카드", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", "$bak\법인카드 마감", "$bak\법인카드 마감(이화성)", "$bak\도구\신용카드", '신용카드', '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy $bak $all @opt3 | Out-Null     # GitHub → PC
 robocopy $all $bak @opt3 | Out-Null     # PC → GitHub
 # C:\ai 맨 위엔 사용자가 쓰는 3개(국내 해외 노빅스개발·매월 매출마감 자료만들기·지출결의서)만 보이게 — 나머지는 숨김 (2026-12-01 사용자 요청)
@@ -463,7 +464,7 @@ if ((Test-Path "$prv\.git") -and $pairs) {
     $newCache = New-Object System.Collections.Generic.List[string]; $cacheDirty = $false
     $md5 = [Security.Cryptography.MD5]::Create()
     $groups = @(
-      [pscustomobject]@{ L = 'C:\ai'; Root = 'C:\ai'; XdFull = @('C:\ai\.git', 'C:\ai\국내 해외 노빅스개발', 'C:\ai\기초자료', 'C:\ai\지출결의서', 'C:\ai\법인카드 마감', 'C:\ai\법인카드 마감(이화성)', 'C:\ai\도구\신용카드'); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt'); Max = 0 },
+      [pscustomobject]@{ L = 'C:\ai'; Root = 'C:\ai'; XdFull = @('C:\ai\.git', 'C:\ai\국내 해외 노빅스개발', 'C:\ai\기초자료', 'C:\ai\지출결의서', 'C:\ai\법인카드 마감', 'C:\ai\법인카드 마감(이화성)', 'C:\ai\도구\신용카드'); XdName = @('신용카드'); Xf = @('~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt'); Max = 0 },
       [pscustomobject]@{ L = '국내 해외 노빅스개발'; Root = $local; XdFull = @(); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep'); Max = 0 }
     )
     foreach ($p in $pairs) { $groups += [pscustomobject]@{ L = $p.Rp; Root = $p.Pc; XdFull = @(); XdName = @($p.Xd | Where-Object { $_ }); Xf = @($prvXf0) + @($p.Xf | Where-Object { $_ }); Max = $maxB } }
