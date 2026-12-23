@@ -70,7 +70,7 @@ foreach ($d in @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -matc
     $no = Txt $raw[$ix['NO']]; if ($no -notmatch '^\d+(-\d+)?$') { continue }   # 나눠진 줄 = 29-1, 29-2 …
     $fl = 0; $bit = 1; foreach ($k1 in '불량', '이월', '반품', '관세', '툴링비') { if ($raw[$ix[$k1]] -match '\bchecked\b') { $fl += $bit }; $bit *= 2 }
     $g = { param($k2) if ($ix.ContainsKey($k2)) { Txt $raw[$ix[$k2]] } else { '' } }
-    $mesParts.Add('[' + (@($d.Name, (Jq $no), (Jq (& $g '출고일')), (Jq (& $g '구분')), (Jq (& $g '고객사')), (Jq (& $g '품명')), (Jq (& $g '품번')), (Jq (& $g '라인구분')), (Jq (& $g '가공구분')), (Jn (& $g '출고수량')), (Jn (& $g '단가')), (Jn (& $g '금액')), (Jq (& $g '출고Lot')), $fl, (Jq (& $g '판정')), (Jq (& $g '메모')), (Jq (& $g '담당자')), (Jq (& $g '품목구분')), (Jq (& $g 'BL날짜')), (Jn (& $g '사형')), (Jn (& $g '자동')), (Jn (& $g '금형 주조')), (Jn (& $g '가공1')), (Jn (& $g '가공2')), (Jn (& $g '가공3'))) -join ',') + ']')
+    $mesParts.Add('[' + (@($d.Name, (Jq $no), (Jq (& $g '출고일')), (Jq (& $g '구분')), (Jq (& $g '고객사')), (Jq (& $g '품명')), (Jq (& $g '품번')), (Jq (& $g '라인구분')), (Jq (& $g '가공구분')), (Jn (& $g '출고수량')), (Jn (& $g '단가')), (Jn (& $g '금액')), (Jq (& $g '출고Lot')), $fl, (Jq (& $g '판정')), (Jq (& $g '메모')), (Jq (& $g '담당자')), (Jq (& $g '품목구분')), (Jq (& $g 'BL날짜')), (Jn (& $g '사형')), (Jn (& $g '자동')), (Jn (& $g '금형 주조')), (Jn (& $g '가공1')), (Jn (& $g '가공2')), (Jn (& $g '가공3')), (Jn (& $g '주조비')), (Jn (& $g '가공비'))) -join ',') + ']')
     $mesCnt++
   }
 }
@@ -159,6 +159,11 @@ table.compact .xc{display:none}table.wk input.memo{width:120px}table.wk input.nu
 select.kd{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;max-width:120px;cursor:pointer}select.kd.on{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}select.dn{padding:3px 4px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit;font-size:12.5px;cursor:pointer}select.dn.on{background:var(--grn2);border-color:var(--grn);color:var(--grn);font-weight:700}
 input.memo{cursor:pointer;text-overflow:ellipsis}#memo_pop{position:fixed;z-index:9000;display:none;box-sizing:border-box;background:#fffdf0;border:1px solid #d9c98a;border-radius:9px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:9px 11px 10px}#memo_pop .mp-h{display:flex;gap:8px;align-items:baseline;margin-bottom:6px;font-size:13.5px}#memo_pop .mp-w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #memo_pop textarea{display:block;width:100%;box-sizing:border-box;resize:none;overflow-y:auto;font-family:inherit;font-size:14px;line-height:1.6;padding:7px 9px;border:1px solid #d9c98a;border-radius:6px;background:#fff;color:var(--ink)}#memo_pop textarea:focus{outline:2px solid var(--blue2);border-color:var(--blue)}#memo_pop .mp-f{display:flex;gap:6px;align-items:center;margin-top:7px}#memo_pop .mp-f .small{margin-right:auto}#memo_pop .mp-ok{font-weight:700}/* 달마다 표 (2026-12-23 사용자: 가운데에 안 와 있는 것들을 가운데로) — 제목 칸은 모두 가운데, 돈은 오른쪽(자릿수 맞춤), 월·건수·상태·링크는 가운데 */table.cen th{text-align:center;vertical-align:middle}table.cen td.c{text-align:center}/* hb = 제목 줄 바꿈 자리를 <br>로 정하고 그 밖에선 안 꺾음 (국내 달마다: 칸 폭이 바뀌면 '포함)'·'에러'만 따로 꺾이던 것) */table.hb th{white-space:nowrap}
+#mes .mes-crumb{background:#e9eef5;padding:6px 10px;font-size:12px;color:#555;border:1px solid #d6dde8;border-radius:4px}#mes .mes-crumb b{color:#1e5bb8;font-weight:normal}#mes .mes-tool{display:flex;justify-content:center;margin:10px 0 6px}#mes .mes-tool .box{display:flex;align-items:center;gap:8px;border:1px solid #cfd6df;border-radius:3px;padding:6px 10px;background:#fff}#mes .mes-tool select,#mes .mes-tool input[type=date]{border:0;border-bottom:1px solid #999;font:inherit;font-size:13px;padding:3px 4px;background:#fff}#mes .mes-tool select{min-width:90px}#mes .mes-tool button{border:1px solid #333;background:#fff;width:32px;height:30px;font-size:14px;cursor:pointer;padding:0}#mes .mes-tool button.xls{font-weight:bold;font-size:12px}
+#mes table.mes{border-collapse:separate;border-spacing:0;font-size:12px}#mes table.mes th{background:#3a3a3a;color:#fff;font-weight:bold;height:34px;text-align:center;vertical-align:middle;border-right:1px solid #555}#mes table.mes th.nv{background:#1f4e8c}#mes table.mes th .hd{display:inline-flex;align-items:center;gap:6px}#mes .hf-d{display:inline-block;width:14px;height:14px;background:#4a86e8;border-radius:2px;color:#fff;font-size:9px;line-height:14px;cursor:pointer}#mes .hf-d.on{background:#f39c12}#mes .hf-t{width:100%;min-width:90px;height:22px;border:1px solid #888;font:inherit;padding:0 4px;color:#222;background:#fff}
+#mes table.mes td{height:40px;vertical-align:middle;border-bottom:1px solid #e3e3e3;border-right:1px solid #e3e3e3}#mes table.mes td.nv{background:#f7faff}#mes table.mes tr.wk-ch td{background:#fff8e1}#mes table.mes tr.wk-ok td{background:#eef8f0}#mes table.mes input.mesin{border:1px solid transparent;background:transparent;text-align:right;font:inherit;width:84px;padding:2px 4px}#mes table.mes input.mesin:hover,#mes table.mes input.mesin:focus{border-color:#c8ceda;background:#fff}
+main:has(#mes.on){max-width:none}
+.hf-pop{position:fixed;z-index:9500;background:#fff;border:1px solid #999;box-shadow:0 4px 12px rgba(0,0,0,.2);max-height:320px;overflow:auto;min-width:200px;font-size:12px}.hf-pop div{padding:5px 10px;cursor:pointer;white-space:nowrap}.hf-pop div:hover{background:#e9f1ff}.hf-pop div.on{font-weight:bold;color:#1e5bb8}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
 .t-price{background:var(--blue2);color:var(--blue)}.t-bad{background:var(--red2);color:var(--red)}.t-chk{background:var(--yel);color:#8a6d00}.t-ok{background:var(--grn2);color:var(--grn)}
 .steps td:first-child{white-space:nowrap}.steps tr.l2 td{background:var(--yel);font-weight:600}.steps tr.start td,.steps tr.end td{background:#eef2f8;font-weight:700}
@@ -504,7 +509,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   const el = document.getElementById('mes');
   const MS_T = ['단가 소급', '불량', '확인 필요', '다음 달로 넘김', '소급 계산 불일치', '반품 섞임'];   // 틀린 것 거르기 목록 = 작업표 '도구 판단'과 같은 이름 (2026-12-18)
   const FL = [['단가 소급', 32], ['불량', 1], ['이월', 2]];   // 작업표 고르기 칸과 똑같이 (단가 소급·불량·이월 + 변경 완료), 서로 같이 바뀜 (2026-12-14 사용자). 관세(8)·툴링비(16)·같은 제품(64)은 2026-12-22 사용자 요청으로 고르기에서 뺌 — 비트는 안 건드림
-  const R = MESD.map(a => ({ym: +a[0], no: String(a[1]), date: a[2], g: a[3], cust: a[4], item: a[5], pn: a[6], line: a[7], proc: a[8], q0: a[9], u0: a[10], a0: a[11], lot: a[12], f0: a[13] || 0, verdict: a[14], mmemo: a[15], mwho: a[16] || '', kind: a[17] || '', bl: a[18] || '', six: a.slice(19, 25)}));
+  const R = MESD.map(a => ({ym: +a[0], no: String(a[1]), date: a[2], g: a[3], cust: a[4], item: a[5], pn: a[6], line: a[7], proc: a[8], q0: a[9], u0: a[10], a0: a[11], lot: a[12], f0: a[13] || 0, verdict: a[14], mmemo: a[15], mwho: a[16] || '', kind: a[17] || '', bl: a[18] || '', six: a.slice(19, 25), ju: a[25] ?? null, ga: a[26] ?? null}));
   R.forEach(r => { r.key = r.ym + '|' + r.no; });
   const byKey = {}; R.forEach(r => { byKey[r.key] = r; });
   const LK = 'novix_mes_v1'; let loc = {}; try { loc = JSON.parse(localStorage.getItem(LK) || '{}'); } catch (e) { loc = {}; }
@@ -535,18 +540,23 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   if (!R.length) { el.innerHTML = '<h2>MES</h2><p class="lead">달별 결과 페이지(ekfmsrj.html)에서 MES 표를 못 읽었습니다.</p>'; return; }
   const custs = [...new Set(R.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   let selM = String(months[months.length - 1]), lim = 600, view = [];
-  el.innerHTML = `<h2>MES 출고 데이터 (${mlab(months[0])}~${mlab(months[months.length - 1])}, ${R.length}줄)</h2>
-  <div class="cards" id="ms_cards"></div>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px"><button class="btn msm" data-m="" style="font-weight:700">전체 ${R.length}줄</button>${months.map(m => `<button class="btn msm" data-m="${m}">${mlab(m)} ${R.filter(r => r.ym === m).length}줄</button>`).join('')}</div>
-  <div class="tool"><input id="ms_who" type="hidden" value="재무팀"><span class="small muted" title="고친 줄의 담당자 칸과 저장 파일에 남는 이름">담당자: <b>재무팀</b></span>
-   <select id="ms_g"><option value="">국내·해외</option><option>국내</option><option>해외</option></select>
-   <select id="ms_c"><option value="">모든 고객사</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+  const mRange = m => { if (!m) return ['', '']; const y = +m.slice(0, 4), mo = +m.slice(4, 6), last = new Date(y, mo, 0).getDate(); return [`${m.slice(0, 4)}-${m.slice(4, 6)}-01`, `${m.slice(0, 4)}-${m.slice(4, 6)}-${String(last).padStart(2, '0')}`]; };
+  const HF = {}, HT = {};   // MES '전체출고현황' 모양 (2026-12-23 사용자): 머리글 ▼ = 목록에서 골라 거르기, 머리글 글자 칸 = 글자로 거르기
+  const MHD = [['NO', '', '', 'c'], ['출고일'], ['구분', 'g', 'dd'], ['고객사', 'cust', 'dd'], ['품목구분', 'kind', 'dd'], ['품명', 'item', 'tf'], ['품번', 'pn', 'tf'], ['라인구분', 'line', 'dd'], ['가공구분', 'proc', 'dd'], ['출고수량', '', '', 'n'], ['주조비', '', '', 'n'], ['가공비', '', '', 'n'], ['단가', '', '', 'n'], ['금액', '', '', 'n'], ['출고Lot', 'lot', 'tf'], ['메모'], ['담당자']];
+  const MH = [...MHD.map(([h, k, ty]) => `<th>${ty === 'tf' ? `<input class="hf-t" data-k="${k}" placeholder="${h}">` : `<span class="hd">${h}${ty === 'dd' ? `<span class="hf-d" data-k="${k}" title="골라서 거르기">▼</span>` : ''}</span>`}</th>`),
+    ...['틀린 것 (작업표)', '판단 (선택)', '변경 완료 (선택)', '노빅스 메모', '확인 담당'].map(h => `<th class="nv">${h}</th>`),
+    ...['월', 'BL날짜'].map(h => `<th class="xc">${h}</th>`), ...SIX.map(h => `<th class="n xc">${h}</th>`), '<th class="xc">월마감 판정</th>', '<th class="xc">언제</th>'];
+  el.innerHTML = `<div class="mes-crumb">■ <b>노빅스</b> / MES 출고현황(N) <span class="small muted">— ${mlab(months[0])}~${mlab(months[months.length - 1])} ${R.length.toLocaleString()}줄 · 노란 줄 = 수정한 줄 · 초록 줄 = 변경 완료 · 왼쪽 빨간 선 = 아직 손 안 댄 틀린 줄 · 왼쪽 주황 선 = 아직 저장 안 한 줄 · 출고수량·단가는 눌러서 고침</span></div>
+  <div class="cards" id="ms_cards" style="display:none"></div>
+  <div class="mes-tool"><div class="box"><select id="ms_g"><option value="">전체</option><option>국내</option><option>해외</option></select><input type="date" id="ms_d1"> ~ <input type="date" id="ms_d2"><button id="ms_go" title="조회">🔍</button><button class="xls" id="ms_xls" title="보이는 줄을 엑셀(CSV)로 받기">xls</button></div></div>
+  <div class="tool"><input id="ms_who" type="hidden" value="재무팀">
+   <select id="ms_m" title="달 바로 고르기"><option value="">달 바로 고르기</option>${months.map(m => `<option value="${m}">${mlab(m)}</option>`).join('')}<option value="*">전체 기간</option></select>
    <select id="ms_t" title="틀린 것 (작업표) 칸으로 거르기" style="border:2px solid var(--blue)"><option value="">틀린 것: 전부 보기</option><option value="*">틀린 것 있는 줄만</option>${MS_T.map(x => `<option value="${x}">${x}</option>`).join('')}<option value="-">틀린 것 없는 줄만</option><option value="#chg">수정한 줄만</option></select>
    <select id="ms_s"><option value="">전부</option><option value="bad">틀린 것 (작업표에 있는 줄)</option><option value="chg">수정한 줄</option><option value="done">변경 완료</option><option value="uns">저장 안 한 줄</option><option value="vd">월마감 판정 있는 줄</option></select>
    <input id="ms_q" placeholder="찾기 (고객사·품번·품명·Lot·NO·메모)">
-   <button class="btn" id="ms_cols" title="국내·해외·품목구분·라인구분·가공구분·출고Lot·BL날짜·라인별 금액 6칸·월마감 판정·언제">칸 더 보기 ▸</button>
+   <button class="btn" id="ms_cols" title="월·BL날짜·라인별 금액 6칸·월마감 판정·언제">칸 더 보기 ▸</button>
    <button class="btn" id="ms_save" style="font-weight:700">전부 저장</button><button class="btn" id="ms_reset" title="이 PC 브라우저에만 기억된 MES 고친 것을 지우고 처음 상태로">이 PC 기억 지우기</button><span class="cnt" id="ms_n"></span></div>
-  <div class="tw"><table class="wk nw compact" id="ms_tbl"><thead><tr><th>월</th><th>NO</th><th>출고일</th><th>고객사</th><th>품번</th><th>품명</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th><th>틀린 것 (작업표)</th><th>판단 (선택)</th><th class="c">변경 완료 (선택)</th><th>메모</th><th>담당자</th><th class="xc">국내·해외</th><th class="xc">품목구분</th><th class="xc">라인구분</th><th class="xc">가공구분</th><th class="xc">출고Lot</th><th class="xc">BL날짜</th>${SIX.map(h => `<th class="n xc">${h}</th>`).join('')}<th class="xc">월마감 판정</th><th class="xc">언제</th></tr></thead><tbody id="ms_b"></tbody></table></div>
+  <div class="tw"><table class="wk nw compact mes" id="ms_tbl"><thead><tr>${MH.join('')}</tr></thead><tbody id="ms_b"></tbody></table></div>
   <div id="ms_more" style="margin:8px 0"></div>`;
   const $ = id => el.querySelector('#' + id), tb = $('ms_b');
   $('ms_who').value = '재무팀';
@@ -559,29 +569,33 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   const dnSel = (on, attr) => `<select class="dn${on ? ' on' : ''}" ${attr} title="다 끝낸 줄은 '변경 완료'를 선택하세요 (다시 '— 선택 —'을 선택하면 풀림)"><option value="">— 선택 —</option><option value="1"${on ? ' selected' : ''}>변경 완료</option></select>`;
   function rowHtml(r, i) {
     const s = st(r), c = s.c, a = amt(r, c), L = links(r);
-    // 한 줄로 (2026-12-18): [단가 소급] 영업 133,759 — 일부 수량만 다른 줄은 '일부만'(마우스를 올리면 설명)
     const tags = L.map(w => `<span class="tag ${tagOf(w.tool)}" title="${esc(w.desc || '')}">${esc(w.tool)}</span>${w.tool === '단가 소급' && w.uD !== null ? ` <span class="small muted">영업 ${num2(w.uD)}</span>${full(w) ? '' : ` <b class="small" title="${num2(mesQ(w))}개 중 ${num2(Math.abs(w.qq || 0))}개만 단가가 다름 — MES 단가는 직접 판단해서 고치세요">일부만</b>`}` : ''}`).join('<br>');
     const red = L.length && !s.done && !s.changed ? ' style="box-shadow:inset 3px 0 0 #c0392b"' : '';
-    // 칸 순서 (2026-12-18 사용자: 옆으로 가는 줄이 너무 길다) = 일할 때 보는 칸 먼저(…금액 · 틀린 것 · 판단 · 변경 완료 · 메모 · 작업자), 나머지(class xc)는 '칸 더 보기'를 눌러야 보임
-    return `<tr data-i="${i}" data-k="${esc(r.key)}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"${red}><td>${mlab(r.ym)}</td><td>${esc(r.no)}</td><td>${esc(r.date)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td class="nm" title="${esc(r.item)}${r.mmemo ? ' / MES 메모: ' + esc(r.mmemo) : ''}">${esc(r.item)}${r.mmemo ? `<div class="small muted">MES 메모: ${esc(r.mmemo)}</div>` : ''}</td>`
-      + `<td class="n"><input class="mq" inputmode="decimal" value="${fmt(c.q)}" style="width:62px;text-align:right">${c.q !== r.q0 ? `<div class="small muted">원래 ${fmt(r.q0) || '빈칸'}</div>` : ''}</td>`
-      + `<td class="n"><input class="mu" inputmode="decimal" value="${fmt(c.u)}" style="width:88px;text-align:right">${c.u !== r.u0 ? `<div class="small muted">원래 ${fmt(r.u0) || '빈칸'}</div>` : ''}</td>`
-      + `<td class="n">${a === null ? '' : won(a)}${a !== r.a0 ? `<div class="small muted">원래 ${r.a0 === null ? '빈칸' : won(r.a0)}</div>` : ''}</td><td class="tg">${tags}</td>`
-      + `<td>${kdSelM(c.f | 0)}</td><td class="cb">${dnSel(c.d, 'data-d="1"')}</td>`
-      + `<td><input class="memo" value="${esc(c.memo || '')}" placeholder="메모"></td><td><input class="who" value="${esc(c.who || '')}" placeholder="담당자" style="width:72px"></td>`
-      + `<td class="xc">${esc(r.g)}</td><td class="xc">${esc(r.kind)}</td><td class="xc">${esc(r.line)}</td><td class="xc">${esc(r.proc)}</td><td class="xc">${esc(r.lot)}</td><td class="xc">${esc(r.bl)}</td>`
+    // MES '전체출고현황' 칸 순서 그대로 (2026-12-23 사용자) → 오른쪽 파란 칸 = 노빅스 칸, 수량·단가는 글자처럼 보이다가 누르면 고칠 수 있음
+    return `<tr data-i="${i}" data-k="${esc(r.key)}" class="${s.done ? 'wk-ok' : (s.changed ? 'wk-ch' : '')} ${s.unsaved ? 'wk-un' : ''}"${red}><td class="c">${esc(r.no)}</td><td>${esc(r.date)}</td><td class="c">${esc(r.g)}</td><td class="cu" title="${esc(r.cust)}">${esc(r.cust)}</td><td>${esc(r.kind)}</td><td class="nm" title="${esc(r.item)}">${esc(r.item)}</td><td class="pc" title="${esc(r.pn)}">${esc(r.pn)}</td><td>${esc(r.line)}</td><td>${esc(r.proc)}</td>`
+      + `<td class="n"><input class="mq mesin" inputmode="decimal" value="${fmt(c.q)}" style="width:62px">${c.q !== r.q0 ? `<div class="small muted">원래 ${fmt(r.q0) || '빈칸'}</div>` : ''}</td>`
+      + `<td class="n">${r.ju === null ? '' : won(r.ju)}</td><td class="n">${r.ga === null ? '' : won(r.ga)}</td>`
+      + `<td class="n"><input class="mu mesin" inputmode="decimal" value="${fmt(c.u)}">${c.u !== r.u0 ? `<div class="small muted">원래 ${fmt(r.u0) || '빈칸'}</div>` : ''}</td>`
+      + `<td class="n">${a === null ? '' : won(a)}${a !== r.a0 ? `<div class="small muted">원래 ${r.a0 === null ? '빈칸' : won(r.a0)}</div>` : ''}</td>`
+      + `<td>${esc(r.lot)}</td><td class="cut" title="${esc(r.mmemo)}">${esc(r.mmemo)}</td><td>${esc(r.mwho)}</td>`
+      + `<td class="tg nv">${tags}</td><td class="nv">${kdSelM(c.f | 0)}</td><td class="cb nv">${dnSel(c.d, 'data-d="1"')}</td>`
+      + `<td class="nv"><input class="memo" value="${esc(c.memo || '')}" placeholder="메모"></td><td class="nv"><input class="who" value="${esc(c.when ? (c.who || '') : '')}" placeholder="—" style="width:72px"></td>`
+      + `<td class="xc">${mlab(r.ym)}</td><td class="xc">${esc(r.bl)}</td>`
       + (() => { const sx = sixOf(r, a); return sx.map((v, k) => `<td class="n xc">${v === null || v === undefined ? '' : won(v)}${v !== r.six[k] && r.six[k] !== null ? `<div class="small muted">원래 ${won(r.six[k])}</div>` : ''}</td>`).join(''); })()
       + `<td class="small wr xc">${esc(r.verdict)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
   }
   // 틀린 것 (작업표) 칸으로 거르기 (2026-12-18 사용자: 단가 소급을 고르면 단가 소급만) — * = 틀린 것 있는 줄, - = 없는 줄
   const tTool = (r, tt) => { if (tt === '#chg') return st(r).changed;   /* 수정한 줄만 (2026-12-23 사용자: '틀린 것' 칸에서 바로 고르게) */ const L = links(r); return tt === '*' ? L.length > 0 : tt === '-' ? !L.length : L.some(w => w.tool === tt); };
+  const inRange = r => { const d1 = $('ms_d1').value, d2 = $('ms_d2').value; return (!d1 || r.date >= d1) && (!d2 || r.date <= d2); };
+  const hfOk = r => Object.entries(HF).every(([k, v]) => !v || String(r[k] ?? '') === v) && Object.entries(HT).every(([k, v]) => !v || String(r[k] ?? '').toLowerCase().includes(v.toLowerCase()));
   function filt() {
-    const g = $('ms_g').value, cu = $('ms_c').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase(), tt = $('ms_t').value;
-    return R.filter(r => (!selM || String(r.ym) === selM) && (!g || r.g === g) && (!cu || r.cust === cu) && (!tt || tTool(r, tt))
+    const g = $('ms_g').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase(), tt = $('ms_t').value;
+    return R.filter(r => inRange(r) && (!g || r.g === g) && hfOk(r) && (!tt || tTool(r, tt))
       && (!q || [r.cust, r.pn, r.item, r.lot, r.no, r.mmemo, cur(r).memo, cur(r).who].join(' ').toLowerCase().includes(q))
-      && (() => { if (!sv) return true; const s = st(r); return sv === 'bad' ? s.linked : sv === 'chg' ? s.changed : sv === 'done' ? s.done : sv === 'uns' ? s.unsaved : !!r.verdict; })());
+      && (() => { if (!sv) return true; const s = st(r); return sv === 'bad' ? s.linked : sv === 'chg' ? s.changed : sv === 'done' ? s.done : sv === 'uns' ? s.unsaved : !!r.verdict; })())
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || ((parseFloat(a.no) || 0) - (parseFloat(b.no) || 0)));   // MES처럼 최근 출고일 위, 같은 날은 NO 순
   }
-  const mbOn = () => el.querySelectorAll('button.msm').forEach(b => { const on = b.dataset.m === selM; b.style.background = on ? 'var(--blue)' : ''; b.style.color = on ? '#fff' : ''; });
+  const mbOn = () => {};   // 달 단추 대신 날짜 범위 (2026-12-23 MES 모양)
   function draw(keepLim) {
     if (!keepLim) lim = 600;
     view = filt();
@@ -592,7 +606,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   function count() {
     let lk = 0, ch = 0, dn = 0, un = 0; const byT = {};
     for (const r of R) { const s = st(r); if (s.linked) { lk++; links(r).forEach(w => { byT[w.tool] = (byT[w.tool] || 0) + 1; }); } if (s.changed) ch++; if (s.done) dn++; if (s.unsaved) un++; }
-    { const S = $('ms_t'), base = R.filter(r => !selM || String(r.ym) === selM), lab = {'': '틀린 것: 전부 보기', '*': '틀린 것 있는 줄만', '-': '틀린 것 없는 줄만', '#chg': '수정한 줄만'};   // 고르기 목록에 고른 달 줄 수
+    { const S = $('ms_t'), base = R.filter(r => inRange(r)), lab = {'': '틀린 것: 전부 보기', '*': '틀린 것 있는 줄만', '-': '틀린 것 없는 줄만', '#chg': '수정한 줄만'};   // 고르기 목록에 고른 달 줄 수
       [...S.options].forEach(o => { const n = o.value === '' ? base.length : base.filter(r => tTool(r, o.value)).length; o.textContent = (lab[o.value] || o.value) + ' (' + n + ')'; }); }
     $('ms_n').textContent = `${view.length}줄 보임 · 틀린 것 ${lk} · 수정한 줄 ${ch} · 변경 완료 ${dn} · 저장 안 한 줄 ${un}`;
     const nD = R.filter(r => r.g === '국내').length;
@@ -640,7 +654,15 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     keep(); draw(true);
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
-  ['ms_g', 'ms_c', 'ms_s', 'ms_t'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
+  ['ms_g', 'ms_s', 'ms_t', 'ms_d1', 'ms_d2'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
+  { const [a0, b0] = mRange(selM); $('ms_d1').value = a0; $('ms_d2').value = b0; }   // 처음 = 마지막 달
+  $('ms_m').addEventListener('change', () => { const m = $('ms_m').value, ds = R.map(r => r.date).filter(Boolean).sort(); if (m === '*') { $('ms_d1').value = ds[0]; $('ms_d2').value = ds[ds.length - 1]; } else if (m) { const [a1, b1] = mRange(m); $('ms_d1').value = a1; $('ms_d2').value = b1; } draw(); });
+  $('ms_go').onclick = () => draw();
+  el.querySelector('#ms_tbl thead').addEventListener('input', e => { if (e.target.classList.contains('hf-t')) { HT[e.target.dataset.k] = e.target.value; draw(); } });
+  { let pop = null; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#mes .hf-d'); if (pop && !(e.target.closest && e.target.closest('.hf-pop'))) { pop.remove(); pop = null; } if (!b) return; const k = b.dataset.k, cnt = {}; R.filter(inRange).forEach(r => { const v = String(r[k] ?? ''); cnt[v] = (cnt[v] || 0) + 1; }); pop = document.createElement('div'); pop.className = 'hf-pop'; pop.innerHTML = `<div data-v="" class="${!HF[k] ? 'on' : ''}">전체</div>` + Object.keys(cnt).sort((x, y) => x.localeCompare(y, 'ko')).map(v => `<div data-v="${esc(v)}" class="${HF[k] === v ? 'on' : ''}">${esc(v || '(빈칸)')} (${cnt[v]})</div>`).join(''); const rc = b.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(rc.left, innerWidth - 230)) + 'px'; pop.style.top = (rc.bottom + 4) + 'px'; document.body.appendChild(pop); pop.onclick = ev => { const it = ev.target.closest('div[data-v]'); if (!it) return; HF[k] = it.dataset.v; pop.remove(); pop = null; el.querySelectorAll('.hf-d').forEach(x => x.classList.toggle('on', !!HF[x.dataset.k])); draw(); }; }); }
+  $('ms_xls').onclick = () => { const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','); const H = ['NO', '출고일', '구분', '고객사', '품목구분', '품명', '품번', '라인구분', '가공구분', '출고수량', '주조비', '가공비', '단가', '금액', '출고Lot', '메모', '담당자', '틀린 것', '판단', '변경 완료', '노빅스 메모', '확인 담당'];
+    const rows = view.map(r => { const c = cur(r); return [r.no, r.date, r.g, r.cust, r.kind, r.item, r.pn, r.line, r.proc, c.q, r.ju, r.ga, c.u, amt(r, c), r.lot, r.mmemo, r.mwho, links(r).map(w => w.tool).join(' · '), FL.filter(([, b]) => (c.f | 0) & b).map(([h]) => h).join('·'), c.d ? '변경 완료' : '', c.memo || '', c.when ? c.who : '']; });
+    const csv = '\ufeff' + [line(H), ...rows.map(line)].join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'MES출고현황_노빅스.csv'; document.body.appendChild(a); a.click(); a.remove(); };
   el.querySelectorAll('button.msm').forEach(b => b.onclick = () => { selM = b.dataset.m; draw(); });
   $('ms_more').addEventListener('click', e => { if (e.target.id === 'ms_morebtn') { lim += 600; draw(true); } });
   // 칸 더 보기 / 줄이기 (2026-12-18) — 고른 것은 그 PC에 기억
@@ -952,7 +974,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 <li><b>엑셀로 받기</b>를 누르면 지금 보이는 줄만 엑셀(CSV)로 받습니다 — 노빅스에 올리거나 보고서에 붙일 때 씁니다.</li>
 <li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
 <li><b>칸 폭</b> = 표 제목 칸(출고일·고객사·품명 등) 오른쪽 경계를 마우스로 끌면 줄였다 늘였다 할 수 있음. 경계를 두 번 누르면 원래 폭. 정한 폭은 그 PC 브라우저에 기억됨. 긴 글자는 '…'로 줄고, 마우스를 올리면 전체가 보임.</li>
-<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부(달별 결과 페이지의 MES 표). 수량·단가를 고치면 금액이 다시 계산되고, 판단 칸(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·메모·담당자를 남길 수 있음. 작업표에 걸린 줄(틀린 것)은 왼쪽 빨간 선. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
+<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부를 MES '전체출고현황'과 같은 모양으로 (2026-12-23): 칸 순서가 MES와 같고(주조비·가공비 포함), 검은 머리글의 ▼ = 목록에서 골라 거르기, 품명·품번·출고Lot 머리글 칸 = 글자로 거르기, 가운데 줄 = 국내·해외 / 날짜 ~ 날짜 / 🔍 / xls(보이는 줄을 엑셀로 받기). 처음엔 마지막 달, 다른 달은 '달 바로 고르기'. 최근 출고일이 위. 오른쪽 파란 칸이 노빅스 칸: 틀린 것(작업표에 걸린 줄 — 아직 손 안 댄 줄은 왼쪽 빨간 선)·판단(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·노빅스 메모·확인 담당(고친 줄만, 처음엔 '재무팀'). 출고수량·단가는 글자처럼 보이지만 누르면 고칠 수 있고, 고치면 금액이 다시 계산됨. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
 <li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·바꿀 단가·메모·담당자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>을 누르면 묻지 않고 '내려받기' 폴더에 '노빅스_작업_재무팀.json'으로 바로 저장(화면 아래 알림). 동기화 도구가 10분 안에 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 담당자는 처음엔 '재무팀'.</li>
 <li><b>메모</b> = 작업표·MES 탭의 메모 칸을 누르면 그 칸 아래에 작은 메모 창이 떠서 메모 전체를 줄 바꿔 읽을 수 있고, 거기서 바로 고칠 수도 있음. <b>확인</b>(또는 Enter) = 넣고 닫기, <b>취소</b>(또는 Esc) = 안 바꾸고 닫기. 창 밖을 누르거나 표를 굴려도 넣고 닫힘, 창이 열린 채 다른 줄 메모를 누르면 그 줄 메모로 바뀜. 메모는 한 줄 글이라 줄 바꿈은 띄어쓰기로 들어감.</li>
 <li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
@@ -1004,7 +1026,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 (() => {
   const SEL = '#wk_b input.memo, #ms_b input.memo';
   let pop = null, ta = null, on = null, t0 = 0;   // on = 지금 연 메모 칸 {inp, tbId, k}
-  const labOf = (tr, tbId) => { const t = j => ((tr.cells[j] || {}).textContent || '').trim(); return (tbId === 'ms_b' ? [t(0), t(1) && 'NO ' + t(1), t(3), t(4)] : [t(0), t(1), t(2), t(5) && t(5) + '개']).filter(Boolean).join(' · '); };
+  const labOf = (tr, tbId) => { const t = j => ((tr.cells[j] || {}).textContent || '').trim(); return (tbId === 'ms_b' ? [t(0) && 'NO ' + t(0), t(1), t(3), t(6)] : [t(0), t(1), t(2), t(5) && t(5) + '개']).filter(Boolean).join(' · '); };
   const find = (tbId, k) => { const tb = document.getElementById(tbId), tr = tb && [...tb.querySelectorAll('tr[data-k]')].find(x => x.dataset.k === k); return tr ? tr.querySelector('input.memo') : null; };
   function make() {
     pop = document.createElement('div'); pop.id = 'memo_pop';
