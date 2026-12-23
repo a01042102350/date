@@ -7,12 +7,10 @@
 #   2026-12-01: 바탕화면\지출결의서 → C:\ai\지출결의서, 바탕화면\ai\신용카드 ai → C:\ai\지출결의서\도구 로 옮김
 #   C:\ai\지출결의서 폴더 자체는 공개 저장소에 안 올림(아래 $opt3의 /XD) — 카드 전표·영수증 자료라서
 #   2026-12-11~: C:\ai\지출결의서 전체는 비공개 저장소 ai-private 로 다른 PC와 맞춤(아래) — 다른 PC에서 손으로 복사할 필요 없음
-$deskTool = 'C:\ai\지출결의서\도구'
-if (Test-Path $deskTool) {
-  $toolBak = 'C:\ai\도구\신용카드'
-  New-Item -ItemType Directory -Force $toolBak | Out-Null
-  robocopy $deskTool $toolBak *.ps1 *.js *.md *.txt /S /XO /XD 백업* /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-}
+#   2026-12-23 사용자: 이 한 방향 복사(지출결의서\도구 → 공개 C:\ai\도구\신용카드)를 끔 — 스크립트에 사람 이름·카드 끝번호가 들어 있어 공개 저장소에 올라가고 있었음.
+#     스크립트 백업은 비공개 저장소 ai-private '지출결의서/도구'로 충분(12/11~). 공개에만 있던 6개는 C:\ai\지출결의서\도구\(해외출장\, 백업\공개사본에만_있던_것_20261223\)로 옮김.
+#     공개 쪽 C:\ai\도구\신용카드 는 아래 $opt3 /XD·상태 보고에서 빼고 공개 저장소 .gitignore 에도 넣음(다른 PC에 옛 사본이 남아 있어도 다시 안 올라감).
+#     (옛 코드) robocopy 'C:\ai\지출결의서\도구' 'C:\ai\도구\신용카드' *.ps1 *.js *.md *.txt /S /XO /XD 백업*
 #   C:\ai\국내 해외 노빅스개발 ↔ 기초자료/, C:\ai 나머지 전부 ↔ PC백업_C_ai/ (회사 저장소 부분은 2026-11-06부터 꺼 둠)
 #  2) GitHub → PC: 다른 곳에서 GitHub에 올린 파일을 이 PC 폴더로 (더 새 파일만)
 #  3) PC → GitHub: 이 PC 폴더에 넣은 파일을 GitHub로 (더 새 파일만, 지우지는 않음)
@@ -422,7 +420,7 @@ robocopy $local "$repo\기초자료" @opt | Out-Null     # PC → GitHub
 #   C:\ai\지출결의서 도 제외 (2026-12-01, 카드 전표·영수증 자료 — 공개 저장소에 올리면 안 됨)
 #   C:\ai\법인카드 마감(이화성) 도 제외 (2026-12-02 이름 바꿈, 옛 이름도 같이 제외) (2026-12-01, 카드 승인내역·청구서·사용 보고서 — 공개 저장소에 올리면 안 됨)
 $all = "C:\ai"; $bak = "$repo\PC백업_C_ai"
-$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$all\법인카드 마감", "$all\법인카드 마감(이화성)", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", "$bak\법인카드 마감", "$bak\법인카드 마감(이화성)", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+$opt3 = @('/E', '/XO', '/XD', "$all\.git", "$all\국내 해외 노빅스개발", "$all\기초자료", "$all\지출결의서", "$all\법인카드 마감", "$all\법인카드 마감(이화성)", "$all\도구\신용카드", "$bak\.git", "$bak\기초자료", "$bak\지출결의서", "$bak\법인카드 마감", "$bak\법인카드 마감(이화성)", "$bak\도구\신용카드", '/XF', '~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
 robocopy $bak $all @opt3 | Out-Null     # GitHub → PC
 robocopy $all $bak @opt3 | Out-Null     # PC → GitHub
 # C:\ai 맨 위엔 사용자가 쓰는 3개(국내 해외 노빅스개발·매월 매출마감 자료만들기·지출결의서)만 보이게 — 나머지는 숨김 (2026-12-01 사용자 요청)
@@ -465,7 +463,7 @@ if ((Test-Path "$prv\.git") -and $pairs) {
     $newCache = New-Object System.Collections.Generic.List[string]; $cacheDirty = $false
     $md5 = [Security.Cryptography.MD5]::Create()
     $groups = @(
-      [pscustomobject]@{ L = 'C:\ai'; Root = 'C:\ai'; XdFull = @('C:\ai\.git', 'C:\ai\국내 해외 노빅스개발', 'C:\ai\기초자료', 'C:\ai\지출결의서', 'C:\ai\법인카드 마감', 'C:\ai\법인카드 마감(이화성)'); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt'); Max = 0 },
+      [pscustomobject]@{ L = 'C:\ai'; Root = 'C:\ai'; XdFull = @('C:\ai\.git', 'C:\ai\국내 해외 노빅스개발', 'C:\ai\기초자료', 'C:\ai\지출결의서', 'C:\ai\법인카드 마감', 'C:\ai\법인카드 마감(이화성)', 'C:\ai\도구\신용카드'); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep', '동기화기록.txt'); Max = 0 },
       [pscustomobject]@{ L = '국내 해외 노빅스개발'; Root = $local; XdFull = @(); XdName = @(); Xf = @('~$*', 'Thumbs.db', '.gitkeep'); Max = 0 }
     )
     foreach ($p in $pairs) { $groups += [pscustomobject]@{ L = $p.Rp; Root = $p.Pc; XdFull = @(); XdName = @($p.Xd | Where-Object { $_ }); Xf = @($prvXf0) + @($p.Xf | Where-Object { $_ }); Max = $maxB } }
