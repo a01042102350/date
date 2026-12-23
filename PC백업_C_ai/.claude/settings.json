@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File C:/ai/.claude/md_check.ps1 -Hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
