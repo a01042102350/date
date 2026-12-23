@@ -149,7 +149,7 @@ th{position:sticky;top:0;background:#eef2f8;z-index:1;font-weight:600;white-spac
 th.c,td.c{text-align:center}
 table.fit{width:auto} table.fit th,table.fit td{padding:6px 14px}
 tr:hover td{background:#fafcff}td.why{min-width:320px;white-space:pre-line}tr.tot td{font-weight:700;background:#f2f5f9}
-.neg{color:var(--red)}.wk-ch td{background:#fff8e1}.wk-un td{box-shadow:inset 3px 0 0 #e67e22}.wk-ok td{background:#eef8f0}td.cb{text-align:center}td.cb input{width:17px;height:17px;cursor:pointer}input.memo{width:180px;padding:4px 6px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit}
+.neg{color:var(--red)}.wk-ch td{background:#fff8e1}.wk-un td:first-child{box-shadow:inset 4px 0 0 #e67e22}.wk-ok td{background:#eef8f0}td.cb{text-align:center}td.cb input{width:17px;height:17px;cursor:pointer}input.memo{width:180px;padding:4px 6px;border:1px solid #c8ceda;border-radius:5px;font-family:inherit}
 table.nw{font-size:12.5px;width:auto}table.nw th,table.nw td{padding:5px 7px;white-space:nowrap}table.nw th{white-space:normal;word-break:keep-all;vertical-align:bottom;line-height:1.3}
 table.nw td.why{white-space:pre-line;min-width:200px;max-width:420px}.cl2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}table.nw td.wr{white-space:normal;min-width:200px;max-width:380px}table.nw td.why .tag{white-space:normal}
 table.nw td.tg,table.nw td.tg .small{white-space:nowrap}table.nw td.cu{max-width:150px;overflow:hidden;text-overflow:ellipsis}table.nw td.pc{max-width:120px;overflow:hidden;text-overflow:ellipsis}table.nw td .small{white-space:normal}table.nw td.mo .small{white-space:nowrap}
@@ -375,8 +375,10 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   all.forEach(r => { r.mwho0 = [...new Set((String(r.mesNo || '').match(/\d+/g) || []).map(n => mwhoOf[r.ym + '|' + n]).filter(Boolean))].join(', '); });
   const base = r => { const s = CHK[r.key]; return s ? {m: {...r.def, ...s.m}, nu: s.nu ?? '', memo: s.memo || '', who: s.who || r.mwho0, when: s.when || ''} : {m: {...r.def}, nu: '', memo: '', who: r.mwho0, when: ''}; };
   const cur = r => { const b = base(r), l = loc[r.key]; return l ? {...b, ...l, m: {...b.m, ...l.m}} : b; };
-  const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && (x.who || '') === (y.who || '');
+  const AUTO_WHO = '재무팀';   // 고치면 저절로 들어가는 담당자 — 담당자가 이것으로만 바뀌고 나머지가 그대로면 '고친 것'이 아님 (2026-12-23 사용자: 아무것도 안 바꾼 줄에 '저장 안 한 줄' 표시 — MES 11월 364번)
+  const same = (x, y) => MK.every(([k]) => (+!!x.m[k]) === (+!!y.m[k])) && (x.memo || '') === (y.memo || '') && String(x.nu ?? '') === String(y.nu ?? '') && ((x.who || '') === (y.who || '') || (x.who || '') === AUTO_WHO);
   const st = r => { const c = cur(r), l = loc[r.key]; return {c, unsaved: !!l && !same(c, base(r)) && (!savedUpto || (l.when || '') > savedUpto), changed: !MK.every(([k]) => (+!!c.m[k]) === (+!!r.def[k])) || c.nu !== '', done: !!c.m.d}; };
+  { let n = 0; const kr = {}; all.forEach(r => { kr[r.key] = r; }); for (const k of Object.keys(loc)) { const r = kr[k]; if (r && same(cur(r), base(r))) { delete loc[k]; n++; } } if (n) keep(); }   // 이 PC 기억 중 바뀐 게 없는 흔적(담당자만 '재무팀')은 열 때 지움 (2026-12-23)
   const diffOf = (r, c) => (c.nu !== '' && r.qq !== null && r.uM !== null) ? Math.round(r.qq * (Number(c.nu) - r.uM)) : null;
   const custs = [...new Set(all.map(r => r.cust).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const box = document.createElement('div');
@@ -518,13 +520,15 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   };
   const base = r => { const s = MESC[r.key]; return s ? {...orig(r), ...s} : orig(r); };
   const cur = r => { const l = loc[r.key]; return l ? {...base(r), ...l} : base(r); };
-  const same = (x, y) => x.q === y.q && x.u === y.u && (x.f | 0) === (y.f | 0) && (+!!x.d) === (+!!y.d) && (x.memo || '') === (y.memo || '') && (x.who || '') === (y.who || '');
+  const AUTO_WHO = '재무팀';   // 작업표와 같음 — 담당자가 저절로 '재무팀'으로만 바뀐 것은 고친 게 아님 (2026-12-23)
+  const same = (x, y) => x.q === y.q && x.u === y.u && (x.f | 0) === (y.f | 0) && (+!!x.d) === (+!!y.d) && (x.memo || '') === (y.memo || '') && ((x.who || '') === (y.who || '') || (x.who || '') === AUTO_WHO);
   const amt = (r, c) => (c.q === r.q0 && c.u === r.u0) ? r.a0 : (c.q === null || c.u === null ? null : Math.round(c.q * c.u));
   const links = r => window.WK ? WK.rows(r.key) : [];
   const nosOf = w => String(w.mesNo || '').match(/\d+/g) || [];
   const mesQ = w => nosOf(w).reduce((s, n) => s + ((byKey[w.ym + '|' + n] || {}).q0 || 0), 0);
   const full = w => nosOf(w).length > 0 && w.qq !== null && w.qq !== undefined && Math.abs(mesQ(w) - Math.abs(w.qq)) < 0.001;   // 작업표 줄 수량 = 걸린 MES 줄 수량 합 일 때만 단가를 서로 맞춤 (일부 수량만 다른 줄은 MES 단가 전체를 바꾸면 틀림)
   const st = r => { const c = cur(r), l = loc[r.key], su = window.WK ? WK.savedUpto() : ''; return {c, changed: !(c.q === r.q0 && c.u === r.u0 && (c.f | 0) === (r.f0 | 0) && !c.d && !c.memo), unsaved: !!l && !same(c, base(r)) && (!su || (l.when || '') > su), done: !!c.d, linked: links(r).length > 0}; };
+  { let n = 0; for (const k of Object.keys(loc)) { const r = byKey[k]; if (r && same(cur(r), base(r))) { delete loc[k]; n++; } } if (n) keep(); }   // 이 PC 기억 중 바뀐 게 없는 흔적(담당자만 '재무팀')은 열 때 지움 (2026-12-23 사용자: 11월 364번)
   const fmt = v => v === null || v === undefined || v === '' ? '' : num2(v);
   const num = s => { const v = String(s).replace(/[,\s원]/g, ''); return v === '' ? null : (isNaN(Number(v)) ? undefined : Number(v)); };
   const months = [...new Set(R.map(r => r.ym))].sort();
@@ -537,7 +541,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   <div class="tool"><input id="ms_who" type="hidden" value="재무팀"><span class="small muted" title="고친 줄의 담당자 칸과 저장 파일에 남는 이름">담당자: <b>재무팀</b></span>
    <select id="ms_g"><option value="">국내·해외</option><option>국내</option><option>해외</option></select>
    <select id="ms_c"><option value="">모든 고객사</option>${custs.map(c => `<option>${esc(c)}</option>`).join('')}</select>
-   <select id="ms_t" title="틀린 것 (작업표) 칸으로 거르기" style="border:2px solid var(--blue)"><option value="">틀린 것: 전부 보기</option><option value="*">틀린 것 있는 줄만</option>${MS_T.map(x => `<option value="${x}">${x}</option>`).join('')}<option value="-">틀린 것 없는 줄만</option></select>
+   <select id="ms_t" title="틀린 것 (작업표) 칸으로 거르기" style="border:2px solid var(--blue)"><option value="">틀린 것: 전부 보기</option><option value="*">틀린 것 있는 줄만</option>${MS_T.map(x => `<option value="${x}">${x}</option>`).join('')}<option value="-">틀린 것 없는 줄만</option><option value="#chg">수정한 줄만</option></select>
    <select id="ms_s"><option value="">전부</option><option value="bad">틀린 것 (작업표에 있는 줄)</option><option value="chg">수정한 줄</option><option value="done">변경 완료</option><option value="uns">저장 안 한 줄</option><option value="vd">월마감 판정 있는 줄</option></select>
    <input id="ms_q" placeholder="찾기 (고객사·품번·품명·Lot·NO·메모)">
    <button class="btn" id="ms_cols" title="국내·해외·품목구분·라인구분·가공구분·출고Lot·BL날짜·라인별 금액 6칸·월마감 판정·언제">칸 더 보기 ▸</button>
@@ -570,7 +574,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
       + `<td class="small wr xc">${esc(r.verdict)}</td><td class="small muted xc">${esc(c.when || '')}</td></tr>`;
   }
   // 틀린 것 (작업표) 칸으로 거르기 (2026-12-18 사용자: 단가 소급을 고르면 단가 소급만) — * = 틀린 것 있는 줄, - = 없는 줄
-  const tTool = (r, tt) => { const L = links(r); return tt === '*' ? L.length > 0 : tt === '-' ? !L.length : L.some(w => w.tool === tt); };
+  const tTool = (r, tt) => { if (tt === '#chg') return st(r).changed;   /* 수정한 줄만 (2026-12-23 사용자: '틀린 것' 칸에서 바로 고르게) */ const L = links(r); return tt === '*' ? L.length > 0 : tt === '-' ? !L.length : L.some(w => w.tool === tt); };
   function filt() {
     const g = $('ms_g').value, cu = $('ms_c').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase(), tt = $('ms_t').value;
     return R.filter(r => (!selM || String(r.ym) === selM) && (!g || r.g === g) && (!cu || r.cust === cu) && (!tt || tTool(r, tt))
@@ -588,7 +592,7 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   function count() {
     let lk = 0, ch = 0, dn = 0, un = 0; const byT = {};
     for (const r of R) { const s = st(r); if (s.linked) { lk++; links(r).forEach(w => { byT[w.tool] = (byT[w.tool] || 0) + 1; }); } if (s.changed) ch++; if (s.done) dn++; if (s.unsaved) un++; }
-    { const S = $('ms_t'), base = R.filter(r => !selM || String(r.ym) === selM), lab = {'': '틀린 것: 전부 보기', '*': '틀린 것 있는 줄만', '-': '틀린 것 없는 줄만'};   // 고르기 목록에 고른 달 줄 수
+    { const S = $('ms_t'), base = R.filter(r => !selM || String(r.ym) === selM), lab = {'': '틀린 것: 전부 보기', '*': '틀린 것 있는 줄만', '-': '틀린 것 없는 줄만', '#chg': '수정한 줄만'};   // 고르기 목록에 고른 달 줄 수
       [...S.options].forEach(o => { const n = o.value === '' ? base.length : base.filter(r => tTool(r, o.value)).length; o.textContent = (lab[o.value] || o.value) + ' (' + n + ')'; }); }
     $('ms_n').textContent = `${view.length}줄 보임 · 틀린 것 ${lk} · 수정한 줄 ${ch} · 변경 완료 ${dn} · 저장 안 한 줄 ${un}`;
     const nD = R.filter(r => r.g === '국내').length;
