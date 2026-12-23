@@ -57,6 +57,30 @@ if (Test-Path -LiteralPath $chkDir) {
 Add-Type -AssemblyName System.Web
 function Jq([string]$s) { [System.Web.HttpUtility]::JavaScriptStringEncode($s, $true) }
 function Jn($s) { $v = "$s" -replace '[,\s원]', ''; if ($v -match '^-?\d+(\.\d+)?$') { $v } else { 'null' } }
+# MES 원본 글자 되살리기 (2026-12-23): 월마감이 MES 원본(HTML 형식 .xls)을 엑셀로 열 때 엑셀이 글자를 숫자·날짜로 바꿈
+#   품번 앞 0이 빠짐(052982 → 52982), 날짜처럼 생긴 메모·출고Lot이 엑셀 날짜 숫자로 바뀜(6/26 → 46199)
+#   → 달 폴더 백업\mesN월_MES원본.xls(MES에서 받은 그대로)를 NO로 찾아, 꼭 이 두 모양일 때만 원본 글자로 (사람이 일부러 고친 것은 그대로)
+function Get-MesRawText([string]$dir) {
+  $map = @{}; $mon = [int]((Split-Path $dir -Leaf).Substring(4, 2)); $rf = Join-Path $dir "백업\mes$($mon)월_MES원본.xls"
+  if (-not (Test-Path -LiteralPath $rf)) { return $map }
+  $fs = New-Object IO.FileStream($rf, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); try { $rt = (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8, $true)).ReadToEnd() } finally { $fs.Dispose() }
+  $hx = $null
+  foreach ($mt in [regex]::Matches($rt, '<tr[^>]*>([\s\S]*?)</tr>', 'IgnoreCase')) {
+    $cl = @([regex]::Matches($mt.Groups[1].Value, '<t[hd][^>]*>([\s\S]*?)</t[hd]>', 'IgnoreCase') | ForEach-Object { [Net.WebUtility]::HtmlDecode(($_.Groups[1].Value -replace '<[^>]+>', '')).Replace([string][char]0xA0, ' ').Trim() })
+    if ($null -eq $hx) { if ($cl -contains 'NO' -and $cl -contains '품번') { $hx = @{}; for ($i = 0; $i -lt $cl.Count; $i++) { if (-not $hx.ContainsKey($cl[$i])) { $hx[$cl[$i]] = $i } } }; continue }
+    $rno = $cl[$hx['NO']]; if ($rno -notmatch '^\d+$') { continue }
+    $one = @{}; foreach ($kk in '품번', '메모', '출고Lot') { $one[$kk] = $(if ($hx.ContainsKey($kk) -and $hx[$kk] -lt $cl.Count) { $cl[$hx[$kk]] } else { $null }) }
+    $map[$rno] = $one
+  }
+  $map
+}
+$restN = @{ '품번' = 0; '메모' = 0; '출고Lot' = 0 }
+function Restore-MesText([string]$kind, [string]$v, $rawV) {
+  if ($null -eq $rawV -or $v -eq $rawV) { return $v }
+  if ($kind -eq '품번') { if ($rawV -match '^0+\d+$' -and $v -eq $rawV.TrimStart('0')) { $script:restN[$kind]++; return $rawV }; return $v }
+  if ($v -match '^\d{5}$' -and [int]$v -ge 40000 -and [int]$v -le 60000) { $dt = [DateTime]::FromOADate([double]$v); $ic = [Globalization.CultureInfo]::InvariantCulture; foreach ($fm in 'M/d', 'MM/dd', 'M-d', 'MM-dd', 'M.d', 'yyyy-MM-dd', 'yyyy/MM/dd', 'yyyy.MM.dd', 'M/d/yyyy') { if ($rawV -eq $dt.ToString($fm, $ic)) { $script:restN[$kind]++; return $rawV } } }
+  $v
+}
 $mesParts = New-Object System.Collections.Generic.List[string]; $mesCnt = 0
 foreach ($d in @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -match '^\d{6}$' } | sort Name)) {
   $ef = Join-Path $d.FullName 'ekfmsrj.html'; if (-not (Test-Path -LiteralPath $ef)) { continue }
@@ -64,17 +88,19 @@ foreach ($d in @(Get-ChildItem -LiteralPath $Root -Directory | ? { $_.Name -matc
   $hd = @([regex]::Matches([regex]::Match($tbl, '<thead>[\s\S]*?</thead>').Value, '<th[^>]*>([\s\S]*?)</th>') | % { Txt $_.Groups[1].Value })
   $ix = @{}; for ($i = 0; $i -lt $hd.Count; $i++) { $k0 = ($hd[$i] -replace '\s*\(.*$', '').Trim(); if (-not $ix.ContainsKey($k0)) { $ix[$k0] = $i } }
   foreach ($need in 'NO', '출고일', '구분', '고객사', '품명', '품번', '출고수량', '단가', '금액', '출고Lot', '불량', '이월', '반품', '관세', '툴링비') { if (-not $ix.ContainsKey($need)) { throw "$($d.Name) MES 표에 '$need' 칸이 없음" } }
+  $rawT = Get-MesRawText $d.FullName   # MES 원본 글자 (2026-12-23)
   foreach ($tr in [regex]::Matches($tbl, '<tr data-tags="[^"]*"[^>]*>([\s\S]*?)</tr>')) {
     $raw = @([regex]::Matches($tr.Groups[1].Value, '<td[^>]*>([\s\S]*?)</td>') | % { $_.Groups[1].Value })
     if ($raw.Count -lt $hd.Count) { continue }
     $no = Txt $raw[$ix['NO']]; if ($no -notmatch '^\d+(-\d+)?$') { continue }   # 나눠진 줄 = 29-1, 29-2 …
     $fl = 0; $bit = 1; foreach ($k1 in '불량', '이월', '반품', '관세', '툴링비') { if ($raw[$ix[$k1]] -match '\bchecked\b') { $fl += $bit }; $bit *= 2 }
-    $g = { param($k2) if ($ix.ContainsKey($k2)) { Txt $raw[$ix[$k2]] } else { '' } }
-    $mesParts.Add('[' + (@($d.Name, (Jq $no), (Jq (& $g '출고일')), (Jq (& $g '구분')), (Jq (& $g '고객사')), (Jq (& $g '품명')), (Jq (& $g '품번')), (Jq (& $g '라인구분')), (Jq (& $g '가공구분')), (Jn (& $g '출고수량')), (Jn (& $g '단가')), (Jn (& $g '금액')), (Jq (& $g '출고Lot')), $fl, (Jq (& $g '판정')), (Jq (& $g '메모')), (Jq (& $g '담당자')), (Jq (& $g '품목구분')), (Jq (& $g 'BL날짜')), (Jn (& $g '사형')), (Jn (& $g '자동')), (Jn (& $g '금형 주조')), (Jn (& $g '가공1')), (Jn (& $g '가공2')), (Jn (& $g '가공3')), (Jn (& $g '주조비')), (Jn (& $g '가공비'))) -join ',') + ']')
+    $g = { param($k2) if ($ix.ContainsKey($k2)) { Txt $raw[$ix[$k2]] } else { '' } }; $rr = $rawT[($no -replace '-\d+$', '')]
+    $mesParts.Add('[' + (@($d.Name, (Jq $no), (Jq (& $g '출고일')), (Jq (& $g '구분')), (Jq (& $g '고객사')), (Jq (& $g '품명')), (Jq (Restore-MesText '품번' (& $g '품번') $(if ($rr) { $rr['품번'] }))), (Jq (& $g '라인구분')), (Jq (& $g '가공구분')), (Jn (& $g '출고수량')), (Jn (& $g '단가')), (Jn (& $g '금액')), (Jq (Restore-MesText '출고Lot' (& $g '출고Lot') $(if ($rr) { $rr['출고Lot'] }))), $fl, (Jq (& $g '판정')), (Jq (Restore-MesText '메모' (& $g '메모') $(if ($rr) { $rr['메모'] }))), (Jq (& $g '담당자')), (Jq (& $g '품목구분')), (Jq (& $g 'BL날짜')), (Jn (& $g '사형')), (Jn (& $g '자동')), (Jn (& $g '금형 주조')), (Jn (& $g '가공1')), (Jn (& $g '가공2')), (Jn (& $g '가공3')), (Jn (& $g '주조비')), (Jn (& $g '가공비'))) -join ',') + ']')
     $mesCnt++
   }
 }
 $mesJson = ('[' + ($mesParts -join ",`n") + ']').Replace('</', '<\/')
+"MES 원본 글자 되살림: 품번 $($restN['품번']) · 메모 $($restN['메모']) · 출고Lot $($restN['출고Lot'])"
 # 7) 해외 대조 (2026-12-18 사용자: 'MES와 매출 대조'를 국내·해외로 나눔) — 달별 결과 페이지의 '해외매출' 표(인보이스별 회계 ↔ MES)와 '이월매출' 표(해외 줄)
 function Nn($s) { $v = "$s" -replace '[,\s원]', ''; if ($v -match '^-?\d+(\.\d+)?$') { [double]$v } else { $null } }
 $ovs = New-Object System.Collections.Generic.List[object]
@@ -587,12 +613,16 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
   // 틀린 것 (작업표) 칸으로 거르기 (2026-12-18 사용자: 단가 소급을 고르면 단가 소급만) — * = 틀린 것 있는 줄, - = 없는 줄
   const tTool = (r, tt) => { if (tt === '#chg') return st(r).changed;   /* 수정한 줄만 (2026-12-23 사용자: '틀린 것' 칸에서 바로 고르게) */ const L = links(r); return tt === '*' ? L.length > 0 : tt === '-' ? !L.length : L.some(w => w.tool === tt); };
   const inRange = r => { const d1 = $('ms_d1').value, d2 = $('ms_d2').value; return (!d1 || r.date >= d1) && (!d2 || r.date <= d2); };
-  const hfOk = r => Object.entries(HF).every(([k, v]) => !v || String(r[k] ?? '') === v) && Object.entries(HT).every(([k, v]) => !v || String(r[k] ?? '').toLowerCase().includes(v.toLowerCase()));
-  function filt() {
+  const BLANK = '__빈칸__';   // ▼ 목록의 '(빈칸)' = 빈 칸만 ('전체'는 '') (2026-12-23)
+  const hfOk = (r, skip) => Object.entries(HF).every(([k, v]) => k === skip || !v || String(r[k] ?? '') === (v === BLANK ? '' : v)) && Object.entries(HT).every(([k, v]) => !v || String(r[k] ?? '').toLowerCase().includes(v.toLowerCase()));
+  const rowOk = skip => {   // 거르기 전부 — skip = 그 ▼ 칸만 빼고 (▼ 목록 수를 엑셀처럼 다른 거르기를 한 줄로 셈, 2026-12-23)
     const g = $('ms_g').value, sv = $('ms_s').value, q = $('ms_q').value.trim().toLowerCase(), tt = $('ms_t').value;
-    return R.filter(r => inRange(r) && (!g || r.g === g) && hfOk(r) && (!tt || tTool(r, tt))
+    return r => inRange(r) && (!g || r.g === g) && hfOk(r, skip) && (!tt || tTool(r, tt))
       && (!q || [r.cust, r.pn, r.item, r.lot, r.no, r.mmemo, cur(r).memo, cur(r).who].join(' ').toLowerCase().includes(q))
-      && (() => { if (!sv) return true; const s = st(r); return sv === 'bad' ? s.linked : sv === 'chg' ? s.changed : sv === 'done' ? s.done : sv === 'uns' ? s.unsaved : !!r.verdict; })())
+      && (() => { if (!sv) return true; const s = st(r); return sv === 'bad' ? s.linked : sv === 'chg' ? s.changed : sv === 'done' ? s.done : sv === 'uns' ? s.unsaved : !!r.verdict; })();
+  };
+  function filt() {
+    return R.filter(rowOk())
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || ((parseFloat(a.no) || 0) - (parseFloat(b.no) || 0)));   // MES처럼 최근 출고일 위, 같은 날은 NO 순
   }
   const mbOn = () => {};   // 달 단추 대신 날짜 범위 (2026-12-23 MES 모양)
@@ -654,12 +684,19 @@ nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b
     keep(); draw(true);
   }
   tb.addEventListener('change', e => { const tr = e.target.closest('tr[data-i]'); if (tr) edit(tr); });
-  ['ms_g', 'ms_s', 'ms_t', 'ms_d1', 'ms_d2'].forEach(id => $(id).addEventListener('change', () => draw())); $('ms_q').addEventListener('input', () => draw());
+  const fixRange = () => { const a = $('ms_d1'), b = $('ms_d2'); if (a.value && b.value && a.value > b.value) [a.value, b.value] = [b.value, a.value]; };   // 시작일이 끝일보다 늦으면 서로 바꿈 (2026-12-23)
+  ['ms_g', 'ms_s', 'ms_t'].forEach(id => $(id).addEventListener('change', () => draw())); ['ms_d1', 'ms_d2'].forEach(id => $(id).addEventListener('change', () => { fixRange(); draw(); })); $('ms_q').addEventListener('input', () => draw());
   { const [a0, b0] = mRange(selM); $('ms_d1').value = a0; $('ms_d2').value = b0; }   // 처음 = 마지막 달
   $('ms_m').addEventListener('change', () => { const m = $('ms_m').value, ds = R.map(r => r.date).filter(Boolean).sort(); if (m === '*') { $('ms_d1').value = ds[0]; $('ms_d2').value = ds[ds.length - 1]; } else if (m) { const [a1, b1] = mRange(m); $('ms_d1').value = a1; $('ms_d2').value = b1; } draw(); });
-  $('ms_go').onclick = () => draw();
+  $('ms_go').onclick = () => { fixRange(); draw(); };
   el.querySelector('#ms_tbl thead').addEventListener('input', e => { if (e.target.classList.contains('hf-t')) { HT[e.target.dataset.k] = e.target.value; draw(); } });
-  { let pop = null; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#mes .hf-d'); if (pop && !(e.target.closest && e.target.closest('.hf-pop'))) { pop.remove(); pop = null; } if (!b) return; const k = b.dataset.k, cnt = {}; R.filter(inRange).forEach(r => { const v = String(r[k] ?? ''); cnt[v] = (cnt[v] || 0) + 1; }); pop = document.createElement('div'); pop.className = 'hf-pop'; pop.innerHTML = `<div data-v="" class="${!HF[k] ? 'on' : ''}">전체</div>` + Object.keys(cnt).sort((x, y) => x.localeCompare(y, 'ko')).map(v => `<div data-v="${esc(v)}" class="${HF[k] === v ? 'on' : ''}">${esc(v || '(빈칸)')} (${cnt[v]})</div>`).join(''); const rc = b.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(rc.left, innerWidth - 230)) + 'px'; pop.style.top = (rc.bottom + 4) + 'px'; document.body.appendChild(pop); pop.onclick = ev => { const it = ev.target.closest('div[data-v]'); if (!it) return; HF[k] = it.dataset.v; pop.remove(); pop = null; el.querySelectorAll('.hf-d').forEach(x => x.classList.toggle('on', !!HF[x.dataset.k])); draw(); }; }); }
+  { let pop = null; const shut = () => { if (pop) { pop.remove(); pop = null; } };   // ▼ 목록 (2026-12-23: Esc·같은 ▼ 다시 누르기 = 닫기, 목록 수 = 다른 거르기를 한 뒤의 줄, '(빈칸)' 고르기)
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#mes .hf-d'), was = pop ? pop.dataset.k : null; if (pop && !(e.target.closest && e.target.closest('.hf-pop'))) shut(); if (!b || was === b.dataset.k) return;
+      const k = b.dataset.k, cnt = {}; R.filter(rowOk(k)).forEach(r => { const v = String(r[k] ?? ''); cnt[v] = (cnt[v] || 0) + 1; }); if (HF[k]) { const cv = HF[k] === BLANK ? '' : HF[k]; if (!(cv in cnt)) cnt[cv] = 0; }
+      pop = document.createElement('div'); pop.className = 'hf-pop'; pop.dataset.k = k; pop.innerHTML = `<div data-v="" class="${!HF[k] ? 'on' : ''}">전체</div>` + Object.keys(cnt).sort((x, y) => x.localeCompare(y, 'ko')).map(v => { const dv = v === '' ? BLANK : v; return `<div data-v="${esc(dv)}" class="${HF[k] === dv ? 'on' : ''}">${esc(v || '(빈칸)')} (${cnt[v]})</div>`; }).join('');
+      const rc = b.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(rc.left, innerWidth - 230)) + 'px'; pop.style.top = (rc.bottom + 4) + 'px'; document.body.appendChild(pop);
+      pop.onclick = ev => { const it = ev.target.closest('div[data-v]'); if (!it) return; HF[k] = it.dataset.v; shut(); el.querySelectorAll('.hf-d').forEach(x => x.classList.toggle('on', !!HF[x.dataset.k])); draw(); }; }); }
   $('ms_xls').onclick = () => { const line = a => a.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','); const H = ['NO', '출고일', '구분', '고객사', '품목구분', '품명', '품번', '라인구분', '가공구분', '출고수량', '주조비', '가공비', '단가', '금액', '출고Lot', '메모', '담당자', '틀린 것', '판단', '변경 완료', '노빅스 메모', '확인 담당'];
     const rows = view.map(r => { const c = cur(r); return [r.no, r.date, r.g, r.cust, r.kind, r.item, r.pn, r.line, r.proc, c.q, r.ju, r.ga, c.u, amt(r, c), r.lot, r.mmemo, r.mwho, links(r).map(w => w.tool).join(' · '), FL.filter(([, b]) => (c.f | 0) & b).map(([h]) => h).join('·'), c.d ? '변경 완료' : '', c.memo || '', c.when ? c.who : '']; });
     const csv = '\ufeff' + [line(H), ...rows.map(line)].join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'MES출고현황_노빅스.csv'; document.body.appendChild(a); a.click(); a.remove(); };
@@ -974,7 +1011,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 <li><b>엑셀로 받기</b>를 누르면 지금 보이는 줄만 엑셀(CSV)로 받습니다 — 노빅스에 올리거나 보고서에 붙일 때 씁니다.</li>
 <li><b>단가 소급</b> 탭 = 노빅스에 넣을 정확한 단가·소급분. <b>불량</b> 탭 = MES에서 고칠 것. <b>확인 필요</b> 탭 = 영업에 물어볼 것.</li>
 <li><b>칸 폭</b> = 표 제목 칸(출고일·고객사·품명 등) 오른쪽 경계를 마우스로 끌면 줄였다 늘였다 할 수 있음. 경계를 두 번 누르면 원래 폭. 정한 폭은 그 PC 브라우저에 기억됨. 긴 글자는 '…'로 줄고, 마우스를 올리면 전체가 보임.</li>
-<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부를 MES '전체출고현황'과 같은 모양으로 (2026-12-23): 칸 순서가 MES와 같고(주조비·가공비 포함), 검은 머리글의 ▼ = 목록에서 골라 거르기, 품명·품번·출고Lot 머리글 칸 = 글자로 거르기, 가운데 줄 = 국내·해외 / 날짜 ~ 날짜 / 🔍 / xls(보이는 줄을 엑셀로 받기). 처음엔 마지막 달, 다른 달은 '달 바로 고르기'. 최근 출고일이 위. 오른쪽 파란 칸이 노빅스 칸: 틀린 것(작업표에 걸린 줄 — 아직 손 안 댄 줄은 왼쪽 빨간 선)·판단(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·노빅스 메모·확인 담당(고친 줄만, 처음엔 '재무팀'). 출고수량·단가는 글자처럼 보이지만 누르면 고칠 수 있고, 고치면 금액이 다시 계산됨. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
+<li><b>MES</b> 탭 = 1월부터 MES 출고 줄 전부를 MES '전체출고현황'과 같은 모양으로 (2026-12-23): 칸 순서가 MES와 같고(주조비·가공비 포함), 검은 머리글의 ▼ = 목록에서 골라 거르기(목록 = 다른 거르기를 한 뒤 남은 값과 줄 수, '(빈칸)' = 빈 칸만, 같은 ▼를 다시 누르거나 Esc = 닫기), 품명·품번·출고Lot 머리글 칸 = 글자로 거르기, 가운데 줄 = 국내·해외 / 날짜 ~ 날짜 / 🔍 / xls(보이는 줄을 엑셀로 받기). 처음엔 마지막 달, 다른 달은 '달 바로 고르기'. 최근 출고일이 위. 오른쪽 파란 칸이 노빅스 칸: 틀린 것(작업표에 걸린 줄 — 아직 손 안 댄 줄은 왼쪽 빨간 선)·판단(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·노빅스 메모·확인 담당(고친 줄만, 처음엔 '재무팀'). 출고수량·단가는 글자처럼 보이지만 누르면 고칠 수 있고, 고치면 금액이 다시 계산됨. MES 단가를 고치면 작업표 '바꿀 단가'도, 작업표에서 바꾸면 MES 단가도 같이 바뀜(작업표 줄 수량이 MES 줄 수량과 같을 때만 — 일부 수량만 다른 줄은 직접 판단). 고른 판단·변경 완료도 서로 같이 바뀜. 저장은 같은 '전부 저장' 파일 하나(엑셀 'MES 수정' 시트).</li>
 <li><b>MES와 매출 대조</b> 탭 아래 <b>작업표</b> = 회사 사람들이 한 줄씩 구분(단가 소급·불량·이월 중 선택 — 불량 반품도 '불량')·변경 완료('변경 완료' 선택)·바꿀 단가·메모·담당자를 남기는 곳. 적는 대로 그 PC에 기억되고, <b>전부 저장</b>을 누르면 묻지 않고 '내려받기' 폴더에 '노빅스_작업_재무팀.json'으로 바로 저장(화면 아래 알림). 동기화 도구가 10분 안에 <code>국내 해외 노빅스개발\\노빅스_체크</code> 폴더로 옮기고 인터넷(GitHub)에 올림 → 다음에 노빅스를 만들 때 모두에게 보임(엑셀 '사람 체크' 시트). 담당자는 처음엔 '재무팀'.</li>
 <li><b>메모</b> = 작업표·MES 탭의 메모 칸을 누르면 그 칸 아래에 작은 메모 창이 떠서 메모 전체를 줄 바꿔 읽을 수 있고, 거기서 바로 고칠 수도 있음. <b>확인</b>(또는 Enter) = 넣고 닫기, <b>취소</b>(또는 Esc) = 안 바꾸고 닫기. 창 밖을 누르거나 표를 굴려도 넣고 닫힘, 창이 열린 채 다른 줄 메모를 누르면 그 줄 메모로 바뀜. 메모는 한 줄 글이라 줄 바꿈은 띄어쓰기로 들어감.</li>
 <li>영업이 확인해 준 것(같은 제품·LME 단가 변경 등)은 <code>국내 해외 노빅스개발\\MES_영업_확인.csv</code>에 한 줄씩 적으면 다음에 만들 때 반영됩니다.</li>
@@ -995,7 +1032,7 @@ document.getElementById('help').innerHTML = `<h2>쓰는 법</h2><div class="box"
 (() => {
   const KEY = 'novix_colw'; let W = {}; try { W = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { W = {}; }
   const st = document.createElement('style'); document.head.appendChild(st);
-  const hk = th => (th.textContent || '').replace(/[▸◂]/g, '').trim();
+  const hk = th => (th.textContent || '').replace(/[▸◂]/g, '').trim() || ((th.querySelector('input[placeholder]') || {}).placeholder || '');   // 글자 대신 입력 칸인 머리글(MES 탭 품명·품번·출고Lot)은 안내 글자로 (2026-12-23: 셋이 같이 넓어지던 것)
   const tkOf = tb => { const s = tb.closest('section'); const all = s ? [...s.querySelectorAll('table.nw')] : []; return (s ? s.id : 'x') + '|' + all.indexOf(tb); };
   function css() {
     let out = '';
