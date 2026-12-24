@@ -98,7 +98,9 @@ if (Test-Path $code) {
 
 "9) 10분 자동 동기화 등록"
 $p = "C:\ai\도구\깃허브_자동동기화.ps1"
-$act = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$p`""
+# 2026-12-24: 창 없이(conhost --headless) 켬 — 노트북에서 12/21 절전 뒤부터 작업 스케줄러가 새 검은 창을 만드는 프로그램(powershell·cmd)은
+#   켜지자마자 멈춰(스레드 1개, 0% CPU) 3일 동안 자동 동기화가 안 됐음. 창 없이 켜면 정상이고 작업도 스크립트 끝까지 기다림.
+$act = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$p`""
 $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)
 $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName "월마감_깃허브_동기화" -Action $act -Trigger $trg -Settings $set -Description "C:\ai ↔ GitHub(a01042102350/date 공개 + ai-private 비공개) 10분마다 동기화" -Force | Out-Null
