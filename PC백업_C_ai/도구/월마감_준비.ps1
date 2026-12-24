@@ -29,12 +29,16 @@ $RED = 255; $COLGRAY = 15921906; $HEAD = 14277081
 function Num($x) { if ($x -is [double]) { return $x }; $d = 0.0; if ([double]::TryParse(("$x" -replace '[,\s₩$¥]', ''), [ref]$d)) { $d } else { $null } }
 function K($x) { "$x".Trim() }
 function DS($n) { if ($n) { [DateTime]::FromOADate($n).ToString('yyyy-MM-dd') } else { '없음' } }
+# 해 넘김 (2026-12-24): 해 없이 적힌 달(매출내역서 인보이스 앞 'NN-', 글자 날짜 '1/5'·'01월 05일')은 마감 달과 10달 이상 떨어지면 옆 해로 봄
+#   12월 마감의 1·2월 = 다음 해, 1월 마감의 11·12월 = 지난해. 그 밖의 달은 예전과 같음(1~11월 자료엔 이런 것이 없어 결과 그대로)
+function MonthShift([int]$m, [int]$baseYM) { $d = $m - ($baseYM % 100); if ($d -le -10) { $d + 12 } elseif ($d -ge 10) { $d - 12 } else { $d } }   # + = 다음 달 쪽, - = 지난달 쪽
+function YearFor([int]$m, [int]$baseYM) { $y = [int][math]::Floor($baseYM / 100); $d = $m - ($baseYM % 100); if ($d -le -10) { $y + 1 } elseif ($d -ge 10) { $y - 1 } else { $y } }
 function ToOA($x) {
   if ($x -is [double]) { if ($x -gt 1 -and $x -lt 100000) { return [math]::Floor($x) } else { return $null } }
   $t = "$x".Trim()
   if ($t -match '^(\d{4})[-./](\d{1,2})[-./](\d{1,2})') { return (New-Object DateTime ([int]$matches[1]), ([int]$matches[2]), ([int]$matches[3])).ToOADate() }
-  if ($t -match '^(\d{1,2})\s*/\s*(\d{1,2})$') { return (New-Object DateTime $yy, ([int]$matches[1]), ([int]$matches[2])).ToOADate() }
-  if ($t -match '^(\d{1,2})\s*월\s*(\d{1,2})\s*일$') { return (New-Object DateTime $yy, ([int]$matches[1]), ([int]$matches[2])).ToOADate() }   # 글자로 적힌 날짜 '04월 07일' (4월라인 SAM, 2026-11-25)
+  if ($t -match '^(\d{1,2})\s*/\s*(\d{1,2})$') { $blMo = [int]$matches[1]; $blDy = [int]$matches[2]; return (New-Object DateTime (YearFor $blMo $YM), $blMo, $blDy).ToOADate() }   # 해 = 마감 달에 가까운 해 (2026-12-24)
+  if ($t -match '^(\d{1,2})\s*월\s*(\d{1,2})\s*일$') { $blMo = [int]$matches[1]; $blDy = [int]$matches[2]; return (New-Object DateTime (YearFor $blMo $YM), $blMo, $blDy).ToOADate() }   # 글자로 적힌 날짜 '04월 07일' (4월라인 SAM, 2026-11-25)
   $null
 }
 function Head($p) { $fs = [IO.File]::OpenRead($p); try { $buf = New-Object byte[] 512; $n = $fs.Read($buf, 0, 512); [Text.Encoding]::ASCII.GetString($buf, 0, $n) } finally { $fs.Close() } }
@@ -120,7 +124,7 @@ try {
           $inv = K $vv[$i,$col['인보이스']]
           if ($inv -match '합\s*계') { break }; if (-not $inv) { continue }
           $pm = $null; if ($inv -match '^(\d{1,2})\s*-\s*(.+)$') { $pm = [int]$matches[1]; $inv = $matches[2].Trim() }
-          if ($pm -and $pm -gt $mm) { continue }   # 'NN-' = 다음 달 → 이번 달 매출 아님
+          if ($pm -and (MonthShift $pm $YM) -gt 0) { continue }   # 'NN-' = 다음 달 → 이번 달 매출 아님 (12월 마감의 '1-' = 다음 해 1월, 2026-12-24)
           $g0 = { param($nm) if ($col[$nm]) { [double](Num $vv[$i,$col[$nm]]) } else { 0.0 } }
           $sk[$inv] = [pscustomobject]@{ Bl = (ToOA $vv[$i,$col['BL날짜']]); Rate = (& $g0 '환율'); Fc = [math]::Round((& $g0 '엔화금액'))
             Split = @{ '사형' = (& $g0 '사형') + (& $g0 '스크랩(사형)'); '금형 주조' = (& $g0 '금형') + (& $g0 '스크랩(금형)'); '가공3(3공장)' = (& $g0 '가공') }

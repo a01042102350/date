@@ -22,6 +22,10 @@ function Num($x) { $d = 0.0; if ([double]::TryParse("$x", [ref]$d)) { $d } else 
 function K($x) { "$x".Trim() }
 function DS($n) { if ($n) { [DateTime]::FromOADate($n).ToString('yyyy-MM-dd') } else { '없음' } }
 function NZ0($x) { ((("$x" -replace '[^A-Za-z0-9]', '').ToUpper()) -replace '(?<=[A-Z])0+(?=\d)', '') }
+# 해 넘김 (2026-12-24): 해 없이 적힌 달(매출내역서 인보이스 앞 'NN-', 글자 날짜 '1/5'·'01월 05일')은 마감 달과 10달 이상 떨어지면 옆 해로 봄
+#   12월 마감의 1·2월 = 다음 해, 1월 마감의 11·12월 = 지난해. 그 밖의 달은 예전과 같음(1~11월 자료엔 이런 것이 없어 결과 그대로)
+function MonthShift([int]$m, [int]$baseYM) { $d = $m - ($baseYM % 100); if ($d -le -10) { $d + 12 } elseif ($d -ge 10) { $d - 12 } else { $d } }   # + = 다음 달 쪽, - = 지난달 쪽
+function YearFor([int]$m, [int]$baseYM) { $y = [int][math]::Floor($baseYM / 100); $d = $m - ($baseYM % 100); if ($d -le -10) { $y + 1 } elseif ($d -ge 10) { $y - 1 } else { $y } }
 # BL날짜 차이 (2026-11-25 사용자: 라인 파일과 회계 BL날짜가 같은 달 안에서만 다르면 에러 아님 → 참고. 달이 바뀌면 매출 달이 달라지므로 에러로 남김)
 function Get-BlDiff($b1, $b2) {
   if (-not $b1 -or -not $b2 -or [math]::Floor($b1) -eq [math]::Floor($b2)) { return $null }
@@ -93,7 +97,7 @@ function Read-SkJs($xl, $path, $ym) {
         if (-not $inv -or $inv -match '합\s*계') { break }
         $pm = $null; if ($inv -match '^(\d{1,2})\s*-\s*(.+)$') { $pm = [int]$matches[1]; $inv = $matches[2].Trim() }
         $blv = $vv[$i,$col['BL날짜']]
-        $bl = if ($blv -is [double]) { [DateTime]::FromOADate($blv) } elseif ("$blv" -match '^(\d{1,2})/(\d{1,2})$') { New-Object DateTime ([int][math]::Floor($ym / 100)), ([int]$matches[1]), ([int]$matches[2]) } else { $null }
+        $bl = if ($blv -is [double]) { [DateTime]::FromOADate($blv) } elseif ("$blv" -match '^(\d{1,2})/(\d{1,2})$') { $blMo = [int]$matches[1]; $blDy = [int]$matches[2]; New-Object DateTime (YearFor $blMo $ym), $blMo, $blDy } else { $null }   # 해 = 마감 달에 가까운 해 (2026-12-24)
         $fcRaw = N0 $vv[$i,$col['엔화금액']]
         $res[$inv] = @{ Bl = $(if ($bl) { $bl.ToString('yyyy-MM-dd') } else { '' }); Rate = (N0 $vv[$i,$col['환율']]); Fc = [math]::Round($fcRaw); FcRaw = $fcRaw; PrefixM = $pm
           Split = @{ '사형' = (N0 $vv[$i,$col['사형']]); '금형 주조' = $(if ($col['금형']) { N0 $vv[$i,$col['금형']] } else { 0.0 }); '가공3(3공장)' = (N0 $vv[$i,$col['가공']]) }
@@ -128,9 +132,9 @@ try {
     $pdf = [ordered]@{}
     foreach ($k in $xr.Keys) {
       $x = $xr[$k]
-      if ($x.PrefixM -and $x.PrefixM -gt ($closeYM % 100)) { $skOut[$k] = "매출내역서 인보이스 앞 '$($x.PrefixM)-' → $($x.PrefixM)월 이월"; continue }
+      if ($x.PrefixM -and (MonthShift $x.PrefixM $closeYM) -gt 0) { $skOut[$k] ="매출내역서 인보이스 앞 '$($x.PrefixM)-' → $($x.PrefixM)월 이월"; continue }
       $pdf[$k] = $x; $pdf[$k].File = "$($xrFile[$k]) [$($x.File)]"
-      if ($x.PrefixM -and $x.PrefixM -lt ($closeYM % 100)) { $pdf[$k].Prev = "$($x.PrefixM)월분" }
+      if ($x.PrefixM -and (MonthShift $x.PrefixM $closeYM) -lt 0) { $pdf[$k].Prev ="$($x.PrefixM)월분" }
       if ([math]::Abs($x.FcRaw - $x.Fc) -ge 0.005) { $skAlert += [pscustomobject]@{ Inv = $k; Raw = $x.FcRaw; Fc = $x.Fc; Rate = $x.Rate } }
     }
     $skSrc = "엑셀 " + ((@($xrFile.Values | select -Unique)) -join ', ')
@@ -154,7 +158,7 @@ try {
     for ($i = $hr + 1; $i -le $nr; $i++) {
       $inv = K $v[$i,$col['인보이스']]; if (-not $inv -or $line.ContainsKey($inv)) { continue }
       $sp = @{}; foreach ($c in $cats) { $cc0 = $col[($c -replace '\s', '')]; if ($cc0) { $sp[$c] = [double](Num $v[$i,$cc0]) } }   # 머리글 '금형주조'(띄어쓰기 없음)도 인식 (10월)
-      $bl0 = Num $v[$i,$blC]; if (-not $bl0 -and "$($v[$i,$blC])".Trim() -match '^(\d{1,2})\s*월\s*(\d{1,2})\s*일$') { $bl0 = (New-Object DateTime $yy, ([int]$matches[1]), ([int]$matches[2])).ToOADate() }   # 글자로 적힌 날짜 '04월 07일' (4월라인 SAM, 2026-11-25)
+      $bl0 = Num $v[$i,$blC]; if (-not $bl0 -and "$($v[$i,$blC])".Trim() -match '^(\d{1,2})\s*월\s*(\d{1,2})\s*일$') { $blMo = [int]$matches[1]; $blDy = [int]$matches[2]; $bl0 = (New-Object DateTime (YearFor $blMo $YM), $blMo, $blDy).ToOADate() }   # 글자로 적힌 날짜 '04월 07일' (4월라인 SAM, 2026-11-25), 해 = 마감 달에 가까운 해 (2026-12-24)
       $line[$inv] = [pscustomobject]@{ Bl = $bl0; Rate = $(if ($col['환율']) { Num $v[$i,$col['환율']] }); Usd = $(if ($col['달러']) { Num $v[$i,$col['달러']] }); Krw = (Num $v[$i,$col['원화']]); Where = "$($s.Name)!R$($u.Row + $i - 1)"; Split = $sp }
     }
   }
