@@ -2,7 +2,7 @@
 #   깃허브_자동동기화.ps1 이 비공개 저장소 동기화 다음에 부름(실패해도 나머지 동기화는 계속).
 #   - 올리기: 이 PC 대화(%USERPROFILE%\.claude\projects\c--ai\*.jsonl)를 압축(.gz)해 비공개 저장소 ai-private 의
 #     PC별 가지 'chat-PC이름'에 최신 것만 올림(커밋 하나를 계속 덮어써서 옛 판이 쌓이지 않음).
-#     쓰는 중인 대화(최근 10분 안에 바뀜)는 다음 회차에. 다른 PC에서 받은 그대로인 대화는 다시 안 올림.
+#     쓰는 중인 대화(최근 10분 안에 바뀜)는 한 시간에 한 번만 다 쓴 줄까지 사본으로(받는 쪽은 나중에 더 긴 판이 오면 바꿈). 다른 PC에서 받은 그대로인 대화는 다시 안 올림.
 #     압축해도 45MB 넘으면 45MB 조각(.gz.p000 …)으로 나눠 올리고 받을 때 이어 붙임(GitHub 파일 하나 100MB 제한). 한 번에 새로 올리는 양은 150MB까지(작업 시간 15분 제한) — 나머지는 다음 회차, 최근 대화부터.
 #   - 빼는 대화: 비공개 구역의 '문서\업무도구\대화기록_동기화\빼는_낱말.txt' 낱말(폴더 경로 조각 — 보통 낱말은 메모 고칠 때도 걸려서 안 됨)이 클로드가 실행한 도구 입력
 #     (파일 경로·명령)에 있으면 그 대화는 안 올림. 이 파일이 없으면 아무것도 안 올림(받기만).
@@ -35,9 +35,18 @@ $st = @{}
 if (Test-Path -LiteralPath $stF) { foreach ($line0 in [IO.File]::ReadAllLines($stF, [Text.Encoding]::UTF8)) { $i0 = $line0.IndexOf("`t"); if ($i0 -gt 0) { $st[$line0.Substring(0, $i0)] = $line0.Substring($i0 + 1) } } }
 function Save-St { [IO.File]::WriteAllLines($stF, [string[]]@($st.Keys | Sort-Object | ForEach-Object { "$_`t$($st[$_])" }), (New-Object Text.UTF8Encoding $false)) }
 
-function Compress-Gz([string]$from, [string]$to) {
+function Compress-Gz([string]$from, [string]$to, [long]$limit = -1) {   # $limit = 앞에서 이만큼만(쓰는 중인 대화의 사본)
   $in = [IO.File]::Open($from, 'Open', 'Read', 'ReadWrite')
-  try { $out = [IO.File]::Create($to); try { $z = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionMode]::Compress); try { $in.CopyTo($z) } finally { $z.Dispose() } } finally { $out.Dispose() } } finally { $in.Dispose() }
+  try { $out = [IO.File]::Create($to); try { $z = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionMode]::Compress); try {
+    if ($limit -lt 0) { $in.CopyTo($z) } else { $buf = New-Object byte[] 1048576; $left = $limit; while ($left -gt 0) { $k = $in.Read($buf, 0, [int][math]::Min([long]$buf.Length, $left)); if ($k -le 0) { break }; $z.Write($buf, 0, $k); $left -= $k } }
+  } finally { $z.Dispose() } } finally { $out.Dispose() } } finally { $in.Dispose() }
+}
+function Get-LastLineEnd([string]$path) {   # 마지막 줄바꿈 바로 뒤 위치 = 다 쓴 줄까지의 크기
+  $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+  try { $len = $fs.Length; $pos = $len; $buf = New-Object byte[] 1048576
+    while ($pos -gt 0) { $n = [int][math]::Min([long]$buf.Length, $pos); $pos -= $n; $fs.Position = $pos; $r = 0; while ($r -lt $n) { $k = $fs.Read($buf, $r, $n - $r); if ($k -le 0) { break }; $r += $k }
+      for ($i = $r - 1; $i -ge 0; $i--) { if ($buf[$i] -eq 10) { return $pos + $i + 1 } } }
+    return 0 } finally { $fs.Dispose() }
 }
 function Expand-Gz([string]$from, [string]$to) {
   $in = [IO.File]::OpenRead($from)
@@ -155,7 +164,14 @@ if (-not $NoUpload) {
       $gzP = Join-Path $repoDir "$($f.Name).gz"
       $sig = "$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
       $sk0 = "$($f.Name)`t$($f.Length)`t$($f.LastWriteTimeUtc.Ticks)`t"
-      if ($f.LastWriteTime -gt $cut) { $skip += "$($f.Name)`t0`t0`t쓰는 중"; continue }   # 크기·시각 빼고 — 쓰는 동안 목록이 10분마다 바뀌어 올리지 않게   # 쓰는 중 → 다음 회차
+      $snapLen = -1
+      if ($f.LastWriteTime -gt $cut) {   # 쓰는 중: 한 시간에 한 번만, 다 쓴 줄까지 사본으로 (2026-12-24: 데스크탑 대화가 시킨 일 없이도 계속 바뀌어 안 넘어왔음)
+        $lastSnap = [long]("0" + $st["snap|$($f.Name)"])
+        if ((Get-Date).ToUniversalTime().Ticks - $lastSnap -lt [TimeSpan]::FromMinutes(60).Ticks) { $skip += "$($f.Name)`t0`t0`t쓰는 중(한 시간에 한 번 사본)"; continue }
+        $snapLen = Get-LastLineEnd $f.FullName
+        if ($snapLen -le 0) { continue }
+        $sig = "$snapLen|$($f.LastWriteTimeUtc.Ticks)"
+      }   # 쓰는 중 → 다음 회차
       if ($st["recv|$($f.Name)"] -eq $sig) { Get-ChildItem -LiteralPath $repoDir -Filter "$($f.Name).gz*" -File | Remove-Item -Force; continue }   # 다른 PC에서 받은 그대로
       if ($st["up|$($f.Name)"] -eq $sig -and ((Test-Path -LiteralPath $gzP) -or (Test-Path -LiteralPath "$gzP.p000"))) { continue }
       if ($st["excl|$($f.Name)"] -eq $sig) { $skip += $sk0 + '빼는 낱말'; continue }
@@ -165,7 +181,8 @@ if (-not $NoUpload) {
         $st["excl|$($f.Name)"] = $sig; $exNames += $f.Name; $skip += $sk0 + '빼는 낱말'; continue
       }
       if ($used -ge $budget) { $later++; $skip += $sk0 + '다음 회차'; continue }
-      Compress-Gz $f.FullName "$gzP.tmp"
+      Compress-Gz $f.FullName "$gzP.tmp" $snapLen
+      if ($snapLen -ge 0) { $st["snap|$($f.Name)"] = "$((Get-Date).ToUniversalTime().Ticks)" }
       $sz = (Get-Item -LiteralPath "$gzP.tmp").Length
       if ($sz -gt 1GB) { Remove-Item -LiteralPath "$gzP.tmp" -Force; Log ("대화 기록: 압축해도 {0:N0}MB라 너무 커서 안 올림: {1}" -f ($sz / 1MB), $f.Name); $st["big|$($f.Name)"] = $sig; $skip += $sk0 + '너무 큼'; continue }
       Get-ChildItem -LiteralPath $repoDir -Filter "$($f.Name).gz*" -File | Where-Object { $_.Name -notlike '*.tmp' } | Remove-Item -Force
