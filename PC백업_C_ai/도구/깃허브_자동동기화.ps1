@@ -353,6 +353,10 @@ if (Test-Path "$prv\.git") {
   } catch { Log ("실패: 비공개 저장소 동기화 중 오류 — {0}" -f $_.Exception.Message) }
 }
 
+# ── 클로드 대화 기록 (2026-12-24 사용자: "데스크탑 대화 다 넘어오게 해줘") — 비공개 저장소의 PC별 가지 chat-PC이름에 압축해 최신 것만.
+#    따로 스크립트(도구\대화기록_동기화.ps1), 실패해도 아래 공개 저장소 동기화는 계속. 빼는 대화 기준 = 비공개 구역 문서\업무도구\대화기록_동기화\빼는_낱말.txt
+$chatPs = 'C:\ai\도구\대화기록_동기화.ps1'
+if ((Test-Path "$prv\.git") -and (Test-Path -LiteralPath $chatPs)) { try { & $chatPs } catch { Log ("실패: 클로드 대화 기록 옮기기 — {0}" -f $_.Exception.Message) } }
 $p0 = "$(& $git -C $repo rev-parse -q --verify origin/main 2>$null)".Trim()
 & $git -C $repo pull --ff-only origin main 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) {
