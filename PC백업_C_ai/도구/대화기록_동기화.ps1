@@ -8,7 +8,7 @@
 #     (파일 경로·명령)에 있으면 그 대화는 안 올림. 이 파일이 없으면 아무것도 안 올림(받기만).
 #   - 받기: 다른 PC 가지에서 받아 같은 폴더에 넣음 → VS Code 클로드 대화 목록에 나옴.
 #     이 PC에 없거나, 이 PC 것이 받은 것의 앞부분과 똑같을 때(다른 PC에서 더 이어 쓴 것)만 넣음.
-#     두 PC에서 같은 대화를 따로 이어 쓰면 이 PC 것을 두고 기록에 한 줄. 30일 넘은 대화는 안 받음.
+#     두 PC에서 같은 대화를 따로 이어 쓰면 이 PC 것을 두고 기록에 한 줄. 다른 PC가 안 올린 대화(skipped.tsv: 쓰는 중·빼는 낱말·너무 큼·다음 회차)는 바뀔 때 기록에 한 줄.
 #   - 작업 폴더 C:\ai_github\chat_work (동기화 밖): up\ = 따로 git 저장소(.gz + list.tsv), recv\PC이름\, state.tsv
 #   시험: -ChunkMB 8 (조각 크기), -IdleMinutes 0 (쓰는 중인 대화도), -TargetDir 다른폴더 -ReceiveMineToo (내 가지를 받아 보기), -NoUpload, -NoReceive
 param([int]$IdleMinutes = 10, [string]$TargetDir = '', [switch]$NoUpload, [switch]$NoReceive, [switch]$ReceiveMineToo, [int]$ChunkMB = 45, [string]$Work = 'C:\ai_github\chat_work')
@@ -106,7 +106,7 @@ if (-not $NoReceive -and $online) {
     foreach ($row in [IO.File]::ReadAllLines($mf, [Text.Encoding]::UTF8)) {
       $cols = $row -split "`t"; if ($cols.Count -lt 3) { continue }
       $name = $cols[0]; $len = [long]$cols[1]; $ticks = [long]$cols[2]
-      if ($name -notmatch '^[\w\-]+\.jsonl$' -or $ticks -lt $old) { continue }
+      if ($name -notmatch '^[\w\-]+\.jsonl$') { continue }   # 오래된 대화도 받음(2026-12-24 사용자 "다 넘어오게")
       $gz = Join-Path $dir "$name.gz"
       if (-not (Test-Path -LiteralPath $gz)) {   # 45MB 넘어 조각(.gz.p000 …)으로 온 것 → 이어 붙임
         $parts = @(Get-ChildItem -LiteralPath $dir -Filter "$name.gz.p*" -File | Sort-Object Name); if (-not $parts.Count) { continue }
@@ -127,6 +127,12 @@ if (-not $NoReceive -and $online) {
       $fi = Get-Item -LiteralPath $loc; $fi.LastWriteTimeUtc = New-Object DateTime($ticks, [DateTimeKind]::Utc)
       $st["recv|$name"] = "$len|$ticks"; $got += $name
     }
+    $sk = Join-Path $dir 'skipped.tsv'   # 그 PC가 안 올린 대화와 까닭
+    if (Test-Path -LiteralPath $sk) {
+      $skRows = @([IO.File]::ReadAllLines($sk, [Text.Encoding]::UTF8) | Where-Object { $_ })
+      $skTxt = ($skRows | ForEach-Object { $c4 = $_ -split "`t"; if ([long]$c4[2] -gt 0) { "{0}({1}, {2:N0}MB, {3} 마지막)" -f $(if ($c4[0] -match '\\') { $c4[0].Substring(0, $c4[0].IndexOf('\') + 9) } else { $c4[0].Substring(0, 8) }), $c4[3], ([long]$c4[1] / 1MB), ((New-Object DateTime([long]$c4[2], [DateTimeKind]::Utc)).ToLocalTime().ToString('MM-dd HH:mm')) } else { "{0}({1})" -f $c4[0].Substring(0, 8), $c4[3] } }) -join ', '
+      if ($skRows.Count -and $st["skip|$pc"] -ne $skTxt) { Log ("대화 기록: {0}이 안 올린 대화 {1}개 — {2}" -f $pc, $skRows.Count, $skTxt); $st["skip|$pc"] = $skTxt }
+    }
     $st[$rk] = $hash
     if ($got.Count) { Log ("대화 기록 받음 {0}개 ({1}에서): {2}" -f $got.Count, $pc, (Join-Few $got)) }
   }
@@ -142,24 +148,26 @@ if (-not $NoUpload) {
   } else {
     $st.Remove('flag|nowords')
     $cut = (Get-Date).AddMinutes(-$IdleMinutes); $budget = 150MB; $used = 0; $upNames = @(); $exNames = @(); $later = 0
-    $present = @{}
+    $present = @{}; $skip = @()   # 안 올린 대화와 까닭 → skipped.tsv (받는 PC 기록에 나옴)
     $files = @(Get-ChildItem -LiteralPath $src -Filter '*.jsonl' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
     foreach ($f in $files) {
       $present[$f.Name] = 1
       $gzP = Join-Path $repoDir "$($f.Name).gz"
       $sig = "$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
-      if ($f.LastWriteTime -gt $cut) { continue }   # 쓰는 중 → 다음 회차
+      $sk0 = "$($f.Name)`t$($f.Length)`t$($f.LastWriteTimeUtc.Ticks)`t"
+      if ($f.LastWriteTime -gt $cut) { $skip += "$($f.Name)`t0`t0`t쓰는 중"; continue }   # 크기·시각 빼고 — 쓰는 동안 목록이 10분마다 바뀌어 올리지 않게   # 쓰는 중 → 다음 회차
       if ($st["recv|$($f.Name)"] -eq $sig) { Get-ChildItem -LiteralPath $repoDir -Filter "$($f.Name).gz*" -File | Remove-Item -Force; continue }   # 다른 PC에서 받은 그대로
       if ($st["up|$($f.Name)"] -eq $sig -and ((Test-Path -LiteralPath $gzP) -or (Test-Path -LiteralPath "$gzP.p000"))) { continue }
-      if ($st["excl|$($f.Name)"] -eq $sig -or $st["big|$($f.Name)"] -eq $sig) { continue }
+      if ($st["excl|$($f.Name)"] -eq $sig) { $skip += $sk0 + '빼는 낱말'; continue }
+      if ($st["big|$($f.Name)"] -eq $sig) { $skip += $sk0 + '너무 큼'; continue }
       if (Test-HasWords $f.FullName $words) {
         Get-ChildItem -LiteralPath $repoDir -Filter "$($f.Name).gz*" -File | Remove-Item -Force
-        $st["excl|$($f.Name)"] = $sig; $exNames += $f.Name; continue
+        $st["excl|$($f.Name)"] = $sig; $exNames += $f.Name; $skip += $sk0 + '빼는 낱말'; continue
       }
-      if ($used -ge $budget) { $later++; continue }
+      if ($used -ge $budget) { $later++; $skip += $sk0 + '다음 회차'; continue }
       Compress-Gz $f.FullName "$gzP.tmp"
       $sz = (Get-Item -LiteralPath "$gzP.tmp").Length
-      if ($sz -gt 1GB) { Remove-Item -LiteralPath "$gzP.tmp" -Force; Log ("대화 기록: 압축해도 {0:N0}MB라 너무 커서 안 올림: {1}" -f ($sz / 1MB), $f.Name); $st["big|$($f.Name)"] = $sig; continue }
+      if ($sz -gt 1GB) { Remove-Item -LiteralPath "$gzP.tmp" -Force; Log ("대화 기록: 압축해도 {0:N0}MB라 너무 커서 안 올림: {1}" -f ($sz / 1MB), $f.Name); $st["big|$($f.Name)"] = $sig; $skip += $sk0 + '너무 큼'; continue }
       Get-ChildItem -LiteralPath $repoDir -Filter "$($f.Name).gz*" -File | Where-Object { $_.Name -notlike '*.tmp' } | Remove-Item -Force
       if ($sz -le $ChunkMB * 1MB) { Move-Item -LiteralPath "$gzP.tmp" -Destination $gzP -Force }
       else {   # GitHub는 파일 하나 100MB까지(50MB부터 경고) → 45MB 조각으로
@@ -169,17 +177,22 @@ if (-not $NoUpload) {
       }
       $used += $sz; $st["up|$($f.Name)"] = $sig; $upNames += $f.Name
     }
+    # 다른 폴더에서 연 대화(최근 7일)는 안 옮기지만 목록에는 적음 — 받는 PC 기록에 나와 어디 있는지 알 수 있게
+    foreach ($pd in @(Get-ChildItem -LiteralPath (Split-Path $src -Parent) -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne (Split-Path $src -Leaf) })) {
+      foreach ($of in @(Get-ChildItem -LiteralPath $pd.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-7) })) { $skip += "$($pd.Name)\$($of.Name)`t$($of.Length)`t$($of.LastWriteTimeUtc.Ticks)`t다른 폴더라 안 옮김" }
+    }
     # 이 PC에서 없어진 대화(클로드가 30일 지나 정리 등)는 가지에서도 뺌
     foreach ($g in @(Get-ChildItem -LiteralPath $repoDir -Filter '*.jsonl.gz*' -File | Where-Object { $_.Name -notlike '*.tmp' })) { $jn = $g.Name.Substring(0, $g.Name.IndexOf('.jsonl.gz') + 6); if (-not $present.ContainsKey($jn)) { Remove-Item -LiteralPath $g.FullName -Force; $st.Remove("up|$jn") } }
     # list.tsv = 이름·원래 크기·수정시각(받는 PC가 크기 확인·시각 되살림)
     $rows = @(Get-ChildItem -LiteralPath $repoDir -Filter '*.jsonl.gz*' -File | Where-Object { $_.Name -notlike '*.tmp' } | ForEach-Object { $_.Name.Substring(0, $_.Name.IndexOf('.jsonl.gz') + 6) } | Select-Object -Unique | ForEach-Object { $jn = $_; $v = $st["up|$jn"]; if ($v) { $p2 = $v -split '\|'; "$jn`t$($p2[0])`t$($p2[1])" } } | Sort-Object)
     [IO.File]::WriteAllLines((Join-Path $repoDir 'list.tsv'), [string[]]$rows, (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllLines((Join-Path $repoDir 'skipped.tsv'), [string[]]@($skip), (New-Object Text.UTF8Encoding $false))
     if ($exNames.Count) { Log ("대화 기록 {0}개는 빼는 낱말이 들어 있어 GitHub에 안 올림: {1}" -f $exNames.Count, (Join-Few $exNames)) }
     Save-St
     & $git -C $repoDir add -A 2>$null
     $dirty = @(& $git -C $repoDir status --porcelain 2>$null).Count -gt 0
     $hasHead = [bool]"$(& $git -C $repoDir rev-parse -q --verify HEAD 2>$null)".Trim()
-    if ($dirty -and $rows.Count) {
+    if ($dirty) {
       $msg = "{0} 대화 기록 {1:yyyy-MM-dd HH:mm} ({2}개)" -f $me, (Get-Date), $rows.Count
       if ($hasHead) { & $git -C $repoDir commit -q --amend -m $msg 2>$null } else { & $git -C $repoDir commit -q -m $msg 2>$null }
     }
